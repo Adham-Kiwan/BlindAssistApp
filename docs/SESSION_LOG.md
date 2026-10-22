@@ -16,5 +16,5 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Built all images (slow network) and ran `make up`: postgres (pgvector 0.x enabled), mediamtx v1.21.2, vision, api, web all healthy; idle CPU ~0%.
 - `make verify PHASE=0` passes (ESLint, ruff, compose config, health of every service).
 - Fixed: MediaMTX check used its control API, which returns 401 to non-localhost callers; `verify.sh` now probes the WebRTC port instead.
-- Open: P0-T03 (GitHub remote needs the user). Local git commit and tag `phase-0` exist.
+- P0-T03 done: private repo https://github.com/Adham-Kiwan/BlindAssistApp created with `gh`; `main` and tag `phase-0` pushed.
 - Next: Phase 1, P1-T01 (see `docs/PROGRESS.md`).

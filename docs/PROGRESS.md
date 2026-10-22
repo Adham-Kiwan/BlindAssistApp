@@ -4,29 +4,29 @@
 
 ## Phase table
 
-| Phase | Name                                                          | Status |
-| ----- | ------------------------------------------------------------- | ------ |
-| 0     | Foundation & tracking (only the GitHub push, P0-T03, is open) | 🟨     |
-| 1     | Vision core (offline)                                         | ⬜     |
-| 2     | Multimedia database & search                                  | ⬜     |
-| 3     | Streaming server & live pipeline (webcam-tested)              | ⬜     |
-| 4     | Mobile: iPhone dev build + WebRTC publish                     | ⬜     |
-| 5     | Web dashboard                                                 | ⬜     |
-| 6     | AI assistant backend                                          | ⬜     |
-| 7     | Mobile voice experience                                       | ⬜     |
-| 8     | Bonus (proactive warnings, pre-processing showcase)           | ⬜     |
-| 9     | Evaluation & test results                                     | ⬜     |
-| 10    | Docs, presentation, demo                                      | ⬜     |
+| Phase | Name                                                | Status |
+| ----- | --------------------------------------------------- | ------ |
+| 0     | Foundation & tracking                               | ✅     |
+| 1     | Vision core (offline)                               | ⬜     |
+| 2     | Multimedia database & search                        | ⬜     |
+| 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
+| 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
+| 5     | Web dashboard                                       | ⬜     |
+| 6     | AI assistant backend                                | ⬜     |
+| 7     | Mobile voice experience                             | ⬜     |
+| 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
+| 9     | Evaluation & test results                           | ⬜     |
+| 10    | Docs, presentation, demo                            | ⬜     |
 
 ## Current focus
 
-Phase 0 is complete except the GitHub push (P0-T03, needs the user). `make up` brings all 5 containers healthy and `make verify PHASE=0` passes. Ready to start Phase 1.
+Phase 0 is complete (tag `phase-0`, pushed to https://github.com/Adham-Kiwan/BlindAssistApp, private). `make up` brings all 5 containers healthy and `make verify PHASE=0` passes. Start Phase 1 next.
 
 ## Next up (in order)
 
 1. P1-T01 `quality.py` (start of Phase 1). First add OpenCV etc. to `services/vision/requirements.txt` and add `verify_phase_1` to `scripts/verify.sh`.
 2. P1-T02 `dedupe.py`.
-3. P0-T03 GitHub remote, whenever the user provides the repo URL.
+3. P1-T03 `enhance.py`.
 
 ## Blockers / needs user
 
@@ -53,7 +53,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 - [x] P0-T01 Folder skeleton + tracking docs (CLAUDE, PLAN, PROGRESS, DECISIONS, SESSION_LOG, DEFENSE, service template) — verify: `make verify PHASE=0` file checks
 - [x] P0-T02 `git init`, `.gitignore`, first commit — verify: `git log` shows commit
-- [ ] P0-T03 Private GitHub repo + push (needs user) — verify: `git remote -v`, push succeeds
+- [x] P0-T03 Private GitHub repo + push (done: Adham-Kiwan/BlindAssistApp) — verify: `git remote -v`, push succeeds
 - [x] P0-T04 JS workspaces (root, `packages/shared`, `apps/api`, `apps/web`), ESLint + Prettier — verify: `npm run lint`
 - [x] P0-T05 Python vision "hello" service + ruff — verify: `ruff check services/vision` (if installed) / container health
 - [x] P0-T06 `docker-compose.yml` (postgres+pgvector, mediamtx, api, vision, web), `.env.example`, healthchecks — verify: `docker compose config -q`
