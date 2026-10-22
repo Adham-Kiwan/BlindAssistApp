@@ -58,8 +58,30 @@ verify_phase_0() {
   fi
 }
 
+verify_phase_1() {
+  verify_phase_0
+  echo "== Phase 1: vision core =="
+  for f in services/vision/fixtures/expected.json services/vision/check_fixtures.py \
+    services/vision/app/quality.py services/vision/app/dedupe.py services/vision/app/enhance.py \
+    services/vision/app/ocr.py services/vision/app/detect.py services/vision/app/embed.py \
+    docs/services/vision.md; do check_file "$f"; done
+
+  if docker info >/dev/null 2>&1 && [ -n "$(docker compose ps -q vision 2>/dev/null)" ]; then
+    # The check script runs inside the container: that is where Tesseract and the models live.
+    # `-t` is off on purpose (no TTY needed); the script's own exit code decides pass/fail.
+    if docker compose exec -T vision python check_fixtures.py; then
+      pass "vision fixture checks"
+    else
+      fail "vision fixture checks (see FAIL lines above)"
+    fi
+  else
+    skip "vision container not running (run: make up) — fixture checks not executed"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
+  1) verify_phase_1 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

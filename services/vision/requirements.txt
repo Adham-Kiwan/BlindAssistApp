@@ -1,2 +1,15 @@
+# Web framework
 fastapi
 uvicorn
+python-multipart
+pydantic
+
+# Image processing + OCR
+opencv-python-headless
+numpy
+pillow
+pytesseract
+
+# Object detection (YOLO nano) and CLIP embeddings
+ultralytics
+sentence-transformers

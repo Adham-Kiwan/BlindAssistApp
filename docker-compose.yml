@@ -36,6 +36,8 @@ services:
     build: ./services/vision
     ports:
       - '8000:8000'
+    volumes:
+      - models:/root/.cache # downloaded model weights survive rebuilds
     # Keeps the Mac cool: the heavy ML container cannot take over the machine.
     deploy:
       resources:
@@ -53,6 +55,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 120s # loading the ML models takes a while
 
   api:
     build:
@@ -116,3 +119,4 @@ services:
 volumes:
   pgdata:
   frames:
+  models:

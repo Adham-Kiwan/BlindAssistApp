@@ -7,7 +7,7 @@
 | Phase | Name                                                | Status |
 | ----- | --------------------------------------------------- | ------ |
 | 0     | Foundation & tracking                               | ✅     |
-| 1     | Vision core (offline)                               | ⬜     |
+| 1     | Vision core (offline)                               | 🟨     |
 | 2     | Multimedia database & search                        | ⬜     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
@@ -24,9 +24,9 @@ Phase 0 is complete (tag `phase-0`, pushed to https://github.com/Adham-Kiwan/Bli
 
 ## Next up (in order)
 
-1. P1-T01 `quality.py` (start of Phase 1). First add OpenCV etc. to `services/vision/requirements.txt` and add `verify_phase_1` to `scripts/verify.sh`.
-2. P1-T02 `dedupe.py`.
-3. P1-T03 `enhance.py`.
+1. P1-T05 `detect.py` and P1-T06 `embed.py` are written; verify with `docker compose run ... python check_fixtures.py detect embed` once the model weights have downloaded (YOLO ~6 MB, CLIP ~0.9 GB, slow network).
+2. P1-T07 `pipeline.py` + `schemas.py` + `main.py` (`POST /analyze`, `POST /embed-text`), then pin versions in `requirements.txt`.
+3. P1-T08 CLI, P1-T09 latency benchmark, P1-T10 docs (`docs/services/vision.md`, DEFENSE Q&A).
 
 ## Blockers / needs user
 
@@ -63,10 +63,10 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 1 — Vision core (offline)
 
-- [ ] P1-T01 `quality.py` sharpness (variance of Laplacian), brightness, contrast, clipping — verify: fixture check classifies sharp/blurry/dark as expected
-- [ ] P1-T02 `dedupe.py` perceptual hash + Hamming vs last K kept frames — verify: duplicate fixtures dropped, new scene kept
-- [ ] P1-T03 `enhance.py` gamma/CLAHE/unsharp + "recoverable?" decision — verify: before/after images saved, metrics improve
-- [ ] P1-T04 `ocr.py` Tesseract eng+fra, word confidences, text-likeliness gate — verify: English + French sign fixtures read
+- [x] P1-T01 `quality.py` sharpness (variance of Laplacian), brightness, contrast, clipping — verify: fixture check classifies sharp/blurry/dark as expected
+- [x] P1-T02 `dedupe.py` perceptual hash + Hamming vs last K kept frames — verify: duplicate fixtures dropped, new scene kept
+- [x] P1-T03 `enhance.py` gamma/CLAHE/unsharp + "recoverable?" decision — verify: before/after images saved, metrics improve
+- [x] P1-T04 `ocr.py` Tesseract eng+fra, word confidences, text-likeliness gate — verify: English + French sign fixtures read
 - [ ] P1-T05 `detect.py` YOLO nano (label/conf/bbox) — verify: objects found on fixtures
 - [ ] P1-T06 `embed.py` multilingual CLIP image + text, normalized 512-d — verify: EN and FR text queries rank the right fixture first
 - [ ] P1-T07 (also pin Python deps in `requirements.txt` after the first good build) FastAPI `POST /analyze`, `POST /embed-text`, `/health`, models loaded once — verify: curl a fixture

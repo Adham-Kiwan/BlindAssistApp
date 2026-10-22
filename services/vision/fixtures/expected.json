@@ -1,0 +1,46 @@
+{
+  "_note": "What 'correct' means for check_fixtures.py. Thresholds were calibrated on these images (docs/services/vision.md).",
+  "quality": {
+    "sharp_text_en.jpg": [],
+    "sharp_text_fr.jpg": [],
+    "duplicate.jpg": [],
+    "blurry.jpg": ["blurry"],
+    "mild_blur.jpg": ["blurry"],
+    "dark.jpg": ["dark", "low_contrast"],
+    "very_dark.jpg": ["dark", "low_contrast", "clipped"],
+    "flower.jpg": [],
+    "china.jpg": [],
+    "bus.jpg": []
+  },
+  "dedupe": {
+    "duplicates": { "duplicate.jpg": "sharp_text_en.jpg" },
+    "new_scenes": {
+      "sharp_text_fr.jpg": ["sharp_text_en.jpg"],
+      "bus.jpg": ["sharp_text_en.jpg", "sharp_text_fr.jpg"],
+      "flower.jpg": ["sharp_text_en.jpg", "bus.jpg", "china.jpg"]
+    }
+  },
+  "enhance": {
+    "dark.jpg": { "recoverable": true, "improves": "brightness" },
+    "mild_blur.jpg": { "recoverable": true, "improves": "sharpness" },
+    "blurry.jpg": { "recoverable": false },
+    "very_dark.jpg": { "recoverable": false }
+  },
+  "ocr": {
+    "reads": {
+      "sharp_text_en.jpg": ["EXIT", "OPEN"],
+      "sharp_text_fr.jpg": ["SORTIE", "SECOURS"]
+    },
+    "no_text": ["flower.jpg", "china.jpg"]
+  },
+  "detect": { "bus.jpg": ["bus", "person"] },
+  "embed": {
+    "images": ["flower.jpg", "china.jpg"],
+    "queries": {
+      "a flower": "flower.jpg",
+      "une fleur": "flower.jpg",
+      "a temple": "china.jpg",
+      "un temple": "china.jpg"
+    }
+  }
+}
