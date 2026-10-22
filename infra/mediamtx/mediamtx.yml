@@ -1,0 +1,9 @@
+# Minimal MediaMTX config for Phase 0 (just enough to start and answer on its control API).
+# Phase 3 adds: WHIP/WHEP settings, the LAN IP for WebRTC, UDP+TCP 8189 and publish credentials.
+logLevel: info
+
+api: yes
+apiAddress: :9997
+
+paths:
+  all_others:

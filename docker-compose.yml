@@ -1,0 +1,118 @@
+name: blindassist
+
+# Every server of the project. Start with `make up` (or `docker compose up -d --build --wait`).
+# The mobile app is NOT here: it runs on the iPhone (see docs/MOBILE_SETUP.md).
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blindassist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blindassist}
+      POSTGRES_DB: ${POSTGRES_DB:-blindassist}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mediamtx:
+    # Pin a specific version in Phase 3 (see docs/DECISIONS.md D-017).
+    image: bluenviron/mediamtx:latest
+    volumes:
+      - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - '8889:8889' # WebRTC signalling (WHIP publish / WHEP play)
+      - '8189:8189/udp' # WebRTC media
+      - '8554:8554' # RTSP (read by the API's ffmpeg sampler)
+      - '9997:9997' # control API
+
+  vision:
+    build: ./services/vision
+    ports:
+      - '8000:8000'
+    # Keeps the Mac cool: the heavy ML container cannot take over the machine.
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 6g
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status == 200 else 1)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-blindassist}:${POSTGRES_PASSWORD:-blindassist}@postgres:5432/${POSTGRES_DB:-blindassist}
+      VISION_URL: http://vision:8000
+      MEDIAMTX_RTSP_URL: rtsp://mediamtx:8554
+      VLM_PROVIDER: ${VLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_COMPAT_URL: ${OPENAI_COMPAT_URL:-}
+      OPENAI_COMPAT_KEY: ${OPENAI_COMPAT_KEY:-}
+      SAMPLE_FPS: ${SAMPLE_FPS:-1}
+      ECO_MODE: ${ECO_MODE:-false}
+      RETENTION_MINUTES: ${RETENTION_MINUTES:-60}
+    volumes:
+      - frames:/data/frames
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vision:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '5173:5173'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:5173/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  frames:
