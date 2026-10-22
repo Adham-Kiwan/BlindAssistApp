@@ -8,6 +8,7 @@ The expected answers live in fixtures/expected.json, so you can read what "corre
 import json
 import sys
 import unicodedata
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -149,15 +150,76 @@ def section_embed() -> None:
         )
 
 
+API = "http://localhost:8000"
+
+
+def post_image(name: str, recent_hashes: str = "[]") -> tuple[int, dict]:
+    """POST /analyze as a multipart form, the same way the Phase 2 ingest service will."""
+    boundary = "----blindassist"
+    image = (FIXTURES / name).read_bytes()
+    head = f"--{boundary}\r\nContent-Disposition: form-data; "
+    parts = [
+        (head + f'name="recent_hashes"\r\n\r\n{recent_hashes}\r\n').encode(),
+        (head + f'name="image"; filename="{name}"\r\nContent-Type: image/jpeg\r\n\r\n').encode(),
+        image,
+        f"\r\n--{boundary}--\r\n".encode(),
+    ]
+    request = urllib.request.Request(f"{API}/analyze", data=b"".join(parts))
+    request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
+    return send(request)
+
+
+def send(request: urllib.request.Request) -> tuple[int, dict]:
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+
+
 def section_api() -> None:
     print("== api ==")
-    # Filled in by P1-T07 (POST /analyze and /embed-text on localhost:8000).
     try:
-        urllib.request.urlopen("http://localhost:8000/health", timeout=5)
+        urllib.request.urlopen(f"{API}/health", timeout=5)
     except OSError as error:
         check("vision /health reachable", False, str(error))
         return
     check("vision /health reachable", True)
+
+    status, first = post_image("sharp_text_fr.jpg")
+    check("fresh frame is kept", status == 200 and first["keep"] and first["drop_reason"] is None)
+    check("kept frame has a 512-number embedding", len(first.get("embedding") or []) == 512)
+    check(
+        "kept frame OCR reads SORTIE", "SORTIE" in plain(first["ocr"]["text"]), first["ocr"]["text"]
+    )
+    check(
+        "every stage has a timing",
+        all(k in first["timings_ms"] for k in ("quality", "ocr", "total")),
+    )
+
+    status, again = post_image("sharp_text_fr.jpg", json.dumps([first["phash"]]))
+    check(
+        "same frame with history is dropped as duplicate",
+        status == 200 and not again["keep"] and again["drop_reason"] == "duplicate",
+    )
+    check(
+        "dropped frame skipped OCR, objects and embedding",
+        again["ocr"] is None and again["embedding"] is None,
+    )
+
+    status, blurry = post_image("blurry.jpg")
+    check("hopeless blur is dropped as unrecoverable", blurry.get("drop_reason") == "unrecoverable")
+
+    status, _ = post_image("sharp_text_en.jpg", '["not-a-hash"]')
+    check("malformed recent_hashes is rejected (422)", status == 422)
+
+    body = json.dumps({"text": "une fleur"}).encode()
+    request = urllib.request.Request(f"{API}/embed-text", data=body)
+    request.add_header("Content-Type", "application/json")
+    status, vector = send(request)
+    check(
+        "/embed-text returns 512 numbers", status == 200 and len(vector.get("embedding", [])) == 512
+    )
 
 
 SECTIONS = {

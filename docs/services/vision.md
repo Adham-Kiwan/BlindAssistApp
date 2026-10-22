@@ -1,0 +1,170 @@
+# Vision service (`services/vision`, Python + FastAPI)
+
+> Plain language on purpose: you must be able to explain every part to an instructor.
+
+## What it does (2–3 sentences)
+
+It examines **one camera frame** and answers: is it usable (sharp enough, bright enough)? have we already seen this scene? what text is on it (English/French)? which objects are in it? and what is its "meaning vector" for searching? Cheap checks run first and reject bad or duplicate frames, so the heavy models only run on frames worth keeping (this keeps the Mac cool). It is **stateless**: the caller sends the hashes of recently kept frames; the service stores nothing (D-020).
+
+## Where it sits
+
+```mermaid
+flowchart LR
+  Phone[iPhone camera] -- WebRTC --> MTX[MediaMTX]
+  MTX -- RTSP --> Sampler[ffmpeg sampler in the API, ~1 fps]
+  Sampler -- "POST /analyze (JPEG + recent_hashes)" --> Vision[Vision service]
+  Vision -- "keep? OCR, objects, embedding" --> API[Express API]
+  API --> DB[(PostgreSQL + pgvector)]
+  Question["user question (EN/FR)"] --> API -- "POST /embed-text" --> Vision
+```
+
+## Main flow: one frame (sequence)
+
+```mermaid
+sequenceDiagram
+  participant API as Express API
+  participant V as Vision /analyze
+  participant Q as quality.py
+  participant E as enhance.py
+  participant D as dedupe.py
+  participant M as OCR + YOLO + CLIP
+  API->>V: JPEG + recent_hashes
+  V->>Q: sharpness, brightness, contrast, clipping
+  alt blurry or dark
+    V->>E: try to repair
+    E-->>V: recoverable? repaired frame
+  end
+  alt hopeless frame
+    V-->>API: keep=false, reason "unrecoverable"
+  else recoverable or fine
+    V->>D: perceptual hash vs recent_hashes
+    alt same scene as a recent frame
+      V-->>API: keep=false, reason "duplicate"
+    else new scene
+      V->>M: OCR (only if text-like), objects, embedding
+      M-->>V: results
+      V-->>API: keep=true + everything + timings per stage
+    end
+  end
+```
+
+## File-by-file walkthrough
+
+| File (`services/vision/…`) | Job | Key idea |
+| --- | --- | --- |
+| `app/quality.py` | Sharpness, brightness, contrast, clipping + labels (`blurry`, `dark`, `bright`, `low_contrast`, `clipped`) | Variance of the Laplacian = how many sharp edges there are |
+| `app/dedupe.py` | 64-bit perceptual hash and "is this a new scene?" | Similar pictures → hashes that differ in only a few bits |
+| `app/enhance.py` | Repairs dark (gamma + CLAHE) and slightly blurry (unsharp mask) frames; says if a frame is hopeless | Don't amplify noise: below a floor we give up |
+| `app/ocr.py` | Finds text lines, then reads each with Tesseract (`eng+fra`) | Cheap shape test first; OCR each line separately with its own black/white split |
+| `app/detect.py` | YOLOv8 nano object detection (label, confidence, box) | Classes only. **No faces, no identification.** |
+| `app/embed.py` | CLIP image vector and multilingual text vector (512 numbers, length 1) | Image and text live in one space, so "une fleur" finds the flower photo |
+| `app/pipeline.py` | Runs the stages in order, stops early, times every stage | The cooling design: cheap → expensive |
+| `app/schemas.py` | Pydantic models for the JSON in/out | Validated at the boundary, like Zod on the JS side |
+| `app/main.py` | FastAPI: `/health`, `/analyze`, `/embed-text`; loads models once | Models load at start-up, not per request |
+| `app/cli.py` | `python -m app.cli analyze <img>` | Same pipeline without the web server |
+| `app/benchmark.py` | p50/p95 per stage inside Docker | Produces the latency table below |
+| `make_fixtures.py`, `fixtures/` | Synthetic test images + `expected.json` | We know the right answer for each image |
+| `check_fixtures.py` | The smoke check run by `make verify PHASE=1` | Replaces unit tests (D-003) |
+
+## Algorithms explained simply
+
+### Sharpness — variance of the Laplacian
+
+The Laplacian filter responds to sudden brightness changes (edges). In a sharp image there are many strong edges, so the responses vary a lot (high variance). A blurred image has soft transitions, so the variance is low. We measure on a copy resized to 640 px wide, so the number does not depend on the phone's resolution.
+**Problem found and fixed:** a dark frame has weak edges everywhere, so it looked "blurry" even when in focus (the dark fixture scored 19.9). We now rescale the gray levels to a fixed contrast (standard deviation 50) before measuring, and the dark fixture correctly scores ~581 and is only labelled `dark`.
+
+### Brightness, contrast, clipping
+
+Mean and standard deviation of the gray levels, plus the share of pixels that are almost black (≤ 5) or almost white (≥ 250). Labels are simple threshold comparisons (constants at the top of `quality.py`).
+
+### Perceptual hash (pHash) and duplicates
+
+1. Shrink the gray picture to 32×32 (throws away noise and fine detail).
+2. DCT (a "which wave patterns does this picture contain" transform); keep the 8×8 lowest frequencies = the coarse layout of the scene.
+3. Each of the 64 numbers becomes 1 bit: bigger than the median or not → a 64-bit fingerprint (written as 16 hex characters).
+4. Two frames are "the same scene" if the fingerprints differ in **at most 8 bits** (Hamming distance).
+
+It ignores overall brightness: the dark, blurry and sharp versions of one scene all hash within a few bits of each other (a very dark frame differed by 6 bits). That is why a hopeless frame is rejected for quality, not for being a duplicate.
+
+### Enhancement and "recoverable?"
+
+- **Dark** → gamma correction chosen so the average brightness goes to ~110 (it lifts dark tones most), then **CLAHE** (contrast-limited adaptive histogram equalization: it boosts contrast per small tile instead of globally, and the "limited" part avoids amplifying noise) on the lightness channel only, so colours stay natural.
+- **Slightly blurry** → **unsharp mask**: `sharpened = 1.5·image − 0.5·blurred`, which exaggerates the edges.
+- **Recoverable?** If brightness < 12 or sharpness < 20 the information is not in the picture any more; we report `recoverable=false` and drop the frame instead of inventing detail.
+
+Examples (synthetic fixtures, `fixtures/out/` regenerated by `check_fixtures.py enhance`):
+
+| Case | Before | After | Metric |
+| --- | --- | --- | --- |
+| dark (`dark.jpg`) | ![](img/dark_before.jpg) | ![](img/dark_after.jpg) | brightness 28.0 → 109.9 |
+| slight blur (`mild_blur.jpg`) | ![](img/mild_blur_before.jpg) | ![](img/mild_blur_after.jpg) | sharpness 44.3 → 85.9 |
+
+### OCR with a text gate
+
+Tesseract takes hundreds of milliseconds and invents garbage on frames without text. So first a cheap test: outline everything (morphological gradient), smear it horizontally so the letters of a word fuse into one wide rectangle, and count rectangles shaped like text lines. Fewer than 2 → skip OCR.
+When there is text, **each line is cut out and read separately**: inside the crop an automatic threshold (Otsu) splits text from background, and because text is the minority colour in a crop we make it black-on-white (this handles white text on a green sign). Reading the whole frame at once failed on exactly such a sign; per-line crops fixed it. Words with Tesseract confidence below 50 are discarded; words are returned in reading order.
+
+### Objects (YOLO nano) and meaning vectors (CLIP)
+
+YOLOv8 nano finds objects among 80 everyday classes (person, bus, chair…); detections under 0.35 confidence are dropped (we prefer to miss than to invent). CLIP maps pictures and text into the same 512-number space; we normalise vectors to length 1, so similarity = dot product. English CLIP only understands English, so for text we use the **multilingual** student model whose French sentences land at the same place as the English ones.
+
+## Thresholds (calibrated on the fixtures — recheck in Phase 9 with real footage)
+
+| Constant | Value | Measured examples |
+| --- | --- | --- |
+| `BLURRY_BELOW` (sharpness) | 100 | sharp scenes 375–2054; blur σ=1 → 44; σ=7 → 1.7 |
+| `DARK_BELOW` (mean gray) | 60 | normal 111–145; dark.jpg 28; very_dark.jpg 3.9 |
+| `LOW_CONTRAST_BELOW` | 25 | normal 40–83; dark.jpg 9.3 |
+| `CLIPPED_ABOVE` | 40 % of pixels | very_dark.jpg 96 % |
+| `DUPLICATE_DISTANCE` (bits of 64) | 8 | duplicate 0; different scenes 28–38 |
+| `HOPELESS_SHARPNESS` / `HOPELESS_BRIGHTNESS` | 20 / 12 | mild_blur 44 (repairable), blurry 1.7 (hopeless); dark 28 (repairable), very_dark 3.9 (hopeless) |
+| `MIN_TEXT_BLOBS` | 2 | EN sign 4, FR sign 3, flower 1, china 1 (a busy bus photo scores 14: the gate is cheap and errs towards running OCR) |
+| `MIN_WORD_CONFIDENCE` | 50 | |
+| YOLO `MIN_CONFIDENCE` | 0.35 | |
+
+## Inputs, outputs, config
+
+- `POST /analyze` — multipart form: `image` (JPEG/PNG, ≤ 10 MB), optional `recent_hashes` (JSON list of ≤ 20 hex hashes of recently kept frames). Returns `AnalyzeResponse` (see `app/schemas.py`; interactive docs at `http://localhost:8000/docs`): `keep`, `drop_reason` (`unrecoverable` | `duplicate` | null), `phash`, `nearest_distance`, `quality`, `enhancement`, `ocr`, `objects`, `embedding` (512 floats), `timings_ms`.
+- `POST /embed-text` — JSON `{ "text": "une fleur" }` → `{ "embedding": [512 floats] }`.
+- `GET /health` — answers once the models are loaded.
+- Model weights are cached in the Docker volume `models` (`/root/.cache`): YOLO ~6 MB, CLIP ~0.9 GB total. The first start downloads them.
+- Container limits: 4 CPUs, 6 GB RAM (`docker-compose.yml`).
+
+## How to run and check it
+
+```bash
+make up                                   # starts everything (vision loads models first)
+make verify PHASE=1                       # lint + all fixture checks, exit code 0 = pass
+docker compose exec -T vision python check_fixtures.py quality ocr   # run some sections
+docker compose exec -T vision python -m app.cli analyze fixtures/sharp_text_fr.jpg
+docker compose exec -T vision python -m app.benchmark --runs 20
+```
+
+## Latency (measured inside Docker on the M3 Mac)
+
+Measured with `python -m app.benchmark --runs 20` inside the vision container (4 CPUs, CPU-only torch, Docker Desktop on the M3 Mac, 2026-10-22). Each image is sent with an empty history, after one warm-up call. Cells are **p50 / p95 in milliseconds** (p50 = the typical call; p95 = 19 of 20 calls were faster than this). "-" = the stage did not run.
+
+| image | verdict | quality | enhance | dedupe | ocr | detect | embed | total |
+|---|---|---|---|---|---|---|---|---|
+| sharp_text_en.jpg | kept | 1 / 2 | - | 0 / 0 | 484 / 636 | 108 / 166 | 134 / 188 | 740 / 935 |
+| sharp_text_fr.jpg | kept | 1 / 2 | - | 0 / 0 | 348 / 415 | 106 / 170 | 136 / 193 | 613 / 676 |
+| bus.jpg | kept | 8 / 9 | - | 3 / 4 | 980 / 1167 | 102 / 157 | 130 / 153 | 1217 / 1436 |
+| flower.jpg | kept | 1 / 1 | - | 1 / 1 | 0 / 1 | 87 / 105 | 119 / 134 | 210 / 235 |
+| dark.jpg | kept | 1 / 1 | 4 / 4 | 0 / 0 | 409 / 458 | 95 / 123 | 118 / 141 | 632 / 705 |
+| blurry.jpg | dropped (unrecoverable) | 1 / 1 | - | - | - | - | - | 1 / 1 |
+| very_dark.jpg | dropped (unrecoverable) | 1 / 1 | - | - | - | - | - | 1 / 1 |
+
+What the numbers say:
+
+- **Rejected frames are almost free (~1 ms)**: a blurry or almost-black frame never reaches OCR, YOLO or CLIP. That is the cooling design (D-016) measured. Duplicates cost the same (quality + hash only).
+- **OCR is the biggest cost** when it runs (350–980 ms), because Tesseract reads each text line separately. The text gate is why `flower.jpg` spends 0 ms there. A busy scene such as `bus.jpg` passes the gate (it has many text-like shapes) and costs the most (p50 1.2 s); a later optimisation could cap OCR regions lower or skip it in eco mode.
+- **YOLO ≈ 90–110 ms and CLIP ≈ 120–135 ms** per kept frame, fairly constant.
+- At the planned ~1 frame per second, a kept frame (≤ ~1.4 s at p95 on the worst fixture, ~0.7 s for a sign) can take longer than the sampling interval. The Phase 3 sampler therefore drops frames while the vision service is busy (P3-T04) rather than queueing them.
+- Idle memory of the vision server with all models loaded: ~573 MiB (limit 6 GB).
+- These are fixture images (640×480 or one 810×1080 photo). Phase 9 repeats the measurement end to end with real phone frames.
+
+## Known limits
+
+- The fixtures are synthetic (generated), so thresholds are a starting point; Phase 9 re-measures them on real phone footage.
+- The text gate is shape-based and cheap: it can run OCR on busy scenes that have no text (wasted time, not wrong answers, because low-confidence words are dropped).
+- YOLO nano is fast but misses small or unusual objects; the assistant must say "I'm not sure" when evidence is weak (Phase 6).

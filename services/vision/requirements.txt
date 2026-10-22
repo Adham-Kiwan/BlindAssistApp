@@ -1,15 +1,18 @@
+# Pinned to the versions of the first good build (2026-10-22), so a clean clone rebuilds the same image.
+# torch/torchvision (CPU-only) are installed separately in the Dockerfile.
+
 # Web framework
-fastapi
-uvicorn
-python-multipart
-pydantic
+fastapi==0.161.0
+uvicorn==0.54.0
+python-multipart==0.0.32
+pydantic==2.14.1
 
 # Image processing + OCR
-opencv-python-headless
-numpy
-pillow
-pytesseract
+opencv-python-headless==5.0.0.93
+numpy==2.5.2
+pillow==12.3.0
+pytesseract==0.3.13
 
 # Object detection (YOLO nano) and CLIP embeddings
-ultralytics
-sentence-transformers
+ultralytics==8.4.184
+sentence-transformers==6.2.0

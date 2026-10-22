@@ -11,7 +11,17 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
 
 ## Per service (fill in as you build)
 
-- Vision: _(Phase 1)_
+- Vision (details: `docs/services/vision.md`):
+  - **Why variance of the Laplacian for blur?** The Laplacian reacts to edges; a sharp image has many strong edges so its response varies a lot, a blurry one barely varies. It is one OpenCV call, a few milliseconds, and easy to explain. We normalise the contrast first, otherwise a perfectly focused dark frame scores as blurry (we hit exactly this bug on the dark fixture).
+  - **Why a perceptual hash instead of comparing pixels or an md5?** md5 changes completely when one pixel changes (sensor noise, JPEG). The pHash keeps only the coarse layout (low-frequency DCT) as 64 bits, so the same scene gives almost the same bits; two frames within 8 bits differ are "the same scene". Comparing is a single XOR, so it is nearly free.
+  - **Why do bad frames not reach YOLO/CLIP?** Heat and speed. Quality and hash cost milliseconds; OCR/YOLO/CLIP cost hundreds. At ~1 fps most frames of a still scene are duplicates, so most frames are rejected cheaply.
+  - **What do gamma, CLAHE and unsharp mask do?** Gamma lifts dark tones; CLAHE boosts contrast locally in small tiles with a limit so noise is not blown up; unsharp mask adds back (image − blurred) to sharpen edges. If a frame is almost black or totally blurred we do not enhance, we drop it: the information is gone and enhancing would invent detail.
+  - **Why crop each text line before OCR?** Tesseract binarises the whole frame with one global threshold; on a white-on-green sign over a light wall the letters merged with the wall and it read nothing. Cropping each text line and thresholding inside the crop (text = minority colour → black) fixed it.
+  - **Why is OCR behind a gate?** Tesseract is slow and hallucinates words in textless images. A cheap shape test (letters merge into wide, short blobs after horizontal smearing) decides whether to run it.
+  - **Why CLIP, and how does French work?** CLIP embeds images and text in the same 512-d space, so a question can be compared directly with frame vectors (no extra LLM call). The English text encoder fails on French, so we use the multilingual text model trained to match it ("une fleur" lands next to "a flower").
+  - **Is there face recognition?** No. YOLO only detects the generic class "person" among 80 COCO classes; there is no face model and nothing identifies anyone.
+  - **Why is the service stateless?** The caller passes the last kept hashes. The service restarts safely, holds no data, and Phase 2's database is the single source of truth.
+  - **How did you check it works without unit tests?** `check_fixtures.py` runs every stage on fixtures whose correct result is written in `fixtures/expected.json` (blurry, dark, duplicate, EN/FR signs, a bus, a flower) and fails with exit code 1 if anything is off; `make verify PHASE=1` runs it. Limit: fixtures are synthetic, real footage is evaluated in Phase 9.
 - Database & search: _(Phase 2)_
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_

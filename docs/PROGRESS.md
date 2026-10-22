@@ -7,7 +7,7 @@
 | Phase | Name                                                | Status |
 | ----- | --------------------------------------------------- | ------ |
 | 0     | Foundation & tracking                               | ✅     |
-| 1     | Vision core (offline)                               | 🟨     |
+| 1     | Vision core (offline)                               | ✅     |
 | 2     | Multimedia database & search                        | ⬜     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
@@ -20,13 +20,13 @@
 
 ## Current focus
 
-Phase 0 is complete (tag `phase-0`, pushed to https://github.com/Adham-Kiwan/BlindAssistApp, private). `make up` brings all 5 containers healthy and `make verify PHASE=0` passes. Start Phase 1 next.
+Phase 1 is complete (tag `phase-1`, local; not pushed yet): `make verify PHASE=1` passes with all 5 containers healthy. The vision service answers `POST /analyze` and `POST /embed-text`. Start Phase 2 (database & search) next.
 
 ## Next up (in order)
 
-1. P1-T07: `pipeline.py` + `schemas.py` + `main.py` are written; verify with `check_fixtures.py api` against the running container, then pin versions in `requirements.txt`.
-2. P1-T08 CLI, P1-T09 latency benchmark (code written, not yet run).
-3. P1-T10 docs (`docs/services/vision.md` drafted; latency section still empty), then `make verify PHASE=1` and tag `phase-1`.
+1. P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector `vector(512)`, tsvector) + migration runner. The `frames` columns map to the `/analyze` response (`docs/services/vision.md` → Inputs, outputs): `phash` (16-char hex), `quality`, `ocr.text`/`mean_confidence`, `objects`, `embedding`.
+2. P2-T02 Storage module (frame + thumbnail files on the `frames` volume).
+3. P2-T03 Ingest service (frame → `POST /analyze` with the last K hashes → keep/drop → store).
 
 ## Blockers / needs user
 
@@ -38,10 +38,12 @@ Phase 0 is complete (tag `phase-0`, pushed to https://github.com/Adham-Kiwan/Bli
 
 ## Notes for the next session
 
-- Network is slow here (~50 KB/s when first pulling images): the first build of the vision image with torch will take a long time; run it in the background and keep layers cached (put `pip install` before `COPY app`).
-- Docker Desktop VM has 7.7 GB RAM total, but the vision container is capped at 6 GB: keep models small, or lower the cap if other containers starve.
-- MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead.
-- MediaMTX in use: v1.21.2 (image `latest`); pin the tag in Phase 3.
+- Network is slow (~300 KB/s): a **full vision image rebuild takes ~25 min** (torch + deps are now pinned, so only change `requirements.txt` or the Dockerfile's torch line when really needed). Model weights (~0.9 GB CLIP, 6 MB YOLO) are cached in the `models` Docker volume; do not run `docker compose down -v`.
+- Run Python checks inside the container: `docker compose exec -T vision python check_fixtures.py [section]`. App code is baked into the image, so rebuild (`docker compose build vision`, fast when only `app/` changed) or bind-mount `services/vision` with `docker compose run -v` while iterating.
+- Vision timings (p50): kept frame 210–1217 ms (OCR 350–980 ms dominates), rejected frame ~1 ms. At ~1 fps the Phase 3 sampler must drop frames while vision is busy (P3-T04).
+- Thresholds were calibrated on synthetic fixtures; Phase 9 recalibrates with real phone footage.
+- Docker Desktop VM has 7.7 GB RAM total; the vision container idles at ~0.6 GB (cap 6 GB).
+- MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead. MediaMTX in use: v1.21.2 (image `latest`); pin the tag in Phase 3.
 
 ## Last session
 
@@ -69,10 +71,10 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P1-T04 `ocr.py` Tesseract eng+fra, word confidences, text-likeliness gate — verify: English + French sign fixtures read
 - [x] P1-T05 `detect.py` YOLO nano (label/conf/bbox) — verify: objects found on fixtures
 - [x] P1-T06 `embed.py` multilingual CLIP image + text, normalized 512-d — verify: EN and FR text queries rank the right fixture first
-- [ ] P1-T07 (also pin Python deps in `requirements.txt` after the first good build) FastAPI `POST /analyze`, `POST /embed-text`, `/health`, models loaded once — verify: curl a fixture
-- [ ] P1-T08 CLI `python -m vision.cli analyze <img>` — verify: prints JSON
-- [ ] P1-T09 Latency p50/p95 measured inside Docker, thresholds documented with examples — verify: numbers in `docs/services/vision.md`
-- [ ] P1-T10 Docs: `docs/services/vision.md` (diagrams, walkthrough), DEFENSE Q&A — verify: file complete
+- [x] P1-T07 (also pin Python deps in `requirements.txt` after the first good build) FastAPI `POST /analyze`, `POST /embed-text`, `/health`, models loaded once — verify: curl a fixture
+- [x] P1-T08 CLI `python -m vision.cli analyze <img>` — verify: prints JSON
+- [x] P1-T09 Latency p50/p95 measured inside Docker, thresholds documented with examples — verify: numbers in `docs/services/vision.md`
+- [x] P1-T10 Docs: `docs/services/vision.md` (diagrams, walkthrough), DEFENSE Q&A — verify: file complete
 
 ## Phase 2 — Multimedia database & search
 
