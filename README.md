@@ -20,12 +20,12 @@ make down      # stop everything
 make verify PHASE=0   # lint + smoke checks for a phase
 ```
 
-| Service       | URL                          |
-| ------------- | ---------------------------- |
-| Web dashboard | http://localhost:5173        |
-| API health    | http://localhost:3000/health |
-| Vision health | http://localhost:8000/health |
-| MediaMTX API  | http://localhost:9997        |
+| Service       | URL                                                                              |
+| ------------- | -------------------------------------------------------------------------------- |
+| Web dashboard | http://localhost:5173                                                            |
+| API health    | http://localhost:3000/health                                                     |
+| Vision health | http://localhost:8000/health                                                     |
+| MediaMTX      | http://localhost:8889 (404 is normal; the control API on 9997 is localhost-only) |
 
 ## Mobile app (iPhone)
 

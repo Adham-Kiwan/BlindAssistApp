@@ -18,6 +18,11 @@ check_health() { # name url
   if curl -fsS --max-time 5 "$2" >/dev/null 2>&1; then pass "$1 healthy ($2)"; else fail "$1 not reachable ($2)"; fi
 }
 
+check_http_up() { # name url — any HTTP answer (even 401/404) proves the server is listening
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$2" || true)"
+  if [ -n "$code" ] && [ "$code" != "000" ]; then pass "$1 listening ($2 -> HTTP $code)"; else fail "$1 not reachable ($2)"; fi
+}
+
 verify_phase_0() {
   echo "== Phase 0: foundation =="
   for f in CLAUDE.md docs/PLAN.md docs/PROGRESS.md docs/DECISIONS.md docs/SESSION_LOG.md \
@@ -42,7 +47,8 @@ verify_phase_0() {
       check_health "api" http://localhost:3000/health
       check_health "vision" http://localhost:8000/health
       check_health "web" http://localhost:5173/
-      check_health "mediamtx" http://localhost:9997/v3/config/global/get
+      # MediaMTX's control API (9997) only answers localhost, so probe the WebRTC HTTP port instead.
+      check_http_up "mediamtx" http://localhost:8889/
       docker compose exec -T postgres pg_isready >/dev/null 2>&1 && pass "postgres ready" || fail "postgres not ready"
     else
       skip "containers not running (run: make up)"

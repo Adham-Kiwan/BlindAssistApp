@@ -4,37 +4,44 @@
 
 ## Phase table
 
-| Phase | Name                                                | Status |
-| ----- | --------------------------------------------------- | ------ |
-| 0     | Foundation & tracking                               | 🟨     |
-| 1     | Vision core (offline)                               | ⬜     |
-| 2     | Multimedia database & search                        | ⬜     |
-| 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
-| 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
-| 5     | Web dashboard                                       | ⬜     |
-| 6     | AI assistant backend                                | ⬜     |
-| 7     | Mobile voice experience                             | ⬜     |
-| 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
-| 9     | Evaluation & test results                           | ⬜     |
-| 10    | Docs, presentation, demo                            | ⬜     |
+| Phase | Name                                                          | Status |
+| ----- | ------------------------------------------------------------- | ------ |
+| 0     | Foundation & tracking (only the GitHub push, P0-T03, is open) | 🟨     |
+| 1     | Vision core (offline)                                         | ⬜     |
+| 2     | Multimedia database & search                                  | ⬜     |
+| 3     | Streaming server & live pipeline (webcam-tested)              | ⬜     |
+| 4     | Mobile: iPhone dev build + WebRTC publish                     | ⬜     |
+| 5     | Web dashboard                                                 | ⬜     |
+| 6     | AI assistant backend                                          | ⬜     |
+| 7     | Mobile voice experience                                       | ⬜     |
+| 8     | Bonus (proactive warnings, pre-processing showcase)           | ⬜     |
+| 9     | Evaluation & test results                                     | ⬜     |
+| 10    | Docs, presentation, demo                                      | ⬜     |
 
 ## Current focus
 
-Phase 0 — all files scaffolded and linted; API verified on the host. Remaining: run the containers (Docker Desktop was off), install ruff, GitHub remote (see Blockers).
+Phase 0 is complete except the GitHub push (P0-T03, needs the user). `make up` brings all 5 containers healthy and `make verify PHASE=0` passes. Ready to start Phase 1.
 
 ## Next up (in order)
 
-1. Finish P0-T05 / P0-T09: start Docker Desktop → `make up` → `make verify PHASE=0` (also `brew install ruff` for the Python lint), then P0-T03 (GitHub remote).
-2. P1-T01 `quality.py` (start of Phase 1).
-3. P1-T02 `dedupe.py`.
+1. P1-T01 `quality.py` (start of Phase 1). First add OpenCV etc. to `services/vision/requirements.txt` and add `verify_phase_1` to `scripts/verify.sh`.
+2. P1-T02 `dedupe.py`.
+3. P0-T03 GitHub remote, whenever the user provides the repo URL.
 
 ## Blockers / needs user
 
-- [ ] Install **ruff** (`brew install ruff`) so the Python lint check runs.
-- [ ] Start **Docker Desktop** (it was not running), then run `make up` and `make verify PHASE=0`.
+- [ ] Install **ruff** system-wide (`brew install ruff`): `make verify` SKIPs the Python lint without it (Claude used a temporary venv).
+- [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **private GitHub repo** (or run `gh auth login` so Claude can) and give the remote URL.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
 - [ ] (Phase 4) One-time Xcode/iPhone setup — exact commands in `docs/PLAN.md` Phase 4 and later `docs/MOBILE_SETUP.md`.
+
+## Notes for the next session
+
+- Network is slow here (~50 KB/s when first pulling images): the first build of the vision image with torch will take a long time; run it in the background and keep layers cached (put `pip install` before `COPY app`).
+- Docker Desktop VM has 7.7 GB RAM total, but the vision container is capped at 6 GB: keep models small, or lower the cap if other containers starve.
+- MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead.
+- MediaMTX in use: v1.21.2 (image `latest`); pin the tag in Phase 3.
 
 ## Last session
 
@@ -48,11 +55,11 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P0-T02 `git init`, `.gitignore`, first commit — verify: `git log` shows commit
 - [ ] P0-T03 Private GitHub repo + push (needs user) — verify: `git remote -v`, push succeeds
 - [x] P0-T04 JS workspaces (root, `packages/shared`, `apps/api`, `apps/web`), ESLint + Prettier — verify: `npm run lint`
-- [ ] P0-T05 Python vision "hello" service + ruff — verify: `ruff check services/vision` (if installed) / container health
+- [x] P0-T05 Python vision "hello" service + ruff — verify: `ruff check services/vision` (if installed) / container health
 - [x] P0-T06 `docker-compose.yml` (postgres+pgvector, mediamtx, api, vision, web), `.env.example`, healthchecks — verify: `docker compose config -q`
 - [x] P0-T07 `scripts/verify.sh`, `scripts/lan-ip.sh`, `Makefile` — verify: `make verify PHASE=0`
 - [x] P0-T08 README quickstart — verify: file exists and commands match Makefile
-- [ ] P0-T09 `make up` → every container healthy (needs Docker Desktop) — verify: `make verify PHASE=0` health section
+- [x] P0-T09 `make up` → every container healthy (needs Docker Desktop) — verify: `make verify PHASE=0` health section
 
 ## Phase 1 — Vision core (offline)
 
