@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { migrate } from './db/migrate.js';
 import { errorHandler } from './http/errors.js';
 import { framesRouter } from './routes/frames.js';
+import { searchRouter } from './routes/search.js';
 import { sessionsRouter } from './routes/sessions.js';
 
 const app = express();
@@ -16,6 +17,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/sessions', sessionsRouter);
 app.use('/api/frames', framesRouter);
+app.use('/api/search', searchRouter);
 app.use(errorHandler); // last: catches errors from every route above
 
 // The schema must be current before any request touches the database (D-027).

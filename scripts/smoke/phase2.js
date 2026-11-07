@@ -1,9 +1,14 @@
 // Phase 2 smoke check, run on the host against the running API:
-//   node scripts/smoke/phase2.js [section]      (sections: ingest; more are added by P2-T04..T08)
+//   node scripts/smoke/phase2.js [section]      (sections: ingest, time; more are added by P2-T05..T08)
 // Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
 // Exit code 1 = at least one check failed. It cleans up the sessions it creates.
 import { readFile } from 'node:fs/promises';
-import { ingestResultSchema, frameSchema, sessionSchema } from '@blindassist/shared';
+import {
+  ingestResultSchema,
+  frameSchema,
+  searchResultSchema,
+  sessionSchema,
+} from '@blindassist/shared';
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
 const FIXTURES = new URL('../../services/vision/fixtures/', import.meta.url);
@@ -165,7 +170,79 @@ async function sectionIngest(baseTime) {
   );
 }
 
-const SECTIONS = { ingest: sectionIngest };
+/**
+ * Create the plan's sessions and upload its files (each must be stored). Search sections use this
+ * to build a known set of frames. Returns the session ids and two lookups:
+ * label → session id, and file name → frame id.
+ */
+async function seed(plan, baseTime) {
+  const sessionIds = {};
+  const frameIds = {};
+  for (const s of plan.sessions) {
+    const response = await api('POST', '/api/sessions', { label: s.label, source: 'smoke' });
+    sessionIds[s.label] = sessionSchema.parse(await response.json()).id;
+    for (const u of s.uploads) {
+      const reply = await upload(
+        sessionIds[s.label],
+        u.file,
+        new Date(baseTime + u.offset_s * 1000),
+      );
+      const result = ingestResultSchema.parse(await reply.json());
+      check(result.status === 'stored', `seed ${s.label} ${u.file} → ${result.status}`);
+      frameIds[u.file] = result.frame_id ?? null;
+    }
+  }
+  return { sessionIds, frameIds };
+}
+
+/** Delete the seeded sessions (rows + files), so the next section can upload the same bytes again. */
+async function unseed(sessionIds) {
+  for (const id of Object.values(sessionIds)) await api('DELETE', `/api/sessions/${id}`);
+}
+
+async function sectionTime(baseTime) {
+  console.log('== time ==');
+  const plan = expected.time;
+  const { sessionIds, frameIds } = await seed(plan, baseTime);
+  const ours = new Set(Object.values(frameIds));
+  const fileOf = Object.fromEntries(Object.entries(frameIds).map(([file, id]) => [id, file]));
+  const at = (offset) => new Date(baseTime + offset * 1000).toISOString();
+
+  try {
+    for (const q of plan.queries) {
+      const params = new URLSearchParams();
+      if (q.from_s !== null) params.set('from', at(q.from_s));
+      if (q.to_s !== null) params.set('to', at(q.to_s));
+      if (q.session) params.set('session_id', String(sessionIds[q.session]));
+      if (q.limit) params.set('limit', String(q.limit));
+      const reply = await api('GET', `/api/search/time?${params}`);
+      const { results } = searchResultSchema.parse(await reply.json());
+      // Frames from other (real) sessions may sit in the same window: compare only ours.
+      const got = results.filter((f) => ours.has(f.id)).map((f) => fileOf[f.id]);
+      check(
+        JSON.stringify(got) === JSON.stringify(q.expect),
+        `${q.name}: [${got.join(', ')}] (expected [${q.expect.join(', ')}])`,
+      );
+    }
+
+    // Boundary checks: Zod refuses bad queries (400), unknown session → 404.
+    const bad = [
+      [`from=${at(60)}&to=${at(30)}`, 400, '"from" after "to"'],
+      ['from=yesterday', 400, 'from that is not ISO-8601'],
+      ['limit=0', 400, 'limit=0'],
+      ['limit=1000', 400, 'limit=1000'],
+      ['session_id=999999999', 404, 'unknown session'],
+    ];
+    for (const [query, status, name] of bad) {
+      const reply = await api('GET', `/api/search/time?${query}`);
+      check(reply.status === status, `${name} → ${reply.status} (expected ${status})`);
+    }
+  } finally {
+    await unseed(sessionIds);
+  }
+}
+
+const SECTIONS = { ingest: sectionIngest, time: sectionTime };
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 if (!wanted.every((name) => name in SECTIONS)) {
   console.error(`unknown section; choose from: ${Object.keys(SECTIONS).join(', ')}`);

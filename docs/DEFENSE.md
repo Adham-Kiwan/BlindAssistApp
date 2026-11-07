@@ -38,6 +38,14 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why does dedupe only look at the same session?** A scene seen in an earlier walk must not stop us from remembering it today. The smoke check proves it: the dark sign is a duplicate in session A but stored (enhanced) in session B.
   - **What if the API crashes between writing the file and inserting the row?** Files are written first, so a row never points at a missing file. A failed insert deletes the files; `make verify` checks that files = 2 × rows (no orphans).
   - **How do you validate data at the boundaries?** Zod schemas in `packages/shared`: upload fields, the vision reply (a mirror of the Python Pydantic model), every API reply. multer checks the file type and the 10 MB limit.
+  - **Why does time search return newest first?** The typical question is "what did I just see?"; the most recent frames are the most useful, and `LIMIT` then keeps the latest N.
+  - **Why are both ends of the window inclusive?** A frame taken exactly at the boundary belongs to the moment the user asked about; dropping it would be a surprising off-by-one. The smoke check tests exactly this.
+  - **Why `timestamptz` and not a plain timestamp?** It stores an absolute instant (UTC inside) and accepts times with any offset, so the phone, the API container and the dashboard cannot disagree about time zones.
+  - **Which index does the time query use, and how would you check?** `frames_session_time` for one session, `frames_captured_at` for all sessions. `EXPLAIN SELECT …` in psql shows the plan; with only a few rows Postgres scans the table instead, which is cheaper at that size.
+  - **How do optional filters work without building SQL strings?** A missing value is sent as `NULL` and each condition is written `($1 IS NULL OR captured_at >= $1)`, so a missing filter is always true. Values are always parameters, never pasted into SQL (no injection).
+  - **Why `ORDER BY captured_at DESC, id DESC`?** Two frames can have the same time; the id makes the order deterministic.
+  - **Why no `OFFSET` paging?** Not needed yet: the limit is at most 100 and a user asks about a short window. For a long timeline, the next page would be "frames before the last time you saw" (keyset), which stays fast, unlike a large `OFFSET`.
+  - **What if `from` is after `to`?** Zod refuses the query with 400 before any SQL runs; an unknown session gives 404; an empty window is a normal empty list.
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_

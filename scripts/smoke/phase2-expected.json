@@ -29,7 +29,12 @@
             "expect": "dropped",
             "drop_reason": "duplicate"
           },
-          { "file": "dark.jpg", "offset_s": 20, "expect": "dropped", "drop_reason": "duplicate" },
+          {
+            "file": "dark.jpg",
+            "offset_s": 20,
+            "expect": "dropped",
+            "drop_reason": "duplicate"
+          },
           {
             "file": "sharp_text_fr.jpg",
             "offset_s": 30,
@@ -42,8 +47,16 @@
             "expect": "stored",
             "objects_include": ["bus", "person"]
           },
-          { "file": "china.jpg", "offset_s": 90, "expect": "stored" },
-          { "file": "flower.jpg", "offset_s": 120, "expect": "stored" },
+          {
+            "file": "china.jpg",
+            "offset_s": 90,
+            "expect": "stored"
+          },
+          {
+            "file": "flower.jpg",
+            "offset_s": 120,
+            "expect": "stored"
+          },
           {
             "file": "blurry.jpg",
             "offset_s": 125,
@@ -60,7 +73,98 @@
       },
       {
         "label": "smoke-B",
-        "uploads": [{ "file": "dark.jpg", "offset_s": 0, "expect": "stored", "enhanced": true }]
+        "uploads": [
+          {
+            "file": "dark.jpg",
+            "offset_s": 0,
+            "expect": "stored",
+            "enhanced": true
+          }
+        ]
+      }
+    ]
+  },
+  "time": {
+    "_note": "P2-T04. Seed uploads (all expected stored), then each query lists the expected files in order (newest first). session = label, or null for all sessions. from_s/to_s = offsets, null = no bound.",
+    "sessions": [
+      {
+        "label": "smoke-T-A",
+        "uploads": [
+          {
+            "file": "sharp_text_en.jpg",
+            "offset_s": 0
+          },
+          {
+            "file": "sharp_text_fr.jpg",
+            "offset_s": 30
+          },
+          {
+            "file": "bus.jpg",
+            "offset_s": 60
+          },
+          {
+            "file": "china.jpg",
+            "offset_s": 90
+          },
+          {
+            "file": "flower.jpg",
+            "offset_s": 120
+          }
+        ]
+      },
+      {
+        "label": "smoke-T-B",
+        "uploads": [
+          {
+            "file": "dark.jpg",
+            "offset_s": 45
+          }
+        ]
+      }
+    ],
+    "queries": [
+      {
+        "name": "window cut on both sides, newest first",
+        "session": "smoke-T-A",
+        "from_s": 25,
+        "to_s": 95,
+        "expect": ["china.jpg", "bus.jpg", "sharp_text_fr.jpg"]
+      },
+      {
+        "name": "both bounds inclusive",
+        "session": "smoke-T-A",
+        "from_s": 30,
+        "to_s": 60,
+        "expect": ["bus.jpg", "sharp_text_fr.jpg"]
+      },
+      {
+        "name": "all sessions",
+        "session": null,
+        "from_s": 40,
+        "to_s": 70,
+        "expect": ["bus.jpg", "dark.jpg"]
+      },
+      {
+        "name": "session filter",
+        "session": "smoke-T-A",
+        "from_s": 40,
+        "to_s": 70,
+        "expect": ["bus.jpg"]
+      },
+      {
+        "name": "no bounds + limit = latest N",
+        "session": "smoke-T-A",
+        "from_s": null,
+        "to_s": null,
+        "limit": 2,
+        "expect": ["flower.jpg", "china.jpg"]
+      },
+      {
+        "name": "empty window",
+        "session": "smoke-T-A",
+        "from_s": 200,
+        "to_s": 300,
+        "expect": []
       }
     ]
   }

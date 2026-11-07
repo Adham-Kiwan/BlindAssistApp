@@ -77,16 +77,19 @@ export async function insertFrame(f) {
 }
 
 /**
+ * The columns every "read a frame" query selects: what the API returns plus the file paths.
+ * The 512-number embedding is left out on purpose (useless to a client, and large).
+ * Shared with searchRepo.js so a search hit has exactly the same shape as GET /api/frames/:id.
+ */
+export const FRAME_COLUMNS = `id, session_id, captured_at, image_path, thumb_path, width, height, phash,
+  nearest_distance, sharpness, brightness, contrast, quality_labels, enhanced,
+  enhancement_applied, ocr_ran, ocr_text, ocr_conf, objects`;
+
+/**
  * One frame for the API (without the embedding) plus its file paths.
  * @param {number} id
  */
 export async function getFrame(id) {
-  const result = await pool.query(
-    `SELECT id, session_id, captured_at, image_path, thumb_path, width, height, phash,
-            nearest_distance, sharpness, brightness, contrast, quality_labels, enhanced,
-            enhancement_applied, ocr_ran, ocr_text, ocr_conf, objects
-     FROM frames WHERE id = $1`,
-    [id],
-  );
+  const result = await pool.query(`SELECT ${FRAME_COLUMNS} FROM frames WHERE id = $1`, [id]);
   return result.rows[0] ?? null;
 }

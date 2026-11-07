@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { frameSchema, idParamSchema, ingestFieldsSchema } from '@blindassist/shared';
+import { idParamSchema, ingestFieldsSchema } from '@blindassist/shared';
 import { getFrame } from '../db/framesRepo.js';
 import { getSession } from '../db/sessionsRepo.js';
 import { HttpError } from '../http/errors.js';
+import { toApiFrame } from '../http/frameJson.js';
 import { ingestFrame } from '../ingest/ingestFrame.js';
 import { readFrameFile } from '../storage/frameFiles.js';
 
@@ -44,16 +45,7 @@ async function frameOr404(req) {
 }
 
 framesRouter.get('/:id', async (req, res) => {
-  const row = await frameOr404(req);
-  // frameSchema only keeps the fields it lists, so the internal file paths are never sent out.
-  res.json(
-    frameSchema.parse({
-      ...row,
-      captured_at: row.captured_at.toISOString(),
-      image_url: `/api/frames/${row.id}/image`,
-      thumb_url: `/api/frames/${row.id}/thumb`,
-    }),
-  );
+  res.json(toApiFrame(await frameOr404(req)));
 });
 
 framesRouter.get('/:id/image', async (req, res) => {

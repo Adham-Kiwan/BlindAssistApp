@@ -20,13 +20,13 @@
 
 ## Current focus
 
-Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02) and ingest through `POST /api/frames` (P2-T03) are done and verified. Next: the search endpoints (P2-T04..T07), then retention (P2-T08).
+Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), ingest through `POST /api/frames` (P2-T03) and time-range search `GET /api/search/time` (P2-T04) are done and verified. Next: the remaining search endpoints (P2-T05..T07), then retention (P2-T08).
 
 ## Next up (in order)
 
-1. P2-T04 Search by time range (`captured_at BETWEEN`, newest first, per session or all) + smoke section `time` (fixtures already carry deterministic `captured_at` offsets in `scripts/smoke/phase2-expected.json`).
-2. P2-T05 Search by OCR text (`websearch_to_tsquery('simple', q)` + `ts_rank`) + smoke section `text` ("exit" → EN sign, "sortie" → FR sign).
-3. P2-T06 Semantic search (vision `/embed-text` → `ORDER BY embedding <=> $1`, similarity cutoff) + smoke section `semantic` ("une fleur" → flower).
+1. P2-T05 Search by OCR text: `GET /api/search/text?q=` with `websearch_to_tsquery('simple', q)` + `ts_rank`, plus a smoke section `text` ("exit" → EN sign, "sortie" → FR sign). Reuse `seed()`/`unseed()` in `scripts/smoke/phase2.js`, plus `FRAME_COLUMNS` and `toApiFrame` (D-030 reply shape `{results}`).
+2. P2-T06 Semantic search: vision `/embed-text` → `ORDER BY embedding <=> $1` with a similarity cutoff, plus a smoke section `semantic` ("une fleur" → flower).
+3. P2-T07 Hybrid search (RRF, D-023) over the time/text/vector lists, plus a smoke section `hybrid`.
 
 ## Blockers / needs user
 
@@ -80,7 +80,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector, tsvector) + runner — verify: `make verify PHASE=2`
 - [x] P2-T02 Storage module (frame + thumbnail files) — verify: files written/read
 - [x] P2-T03 Ingest service (frame → vision → keep/drop → store, idempotent) — verify: fixtures ingested, duplicates dropped
-- [ ] P2-T04 Search by time range — verify: expected frames returned
+- [x] P2-T04 Search by time range (`GET /api/search/time`, D-030) — verify: smoke `time` 17/17 + `make verify PHASE=2`
 - [ ] P2-T05 Search by OCR text (full-text) — verify: sign text finds the right frame
 - [ ] P2-T06 Semantic search (vector) — verify: EN/FR query → expected frame
 - [ ] P2-T07 Hybrid search (reciprocal-rank fusion) + Zod-validated API — verify: smoke script

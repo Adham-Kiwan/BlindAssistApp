@@ -126,6 +126,12 @@ verify_phase_2() {
   else
     fail "smoke: ingest through the API (see FAIL lines above)"
   fi
+  # P2-T04: time-range search returns the expected frames, newest first; bad queries → 400/404.
+  if node scripts/smoke/phase2.js time; then
+    pass "smoke: time-range search"
+  else
+    fail "smoke: time-range search (see FAIL lines above)"
+  fi
   # Every stored frame has exactly 2 files (image + thumbnail); deleted sessions leave none behind.
   rows="$(sql "SELECT count(*) * 2 FROM frames")"
   files="$(docker compose exec -T api sh -c 'find /data/frames -type f | wc -l' | tr -d ' ')"

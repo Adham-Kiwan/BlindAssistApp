@@ -153,6 +153,10 @@ sequenceDiagram
 | `apps/api/src/http/errors.js`                      | Turns errors into JSON replies                             | Zod → 400, too big → 413, `HttpError` → its status, else 500.              |
 | `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                  | Delete = rows first, then the folder.                                      |
 | `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)       | The public frame never includes file paths or the embedding.               |
+| `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply         | `from > to` is refused by a `refine`; query text is coerced to numbers.    |
+| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range now)                          | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
+| `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                    | One mapping for `GET /api/frames/:id` and every search hit.                |
+| `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                          | Zod query → session exists? → repo → Zod reply.                            |
 | `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                      | Expected keep/drop per fixture, written down before running.               |
 
 ## Algorithms explained simply
@@ -189,18 +193,55 @@ sequenceDiagram
 - **Crash safety:** files are written before the row, so a row never points at a missing file. If the `INSERT` fails, the files are deleted again. `make verify` checks that the number of files is exactly 2 × the number of rows.
 - **Known limit:** two uploads to the same session at the same moment cannot see each other's hash, so both could be kept. The Phase 3 sampler sends one frame at a time, so this does not happen in practice.
 
+### Search by time range (P2-T04, D-030)
+
+`GET /api/search/time?from=…&to=…&session_id=…&limit=…` answers "what did the camera see between 10:01 and 10:03?". It feeds the dashboard timeline, the Phase 6 time parser ("two minutes ago") and the recency list of hybrid search.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant R as routes/search.js
+  participant Z as Zod (timeSearchQuerySchema)
+  participant DB as searchRepo.js → PostgreSQL
+  C->>R: GET /api/search/time?from&to&session_id&limit
+  R->>Z: parse query (dates ISO-8601, from ≤ to, 1 ≤ limit ≤ 100)
+  Z-->>R: ok, or ZodError → 400
+  R->>DB: session exists? (only if session_id given) → else 404
+  R->>DB: framesInTimeRange(from, to, sessionId, limit)
+  DB-->>R: rows, newest first
+  R-->>C: 200 {results: Frame[]} (each row → toApiFrame, checked by searchResultSchema)
+```
+
+The SQL, line by line:
+
+```sql
+SELECT <FRAME_COLUMNS> FROM frames                      -- same columns as GET /api/frames/:id, no embedding
+WHERE ($1::timestamptz IS NULL OR captured_at >= $1)    -- no "from" → this line is always true
+  AND ($2::timestamptz IS NULL OR captured_at <= $2)    -- no "to"   → always true
+  AND ($3::bigint IS NULL OR session_id = $3)           -- no session → every session
+ORDER BY captured_at DESC, id DESC                      -- newest first; id breaks ties
+LIMIT $4
+```
+
+- **Optional bounds with one query:** a missing value is sent as `NULL`, and `NULL IS NULL` is true, so the condition disappears. One query covers "between", "since", "until" and "latest N", without building SQL strings by hand.
+- **Inclusive bounds:** a frame captured exactly at `to` is in the window; the smoke check asks for 30 s..60 s and expects both the frame at 30 s and the one at 60 s.
+- **Tie-breaker:** two frames can share a timestamp; ordering by `id` too makes the answer the same every time (tests and the dashboard need a stable order).
+- **Indexes:** `frames_session_time (session_id, captured_at DESC)` serves one session, `frames_captured_at` serves all sessions. Check with `EXPLAIN` in psql; on a table with a handful of rows Postgres rightly prefers a plain scan, the index pays off once thousands of frames exist.
+- **Checked by:** `node scripts/smoke/phase2.js time` seeds 6 frames at known offsets in two sessions and compares six windows (cut on both sides, inclusive bounds, all sessions vs one, latest N, empty) plus the 400/404 boundary cases.
+
 ## Inputs, outputs, config
 
 All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
 
-| Endpoint                                     | Input                                                                                       | Output                                                                                                                                                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/sessions`                         | JSON `{label?, source?: upload\|webrtc\|smoke}`                                             | 201 session `{id, label, source, started_at, ended_at, frame_count}`                                                                                                                                                       |
-| `GET /api/sessions`, `GET /api/sessions/:id` | —                                                                                           | session(s), newest first                                                                                                                                                                                                   |
-| `DELETE /api/sessions/:id`                   | —                                                                                           | 204; rows (cascade) then the session's folder are deleted                                                                                                                                                                  |
-| `POST /api/frames`                           | multipart: `image` (JPEG/PNG ≤ 10 MB), `session_id`, `captured_at?` (ISO-8601, default now) | 201 `{status: "stored", frame_id, phash, nearest_distance, timings_ms: {vision, store, total}}` · 200 `{status: "already_stored", frame_id}` · 200 `{status: "dropped", drop_reason, phash, nearest_distance, timings_ms}` |
-| `GET /api/frames/:id`                        | —                                                                                           | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                  |
-| `GET /api/frames/:id/image`, `/thumb`        | —                                                                                           | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                               |
+| Endpoint                                     | Input                                                                                                             | Output                                                                                                                                                                                                                     |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/sessions`                         | JSON `{label?, source?: upload\|webrtc\|smoke}`                                                                   | 201 session `{id, label, source, started_at, ended_at, frame_count}`                                                                                                                                                       |
+| `GET /api/sessions`, `GET /api/sessions/:id` | —                                                                                                                 | session(s), newest first                                                                                                                                                                                                   |
+| `DELETE /api/sessions/:id`                   | —                                                                                                                 | 204; rows (cascade) then the session's folder are deleted                                                                                                                                                                  |
+| `POST /api/frames`                           | multipart: `image` (JPEG/PNG ≤ 10 MB), `session_id`, `captured_at?` (ISO-8601, default now)                       | 201 `{status: "stored", frame_id, phash, nearest_distance, timings_ms: {vision, store, total}}` · 200 `{status: "already_stored", frame_id}` · 200 `{status: "dropped", drop_reason, phash, nearest_distance, timings_ms}` |
+| `GET /api/frames/:id`                        | —                                                                                                                 | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                  |
+| `GET /api/frames/:id/image`, `/thumb`        | —                                                                                                                 | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                               |
+| `GET /api/search/time`                       | query: `from?`, `to?` (ISO-8601, inclusive), `session_id?` (missing = all sessions), `limit?` (1–100, default 20) | 200 `{results: Frame[]}` newest first · 400 bad date / `from > to` / bad limit · 404 unknown session                                                                                                                       |
 
 - Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `PORT`.
 - Migrations: `npm run migrate -w apps/api` (needs `DATABASE_URL`); the API also runs them at startup.
@@ -209,9 +250,11 @@ All bodies are validated with the Zod schemas in `packages/shared/src/`; errors 
 
 ```bash
 make up
-make verify PHASE=2        # migration checks + storage check
+make verify PHASE=2        # migration checks + storage check + ingest + search smoke
 docker compose exec -T api node apps/api/scripts/check-storage.js   # storage check alone
 node scripts/smoke/phase2.js ingest   # upload the fixtures through the API, compare with phase2-expected.json
+node scripts/smoke/phase2.js time     # seed frames at known times, check the time-range search
+curl 'localhost:3000/api/search/time?limit=5'   # latest 5 frames, all sessions
 curl -F image=@services/vision/fixtures/bus.jpg -F session_id=<id> localhost:3000/api/frames   # one frame by hand
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```
