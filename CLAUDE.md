@@ -7,8 +7,9 @@ University project: an AI voice assistant "with eyes" for blind users (phone cam
 1. **Start:** read `docs/PROGRESS.md` (status board + "Next up"), then the matching phase in `docs/PLAN.md`, then `docs/DECISIONS.md`. Do not re-debate a logged decision; if you must change one, log it in `docs/DECISIONS.md` first and tell the user.
 2. Work on **one task at a time**, in the order of "Next up". Tell the user which task ID you are on.
 3. **A task is done only when its "verified by" check passes.** Never tick a box you did not verify. Never skip or weaken a failing check.
-4. **End of session / before stopping:** run `make verify PHASE=<n>` for the current phase, update `docs/PROGRESS.md` (tick tasks, refresh "Next up", "Blockers / needs user", "Last session"), append an entry to `docs/SESSION_LOG.md`, and commit. At the end of a phase, tag `phase-<n>`.
-5. If something needs the user (password, account, physical phone action), put it in "Blockers / needs user" with the exact command or steps.
+4. **Commit is always the last step of every task** (D-025): verify passes → docs updated → PROGRESS ticked → `git add` + `git commit -m "<task ID>: <what changed> — <verify result>"`. Do this even when the session continues with the next task. Never end a task or a session with uncommitted work.
+5. **End of session / before stopping:** run `make verify PHASE=<n>` for the current phase, update `docs/PROGRESS.md` (tick tasks, refresh "Next up", "Blockers / needs user", "Last session"), append an entry to `docs/SESSION_LOG.md`, and **commit as the final step**. At the end of a phase: commit, tag `phase-<n>`, push `main` and the tag.
+6. If something needs the user (password, account, physical phone action), put it in "Blockers / needs user" with the exact command or steps.
 
 ## Non-negotiable product rules (from the brief)
 

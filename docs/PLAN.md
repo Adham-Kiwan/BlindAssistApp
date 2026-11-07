@@ -70,13 +70,15 @@ BlindAssistApp/
 
 - `CLAUDE.md` tells every session: (1) read `docs/PROGRESS.md` → current phase section of `docs/PLAN.md` → `docs/DECISIONS.md`; (2) work on ONE task at a time; (3) before ending: run `make verify PHASE=n` (lint + smoke checks), tick tasks in PROGRESS.md, append a SESSION_LOG entry (what changed, what is next, blockers), commit.
 - `PROGRESS.md`: phase table (⬜ not started / 🟨 in progress / ✅ done / 🟥 blocked), task list with IDs (`P2-T03`) each with its "verified by" command, a "Next up" ordered list of 3 items, "Blockers / needs user" list, "Last session" summary.
+- **Commit rule (D-025): the last step of every task is a commit** — verify → docs → PROGRESS → `git commit -m "<task ID>: …"`, even if the session goes on. No task or session ends with uncommitted work. Each phase ends with commit → tag `phase-N` → push `main` + tag.
 - Rules: a task is done only when its acceptance check passes; new tech or changed decision → DECISIONS.md first; no code without its entry in `docs/services/<service>.md` and DEFENSE.md Q&A; tasks are sized to fit one working session so stopping between sessions is always safe.
 - Bug-prevention (no unit tests): shared Zod contracts validating data at every boundary; ESLint + Prettier (JS) and ruff + type hints (Python); a fixture set of images/videos with expected results; a mock AI provider so smoke checks are free and repeatable; Docker healthchecks; `make verify` = lint + a scripted smoke check for that phase (e.g. ingest the fixtures, query, compare with expected output); never skip a failing check.
 - Code style for explainability: small files, one job each, plain names, comment the "why", no clever abstractions, every algorithm has a short explanation in its service doc.
 
 ## Phases
 
-Each phase ends with: verify script green, docs updated (diagrams + walkthrough + DEFENSE Q&A), PROGRESS updated, git tag `phase-N`.
+Each task ends with: verify → docs → PROGRESS → **commit** (always the last step).
+Each phase ends with: verify script green, docs updated (diagrams + walkthrough + DEFENSE Q&A), PROGRESS updated, **commit**, git tag `phase-N`, push `main` + tag.
 
 ### Phase 0 — Foundation & tracking
 

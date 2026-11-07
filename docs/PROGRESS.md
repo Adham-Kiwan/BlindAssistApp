@@ -20,7 +20,7 @@
 
 ## Current focus
 
-Phase 1 is complete (tag `phase-1`, local; not pushed yet): `make verify PHASE=1` passes with all 5 containers healthy. The vision service answers `POST /analyze` and `POST /embed-text`. Start Phase 2 (database & search) next.
+Phase 1 is complete (tag `phase-1`, pushed): `make verify PHASE=1` passes with all 5 containers healthy. The vision service answers `POST /analyze` and `POST /embed-text`. Start Phase 2 (database & search) next.
 
 ## Next up (in order)
 
@@ -32,7 +32,6 @@ Phase 1 is complete (tag `phase-1`, local; not pushed yet): `make verify PHASE=1
 
 - [ ] Install **ruff** system-wide (`brew install ruff`): `make verify` SKIPs the Python lint without it (Claude used a temporary venv).
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
-- [ ] Create a **private GitHub repo** (or run `gh auth login` so Claude can) and give the remote URL.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
 - [ ] (Phase 4) One-time Xcode/iPhone setup — exact commands in `docs/PLAN.md` Phase 4 and later `docs/MOBILE_SETUP.md`.
 
