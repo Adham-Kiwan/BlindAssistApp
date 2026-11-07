@@ -71,7 +71,7 @@ sequenceDiagram
   participant J as jpegSplitter.js
   participant I as ingestFrame()
   participant DB as Postgres + frames volume
-  S->>F: spawn ffmpeg -rtsp_transport tcp -i rtsp://mediamtx:8554/live -vf fps=1 -f image2pipe -c:v mjpeg pipe:1
+  S->>F: spawn ffmpeg -rtsp_transport tcp -threads 1 -flags low_delay -i rtsp://mediamtx:8554/live -vf fps=1 -f image2pipe -c:v mjpeg pipe:1
   F->>M: RTSP DESCRIBE / PLAY
   alt nobody publishes
     M-->>F: 404 Not Found
@@ -135,26 +135,30 @@ sequenceDiagram
   end
 ```
 
-| File                                             | Job                                                                                       | Key idea                                                                                                                                                                                                                                 |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `infra/mediamtx/mediamtx.yml`                    | MediaMTX settings: which protocols are on, which ports, who may publish/read, the paths   | Only RTSP + WebRTC are on; one path `live`; user #0 = anyone may read, user #1 = the publisher, user #2 = control API from inside the container only. No secret is written in this file.                                                 |
-| `docker-compose.yml`                             | Runs MediaMTX `1.21.2`, opens its ports, passes secrets from `.env`                       | `MTX_AUTHINTERNALUSERS_1_USER/_PASS` replace the placeholder publisher of the yml; `MTX_WEBRTCADDITIONALHOSTS` = `LAN_IP`.                                                                                                               |
-| `scripts/lan-ip.sh`                              | Prints the Mac's Wi-Fi address                                                            | The value to put in `.env` as `LAN_IP`; it changes when you change network.                                                                                                                                                              |
-| `apps/api/public/dev/publish.html`               | Browser publisher page: WHIP URL, user, password fields, Start/Stop, preview, status line | No secret in the file: the developer types the password (D-040). Status line is `aria-live` so a screen reader announces changes.                                                                                                        |
-| `apps/api/public/dev/publish.js`                 | Camera → `RTCPeerConnection` → SDP offer → WHIP POST → answer; Stop sends `DELETE`        | Non-trickle ICE (one POST), H264 preferred so the sampler sees the same codec as from the phone, 401 → "wrong password" message.                                                                                                         |
-| `apps/api/src/index.js` (one line)               | Serves `public/dev` at `/dev` with `express.static`                                       | `extensions: ['html']` makes `/dev/publish` find `publish.html`.                                                                                                                                                                         |
-| `apps/api/Dockerfile` (one `RUN`)                | Installs Debian's ffmpeg (5.1) in the API image                                           | Installed before the npm step so the slow download stays cached.                                                                                                                                                                         |
-| `apps/api/src/stream/ffmpegArgs.js`              | The ffmpeg command line, one commented flag per line                                      | TCP transport, 5 s socket timeout (= "offline" signal), `fps` filter, JPEG to stdout, no audio.                                                                                                                                          |
-| `apps/api/src/stream/jpegSplitter.js`            | Cuts ffmpeg's stdout into single JPEGs                                                    | Search for start marker `FF D8`, then end marker `FF D9`; keep an unfinished image until the next chunk.                                                                                                                                 |
-| `apps/api/src/stream/sampler.js`                 | Spawns ffmpeg, counts frames, opens/ends sessions, calls `ingestFrame()`, retries         | Latest-frame slot (one in ingest + one waiting, older waiting frame → `dropped_busy`); backoff 2→4→8→10 s; eco/fps settings restart ffmpeg and keep the session; session created on the first frame; FK error → new session next frame.  |
-| `apps/api/src/routes/stream.js`                  | `GET /api/stream` → status; `POST /api/stream/settings` → change fps/eco                  | Validated with `streamStatusSchema` / `streamSettingsSchema` (strict, at least one key) from `packages/shared/src/stream.js`.                                                                                                            |
-| `apps/api/src/db/sessionsRepo.js` (`endSession`) | Sets `ended_at` when a stream connection ends                                             | `WHERE ended_at IS NULL`: only the first end counts.                                                                                                                                                                                     |
-| `apps/api/src/events/bus.js`                     | One shared `EventEmitter`                                                                 | The "notice board": sampler and ingest emit, the socket listens; neither side imports the other.                                                                                                                                         |
-| `apps/api/src/events/socket.js`                  | WebSocket server at `/ws`: snapshot on connect, broadcast, heartbeat                      | Message built and checked with `wsMessageSchema` once, sent to every open client; errors are caught so a bad event never breaks frame storage; ping every 30 s, silent clients are terminated.                                           |
-| `packages/shared/src/events.js`                  | Zod schemas `frameStoredSchema`, `wsMessageSchema`                                        | `stream_status.data` reuses `streamStatusSchema`, so the socket and `GET /api/stream` can never disagree on the shape.                                                                                                                   |
-| `apps/api/src/stream/sampler.js` (`notify()`)    | Emits `stream_status` after every status change                                           | One call after each change (connecting, frame received, ingest outcome, offline, new retry delay, settings).                                                                                                                             |
-| `apps/api/src/ingest/ingestFrame.js` (step 6)    | Emits `frame_stored` after a frame row is inserted                                        | In ingest, not in the sampler, so uploads (`POST /api/frames`) are announced too.                                                                                                                                                        |
-| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler`, `resilience`, `events` sections)     | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
+| File                                             | Job                                                                                           | Key idea                                                                                                                                                                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra/mediamtx/mediamtx.yml`                    | MediaMTX settings: which protocols are on, which ports, who may publish/read, the paths       | Only RTSP + WebRTC are on; one path `live`; user #0 = anyone may read, user #1 = the publisher, user #2 = control API from inside the container only. No secret is written in this file.                                                 |
+| `docker-compose.yml`                             | Runs MediaMTX `1.21.2`, opens its ports, passes secrets from `.env`                           | `MTX_AUTHINTERNALUSERS_1_USER/_PASS` replace the placeholder publisher of the yml; `MTX_WEBRTCADDITIONALHOSTS` = `LAN_IP`.                                                                                                               |
+| `scripts/lan-ip.sh`                              | Prints the Mac's Wi-Fi address                                                                | The value to put in `.env` as `LAN_IP`; it changes when you change network.                                                                                                                                                              |
+| `apps/api/public/dev/publish.html`               | Browser publisher page: WHIP URL, user, password fields, Start/Stop, preview, status line     | No secret in the file: the developer types the password (D-040). Status line is `aria-live` so a screen reader announces changes.                                                                                                        |
+| `apps/api/public/dev/publish.js`                 | Camera → `RTCPeerConnection` → SDP offer → WHIP POST → answer; Stop sends `DELETE`            | Non-trickle ICE (one POST), H264 preferred so the sampler sees the same codec as from the phone, 401 → "wrong password" message.                                                                                                         |
+| `apps/api/src/index.js` (one line)               | Serves `public/dev` at `/dev` with `express.static`                                           | `extensions: ['html']` makes `/dev/publish` find `publish.html`.                                                                                                                                                                         |
+| `apps/api/Dockerfile` (one `RUN`)                | Installs Debian's ffmpeg (5.1) in the API image                                               | Installed before the npm step so the slow download stays cached.                                                                                                                                                                         |
+| `apps/api/src/stream/ffmpegArgs.js`              | The ffmpeg command line, one commented flag per line                                          | TCP transport, 5 s socket timeout (= "offline" signal), one decoder thread + `low_delay` (−0.5 s delay, D-044), `fps` filter, JPEG to stdout, no audio.                                                                                  |
+| `apps/api/src/stream/jpegSplitter.js`            | Cuts ffmpeg's stdout into single JPEGs                                                        | Search for start marker `FF D8`, then end marker `FF D9`; keep an unfinished image until the next chunk.                                                                                                                                 |
+| `apps/api/src/stream/sampler.js`                 | Spawns ffmpeg, counts frames, opens/ends sessions, calls `ingestFrame()`, retries             | Latest-frame slot (one in ingest + one waiting, older waiting frame → `dropped_busy`); backoff 2→4→8→10 s; eco/fps settings restart ffmpeg and keep the session; session created on the first frame; FK error → new session next frame.  |
+| `apps/api/src/routes/stream.js`                  | `GET /api/stream` → status; `POST /api/stream/settings` → change fps/eco                      | Validated with `streamStatusSchema` / `streamSettingsSchema` (strict, at least one key) from `packages/shared/src/stream.js`.                                                                                                            |
+| `apps/api/src/db/sessionsRepo.js` (`endSession`) | Sets `ended_at` when a stream connection ends                                                 | `WHERE ended_at IS NULL`: only the first end counts.                                                                                                                                                                                     |
+| `apps/api/src/events/bus.js`                     | One shared `EventEmitter`                                                                     | The "notice board": sampler and ingest emit, the socket listens; neither side imports the other.                                                                                                                                         |
+| `apps/api/src/events/socket.js`                  | WebSocket server at `/ws`: snapshot on connect, broadcast, heartbeat                          | Message built and checked with `wsMessageSchema` once, sent to every open client; errors are caught so a bad event never breaks frame storage; ping every 30 s, silent clients are terminated.                                           |
+| `packages/shared/src/events.js`                  | Zod schemas `frameStoredSchema`, `wsMessageSchema`                                            | `stream_status.data` reuses `streamStatusSchema`, so the socket and `GET /api/stream` can never disagree on the shape.                                                                                                                   |
+| `apps/api/src/stream/sampler.js` (`notify()`)    | Emits `stream_status` after every status change                                               | One call after each change (connecting, frame received, ingest outcome, offline, new retry delay, settings).                                                                                                                             |
+| `apps/api/src/ingest/ingestFrame.js` (step 6)    | Emits `frame_stored` after a frame row is inserted                                            | In ingest, not in the sampler, so uploads (`POST /api/frames`) are announced too.                                                                                                                                                        |
+| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler`, `resilience`, `events`, `load` sections) | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
+| `scripts/smoke/streamHelpers.js`                 | Helpers shared by the smoke check and the load measurement                                    | Start/stop a host ffmpeg publisher, slideshow and rotating-sign inputs, poll `GET /api/stream`, listen on `/ws`; moved out of `phase3.js` unchanged in P3-T06.                                                                           |
+| `scripts/smoke/loadStats.js`                     | Measuring tools (P3-T06, D-044)                                                               | Percentiles, `docker stats` sampling (async, so timers keep running), Mac VM CPU, the black/white stream-delay test, one scenario = settings → publish → sample → counters + delays, vision stage timings read from Postgres.            |
+| `scripts/measure/stream-load.js`                 | Full load measurement (~6 min)                                                                | Runs 5 scenarios + the stream-delay test, prints the tables below, writes `docs/services/streaming-load.json`, deletes its test sessions.                                                                                                |
+| `docs/services/streaming-load.json`              | The raw numbers of the last full measurement                                                  | Read by `make verify` (must have 5+ scenarios) and reusable in Phase 9.                                                                                                                                                                  |
 
 ## Algorithms explained simply
 
@@ -229,6 +233,8 @@ node scripts/smoke/phase3.js publisher  # 7 checks: page served, no secret insid
 node scripts/smoke/phase3.js sampler    # 14 checks: fixture slideshow → session, OCR/objects in the DB, offline after stop
 node scripts/smoke/phase3.js resilience # 28 checks (~100 s): kill/restart stream, backoff, MediaMTX restart, 5 fps overload, eco
 node scripts/smoke/phase3.js events     # 14 checks: 2 WebSocket clients get live / frame_stored / offline, upload announced, schema-valid
+node scripts/smoke/phase3.js load       # ~1 min: stream + pipeline delay under the D-044 limits, every container within its caps
+node scripts/measure/stream-load.js     # ~6 min: full measurement, prints the tables, rewrites docs/services/streaming-load.json
 node -e "const w=new WebSocket('ws://localhost:3000/ws');w.onmessage=e=>console.log(e.data)"  # watch events by hand
 curl localhost:3000/api/stream          # sampler status (offline / connecting / live + counters)
 curl -X POST -H 'content-type: application/json' -d '{"eco":true}' localhost:3000/api/stream/settings
@@ -254,6 +260,88 @@ ffmpeg -re -f lavfi -i testsrc=size=640x480:rate=15 -c:v libx264 -preset ultrafa
 
 Done on 2026-11-07 with headless Brave and Chromium's fake camera (`--use-fake-device-for-media-stream`), driven over the DevTools protocol: status `connected`, ffprobe `h264,640,480`, the WHEP player's `<video>` decoded 640×480 with its time advancing, Stop → 404, wrong password → the 401 message.
 
+## Latency and CPU under load
+
+Measured on 2026-11-07 (P3-T06, D-044) on the M3 MacBook (16 GB), Docker Desktop VM with 8 CPUs and 7.7 GB, CPU-only vision, **with the caps below in place**. Re-run with `node scripts/measure/stream-load.js` (~6 min); the raw numbers are in `docs/services/streaming-load.json`. Host ffmpeg plays the phone (RTSP publish of 640×480 at 15 fps); the phone's own encoding and the Wi-Fi hop are measured in Phase 9.
+
+### What is measured, and with which clock
+
+A delay needs two timestamps. Taking both from **one clock** avoids any clock synchronisation:
+
+```mermaid
+sequenceDiagram
+  participant P as Publisher (host ffmpeg)
+  participant M as MediaMTX
+  participant F as Sampler ffmpeg (API)
+  participant I as ingest + vision + DB
+  participant W as /ws client
+  Note over P,F: 1. stream delay — Mac clock (black/white test)
+  P->>M: frame turns white (time logged by showinfo)
+  M->>F: same frame over RTSP (time the reader sees brightness jump)
+  Note over F,W: 2. pipeline delay — API clock
+  F->>I: JPEG out of ffmpeg = captured_at
+  I->>W: frame_stored event, its `at` = stored and announced
+  Note over I: 3. vision stages — measured inside vision, saved per frame
+```
+
+1. **Stream delay** (publisher → MediaMTX → RTSP reader). The test picture switches between black and white every 1.5 s. The publisher logs the moment each frame leaves its filter (`showinfo`); a reader on the same Mac prints each decoded frame's brightness (`signalstats`). Delay = when the reader sees the switch − when the publisher sent it. The first switch is skipped (reader warm-up).
+2. **Pipeline delay** (JPEG out of the sampler's ffmpeg → frame stored and announced) = `frame_stored.at − data.captured_at`. Includes waiting in the latest-frame slot, the vision call and the database insert. Only stored frames have it.
+3. **Vision stages**: the per-stage timings vision returns, saved in `frames.vision_timings_ms`.
+4. **CPU and memory**: `docker stats` every ~2 s; CPU % is "percent of one CPU" (200 % = two CPUs busy). "Mac VM" = the Docker Desktop virtual machine process as macOS sees it (all containers + the VM's own overhead).
+
+### Results
+
+Stream delay (10 switches each):
+
+| Sampler's ffmpeg decoder                                      | p50    | p95    |
+| ------------------------------------------------------------- | ------ | ------ |
+| default (frame-threaded H.264)                                | 659 ms | 679 ms |
+| `-threads 1 -flags low_delay` (**what the sampler now uses**) | 134 ms | 142 ms |
+
+The default decoder spreads frames over several threads and holds about 8 frames back before handing the first one out (~0.5 s at 15 fps). One thread decodes 640×480 easily, so the sampler now uses it (D-044): every live frame reaches vision ~0.5 s fresher.
+
+Frames and delays per scenario (~60 s each, idle 30 s):
+
+| Scenario                                           | received / stored / dropped / dropped_busy | pipeline ms p50 / p95 | vision total ms p50 / p95 | OCR ms p50 / p95 |
+| -------------------------------------------------- | ------------------------------------------ | --------------------- | ------------------------- | ---------------- |
+| idle (nothing published)                           | 0 / 0 / 0 / 0                              | -                     | -                         | -                |
+| 1 fps, realistic walk (fixture slideshow)          | 60 / 5 / 46 / 0                            | 652 / 942             | 628 / 919                 | 368 / 606        |
+| 1 fps, worst case (rotating sign, OCR every frame) | 65 / 45 / 20 / 0                           | 453 / 956             | 439 / 968                 | 223 / 733        |
+| eco 0.33 fps, rotating sign                        | 22 / 15 / 4 / 1                            | 304 / 1041            | 278 / 1003                | 2 / 708          |
+| 5 fps overload, rotating sign                      | 316 / 97 / 84 / 135                        | 491 / 1171            | 443 / 1158                | 216 / 857        |
+
+CPU % (average / peak) and memory peak per container:
+
+| Scenario              | vision    | api    | mediamtx | postgres | vision memory | Mac VM CPU |
+| --------------------- | --------- | ------ | -------- | -------- | ------------- | ---------- |
+| idle                  | 2 / 7     | 3 / 12 | 0 / 0    | 1 / 4    | 1957 MB       | 16 / 48    |
+| 1 fps, realistic walk | 26 / 144  | 4 / 11 | 1 / 4    | 1 / 4    | 1957 MB       | 35 / 147   |
+| 1 fps, worst case     | 65 / 248  | 5 / 14 | 1 / 4    | 1 / 4    | 1986 MB       | 76 / 226   |
+| eco 0.33 fps          | 22 / 100  | 4 / 10 | 2 / 4    | 1 / 6    | 1959 MB       | 41 / 120   |
+| 5 fps overload        | 148 / 222 | 5 / 12 | 1 / 3    | 1 / 3    | 1987 MB       | 166 / 293  |
+
+Memory peaks of the others: api ≤ 124 MB, mediamtx ≤ 27 MB, postgres ≤ 90 MB.
+
+### What the numbers mean
+
+- **End to end, a live frame is in the database typically 0.45–0.8 s after the publisher sent it** (≤ 1.3 s at p95): ~0.13 s stream + 0.3–0.65 s pipeline (p95 ≤ 1.17 s). The Phase 6 assistant can rely on "the last second or two" being searchable.
+- **Vision is the whole pipeline cost**: pipeline delay ≈ vision total, and inside vision OCR is the biggest stage when it runs. The database insert adds only a few ms.
+- **Back-pressure works**: at 5 fps (5× what vision can do on OCR-heavy frames) 135 frames were thrown away from the slot instead of queued, and the p95 delay stayed at 1.2 s — about the same as at 1 fps. A queue would have grown without limit.
+- **Eco mode** cuts vision's average CPU to a third of the worst case (22 % vs 65 %). Its OCR p50 of 2 ms means the text gate skipped OCR on at least half of the eco frames (the sign sat at different angles than in the 1 fps run); when OCR did run it cost the same (p95 708 ms).
+- **Streaming itself is cheap**: MediaMTX and the API (with ffmpeg decoding) never went above 14 % of one CPU. The Mac's load comes from vision.
+- **Idle costs nothing**: with no stream, every container is near 0 % (the Mac VM's ~16 % is Docker Desktop's own overhead).
+- Realistic walk: most frames are dropped _before_ the heavy models run (grey lead-in, blurry, dark and duplicate pictures), so vision averages only 26 %.
+
+### Caps (D-044)
+
+| Container | CPU cap  | Memory cap | Measured peak (CPU / memory)                                  |
+| --------- | -------- | ---------- | ------------------------------------------------------------- |
+| vision    | 4 CPUs   | 6 GB       | 248 % / 2.0 GB                                                |
+| api       | 1.5 CPUs | 256 MB     | 14 % / 124 MB (61 % once, uncapped, during an ffmpeg restart) |
+| mediamtx  | 0.5 CPU  | 128 MB     | 4 % / 27 MB                                                   |
+
+The api and mediamtx caps are about 2× the highest peak seen without caps, so normal work never touches them, but a runaway process cannot take over the Mac. `make verify PHASE=3` runs `phase3.js load` (1 fps worst case for 30 s + stream-delay test) and fails if the stream delay p95 ≥ 500 ms, the pipeline p95 ≥ 2500 ms, or any container goes above its cap.
+
 ## Known limits
 
 - **Anyone on the same Wi-Fi can watch the stream** (read is open, D-036). Acceptable for a demo on our own hotspot; a real product would add a read password or a token.
@@ -262,7 +350,7 @@ Done on 2026-11-07 with headless Brave and Chromium's fake camera (`--use-fake-d
 - The page asks for H264, but a browser without H264 would fall back to VP8; MediaMTX and ffmpeg handle VP8 too, the sampler would just decode a different codec.
 - Sampler settings live in memory: an API restart goes back to `SAMPLE_FPS` from `.env` with eco off.
 - After the stream returns, the sampler may need up to 10 s (the longest backoff wait) to notice it.
-- `capturedAt` is the time the API received the JPEG, not the time the camera took it: off by the stream delay (well under a second on the LAN, measured in P3-T06).
+- `capturedAt` is the time the API received the JPEG, not the time the camera took it: off by the stream delay, measured at ~133 ms p50 from publisher to RTSP reader on the Mac (P3-T06). The phone's own encode and the Wi-Fi hop add to that and are not measured here (Phase 9).
 - `/ws` has no password either: anyone on the Wi-Fi can follow the events (OCR text included), same trade-off as the open stream read.
 - Events missed while disconnected are not replayed; the client reloads with the search endpoints.
 - `LAN_IP` must be updated by hand when the Mac joins another network; `make verify PHASE=3` warns when it no longer matches.

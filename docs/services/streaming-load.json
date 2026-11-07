@@ -1,0 +1,485 @@
+{
+  "measured_at": "2026-11-07T15:08:01.700Z",
+  "machine": "MacBook M3 16 GB, Docker Desktop VM (8 CPUs, 7.7 GB), CPU-only vision",
+  "vmCpus": 8,
+  "caps": {
+    "api": {
+      "cpus": 1.5,
+      "memMB": 256
+    },
+    "mediamtx": {
+      "cpus": 0.5,
+      "memMB": 128
+    },
+    "postgres": {
+      "cpus": null,
+      "memMB": null
+    },
+    "vision": {
+      "cpus": 4,
+      "memMB": 6144
+    },
+    "web": {
+      "cpus": null,
+      "memMB": null
+    }
+  },
+  "stream_delay_ms": {
+    "default_decoder": {
+      "n": 10,
+      "p50": 659,
+      "p95": 679,
+      "max": 679
+    },
+    "low_delay_decoder": {
+      "n": 10,
+      "p50": 134,
+      "p95": 142,
+      "max": 142
+    }
+  },
+  "scenarios": [
+    {
+      "name": "idle (nothing published)",
+      "fps": 1,
+      "eco": false,
+      "seconds": 30,
+      "live": true,
+      "counts": {
+        "received": 0,
+        "stored": 0,
+        "dropped": 0,
+        "already_stored": 0,
+        "dropped_busy": 0,
+        "errors": 0
+      },
+      "pipeline_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "vision_stages_ms": {},
+      "invalid_messages": 0,
+      "rounds": 16,
+      "containers": {
+        "api": {
+          "cpu_avg": 3,
+          "cpu_peak": 12,
+          "mem_peak_mb": 55
+        },
+        "mediamtx": {
+          "cpu_avg": 0,
+          "cpu_peak": 0,
+          "mem_peak_mb": 20
+        },
+        "web": {
+          "cpu_avg": 1,
+          "cpu_peak": 8,
+          "mem_peak_mb": 218
+        },
+        "vision": {
+          "cpu_avg": 2,
+          "cpu_peak": 7,
+          "mem_peak_mb": 1957
+        },
+        "postgres": {
+          "cpu_avg": 1,
+          "cpu_peak": 4,
+          "mem_peak_mb": 83
+        }
+      },
+      "mac_vm_cpu": {
+        "avg": 16,
+        "peak": 48
+      },
+      "sessionIds": []
+    },
+    {
+      "name": "1 fps, realistic walk (slideshow)",
+      "fps": 1,
+      "eco": false,
+      "seconds": 60,
+      "live": true,
+      "counts": {
+        "received": 60,
+        "stored": 5,
+        "dropped": 46,
+        "already_stored": 9,
+        "dropped_busy": 0,
+        "errors": 0
+      },
+      "pipeline_ms": {
+        "n": 5,
+        "p50": 652,
+        "p95": 942,
+        "max": 942
+      },
+      "vision_stages_ms": {
+        "ocr": {
+          "n": 5,
+          "p50": 368,
+          "p95": 606,
+          "max": 606
+        },
+        "embed": {
+          "n": 5,
+          "p50": 164,
+          "p95": 202,
+          "max": 202
+        },
+        "total": {
+          "n": 5,
+          "p50": 628,
+          "p95": 919,
+          "max": 919
+        },
+        "dedupe": {
+          "n": 5,
+          "p50": 0,
+          "p95": 1,
+          "max": 1
+        },
+        "detect": {
+          "n": 5,
+          "p50": 99,
+          "p95": 106,
+          "max": 106
+        },
+        "quality": {
+          "n": 5,
+          "p50": 3,
+          "p95": 5,
+          "max": 5
+        },
+        "enhance": {
+          "n": 1,
+          "p50": 8,
+          "p95": 8,
+          "max": 8
+        }
+      },
+      "invalid_messages": 0,
+      "rounds": 25,
+      "containers": {
+        "api": {
+          "cpu_avg": 4,
+          "cpu_peak": 11,
+          "mem_peak_mb": 124
+        },
+        "mediamtx": {
+          "cpu_avg": 1,
+          "cpu_peak": 4,
+          "mem_peak_mb": 26
+        },
+        "web": {
+          "cpu_avg": 1,
+          "cpu_peak": 8,
+          "mem_peak_mb": 218
+        },
+        "vision": {
+          "cpu_avg": 26,
+          "cpu_peak": 144,
+          "mem_peak_mb": 1957
+        },
+        "postgres": {
+          "cpu_avg": 1,
+          "cpu_peak": 4,
+          "mem_peak_mb": 84
+        }
+      },
+      "mac_vm_cpu": {
+        "avg": 35,
+        "peak": 147
+      },
+      "sessionIds": [
+        267
+      ]
+    },
+    {
+      "name": "1 fps, worst case (rotating sign, OCR every frame)",
+      "fps": 1,
+      "eco": false,
+      "seconds": 60,
+      "live": true,
+      "counts": {
+        "received": 65,
+        "stored": 45,
+        "dropped": 20,
+        "already_stored": 0,
+        "dropped_busy": 0,
+        "errors": 0
+      },
+      "pipeline_ms": {
+        "n": 43,
+        "p50": 453,
+        "p95": 956,
+        "max": 1030
+      },
+      "vision_stages_ms": {
+        "ocr": {
+          "n": 45,
+          "p50": 223,
+          "p95": 733,
+          "max": 792
+        },
+        "embed": {
+          "n": 45,
+          "p50": 126,
+          "p95": 176,
+          "max": 188
+        },
+        "total": {
+          "n": 45,
+          "p50": 439,
+          "p95": 968,
+          "max": 1010
+        },
+        "dedupe": {
+          "n": 45,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "detect": {
+          "n": 45,
+          "p50": 98,
+          "p95": 129,
+          "max": 161
+        },
+        "quality": {
+          "n": 45,
+          "p50": 3,
+          "p95": 6,
+          "max": 19
+        }
+      },
+      "invalid_messages": 0,
+      "rounds": 31,
+      "containers": {
+        "api": {
+          "cpu_avg": 5,
+          "cpu_peak": 14,
+          "mem_peak_mb": 111
+        },
+        "mediamtx": {
+          "cpu_avg": 1,
+          "cpu_peak": 4,
+          "mem_peak_mb": 27
+        },
+        "web": {
+          "cpu_avg": 1,
+          "cpu_peak": 8,
+          "mem_peak_mb": 218
+        },
+        "vision": {
+          "cpu_avg": 65,
+          "cpu_peak": 248,
+          "mem_peak_mb": 1986
+        },
+        "postgres": {
+          "cpu_avg": 1,
+          "cpu_peak": 4,
+          "mem_peak_mb": 84
+        }
+      },
+      "mac_vm_cpu": {
+        "avg": 76,
+        "peak": 226
+      },
+      "sessionIds": [
+        268
+      ]
+    },
+    {
+      "name": "eco 0.33 fps, rotating sign",
+      "fps": 0.33,
+      "eco": true,
+      "seconds": 60,
+      "live": true,
+      "counts": {
+        "received": 22,
+        "stored": 15,
+        "dropped": 4,
+        "already_stored": 2,
+        "dropped_busy": 1,
+        "errors": 0
+      },
+      "pipeline_ms": {
+        "n": 14,
+        "p50": 304,
+        "p95": 1041,
+        "max": 1041
+      },
+      "vision_stages_ms": {
+        "ocr": {
+          "n": 15,
+          "p50": 2,
+          "p95": 708,
+          "max": 708
+        },
+        "embed": {
+          "n": 15,
+          "p50": 130,
+          "p95": 189,
+          "max": 189
+        },
+        "total": {
+          "n": 15,
+          "p50": 278,
+          "p95": 1003,
+          "max": 1003
+        },
+        "dedupe": {
+          "n": 15,
+          "p50": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "detect": {
+          "n": 15,
+          "p50": 108,
+          "p95": 143,
+          "max": 143
+        },
+        "quality": {
+          "n": 15,
+          "p50": 4,
+          "p95": 9,
+          "max": 9
+        }
+      },
+      "invalid_messages": 0,
+      "rounds": 30,
+      "containers": {
+        "api": {
+          "cpu_avg": 4,
+          "cpu_peak": 10,
+          "mem_peak_mb": 117
+        },
+        "mediamtx": {
+          "cpu_avg": 2,
+          "cpu_peak": 4,
+          "mem_peak_mb": 27
+        },
+        "web": {
+          "cpu_avg": 2,
+          "cpu_peak": 10,
+          "mem_peak_mb": 218
+        },
+        "vision": {
+          "cpu_avg": 22,
+          "cpu_peak": 100,
+          "mem_peak_mb": 1959
+        },
+        "postgres": {
+          "cpu_avg": 1,
+          "cpu_peak": 6,
+          "mem_peak_mb": 90
+        }
+      },
+      "mac_vm_cpu": {
+        "avg": 41,
+        "peak": 120
+      },
+      "sessionIds": [
+        269
+      ]
+    },
+    {
+      "name": "5 fps overload, rotating sign",
+      "fps": 5,
+      "eco": false,
+      "seconds": 60,
+      "live": true,
+      "counts": {
+        "received": 316,
+        "stored": 97,
+        "dropped": 84,
+        "already_stored": 0,
+        "dropped_busy": 135,
+        "errors": 0
+      },
+      "pipeline_ms": {
+        "n": 95,
+        "p50": 491,
+        "p95": 1171,
+        "max": 1310
+      },
+      "vision_stages_ms": {
+        "ocr": {
+          "n": 97,
+          "p50": 216,
+          "p95": 857,
+          "max": 1061
+        },
+        "embed": {
+          "n": 97,
+          "p50": 126,
+          "p95": 161,
+          "max": 202
+        },
+        "total": {
+          "n": 97,
+          "p50": 443,
+          "p95": 1158,
+          "max": 1289
+        },
+        "dedupe": {
+          "n": 97,
+          "p50": 0,
+          "p95": 1,
+          "max": 7
+        },
+        "detect": {
+          "n": 97,
+          "p50": 96,
+          "p95": 141,
+          "max": 232
+        },
+        "quality": {
+          "n": 97,
+          "p50": 1,
+          "p95": 5,
+          "max": 6
+        }
+      },
+      "invalid_messages": 0,
+      "rounds": 30,
+      "containers": {
+        "api": {
+          "cpu_avg": 5,
+          "cpu_peak": 12,
+          "mem_peak_mb": 124
+        },
+        "mediamtx": {
+          "cpu_avg": 1,
+          "cpu_peak": 3,
+          "mem_peak_mb": 27
+        },
+        "web": {
+          "cpu_avg": 1,
+          "cpu_peak": 7,
+          "mem_peak_mb": 219
+        },
+        "vision": {
+          "cpu_avg": 148,
+          "cpu_peak": 222,
+          "mem_peak_mb": 1987
+        },
+        "postgres": {
+          "cpu_avg": 1,
+          "cpu_peak": 3,
+          "mem_peak_mb": 84
+        }
+      },
+      "mac_vm_cpu": {
+        "avg": 166,
+        "peak": 293
+      },
+      "sessionIds": [
+        270
+      ]
+    }
+  ]
+}

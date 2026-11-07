@@ -14,6 +14,8 @@ export function ffmpegArgs(streamUrl, fps) {
     '-loglevel', 'error', // stderr only carries real errors (shown in GET /api/stream as last_error)
     '-rtsp_transport', 'tcp', // TCP inside Docker: no lost UDP packets, no extra ports
     '-timeout', '5000000', // 5 s (in microseconds) with no data → ffmpeg exits = "stream offline"
+    '-threads', '1', // one decoder thread: the default threaded decoder holds frames back (~0.5 s, D-044)
+    '-flags', 'low_delay', // hand each frame out as soon as it is decoded (no reordering wait)
     '-i', streamUrl, // read the stream MediaMTX re-serves over RTSP (the phone publishes via WHIP)
     '-an', // ignore audio (the phone sends none; we never store audio)
     '-vf', `fps=${fps}`, // keep only `fps` frames per second out of the 15–30 the camera sends

@@ -101,3 +101,15 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: streaming.md "Live events" (sequence diagram, emitter/snapshot/heartbeat explanations, 5 file rows, `/ws` I/O rows, run commands, 2 known limits), +5 Streaming DEFENSE answers.
 - `make verify PHASE=3`: 351 PASS, 0 FAIL/SKIP.
 - Next: P3-T06 latency + CPU under load.
+
+## 2026-11-07 — Session 9: P3-T06 latency + CPU under load
+
+- Planned P3-T06 (plan approved): separate full measurement script + short `load` check in verify; measure first, then cap api/mediamtx. Logged D-044.
+- Moved the shared smoke helpers out of `phase3.js` into `scripts/smoke/streamHelpers.js` (unchanged; sampler/events/mediamtx sections re-run green). New `scripts/smoke/loadStats.js` (percentiles, `docker stats`, Mac VM CPU, black/white stream-delay test, one-scenario runner, vision stage timings from Postgres) and `scripts/measure/stream-load.js` (5 scenarios, writes `docs/services/streaming-load.json`).
+- Finding: ffmpeg's default frame-threaded H.264 decoder held ~8 frames back (659 ms vs 134 ms) → sampler `ffmpegArgs.js` now uses `-threads 1 -flags low_delay`; live frames reach vision ~0.5 s fresher.
+- Own bug caught: the first full run hung because the `docker stats` loop used `spawnSync` with no `await`, freezing all timers → made it async (`execFile` promise).
+- Uncapped peaks: api 61 % / 122 MB, mediamtx 5 % / 38 MB, vision 205 % / 2.0 GB → caps api 1.5 CPU / 256m, mediamtx 0.5 / 128m. Re-measured under caps: pipeline p95 942–1171 ms in every scenario (5 fps overload included: 135 frames dropped from the slot, no queue), vision peak 248 %, streaming containers ≤ 14 %.
+- verify: new `load` section (stream p95 < 500 ms, pipeline p95 < 2500 ms, every container within its cap) + doc/caps checks.
+- Docs: streaming.md "Latency and CPU under load" (method + clock diagram, 3 result tables, interpretation, caps), 4 walkthrough rows, run commands, known-limit line; +6 Streaming DEFENSE answers.
+- `make verify PHASE=3`: 376 PASS, 0 FAIL/SKIP.
+- Next: P3-T07 docs pass, then tag `phase-3`.

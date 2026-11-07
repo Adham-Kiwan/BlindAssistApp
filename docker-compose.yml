@@ -37,6 +37,12 @@ services:
       - '8189:8189/tcp' # WebRTC media, fallback when UDP is blocked
       - '8554:8554' # RTSP (read by the API's ffmpeg sampler)
       - '9997:9997' # control API
+    # Caps from the P3-T06 load measurement (D-044): about 2x the measured peak (5 % CPU, 38 MB).
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128m
 
   vision:
     build: ./services/vision
@@ -87,6 +93,13 @@ services:
       - frames:/data/frames
     ports:
       - '3000:3000'
+    # Caps from the P3-T06 load measurement (D-044): about 2x the measured peak (61 % CPU, 122 MB;
+    # the peak is ffmpeg restarting on a settings change). ffmpeg decodes with one thread anyway.
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 256m
     depends_on:
       postgres:
         condition: service_healthy

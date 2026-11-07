@@ -1,75 +1,39 @@
 // Phase 3 smoke check, run on the host against the running containers:
-//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler, resilience, events)
+//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler, resilience, events, load)
 // Needs ffmpeg + ffprobe on the host (brew install ffmpeg): they play the role of the phone by
 // publishing a test video to MediaMTX over RTSP. The real browser/phone path (WebRTC/WHIP) is
 // checked by hand once (see docs/services/streaming.md → "How to test it by hand").
 // Exit code 1 = at least one check failed.
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { frameSchema, sessionSchema } from '@blindassist/shared';
 import {
-  frameSchema,
-  sessionSchema,
-  streamStatusSchema,
-  wsMessageSchema,
-} from '@blindassist/shared';
-
-// Publisher credentials live in .env (D-036). Node ≥ 20.12 can load a .env file by itself.
-try {
-  process.loadEnvFile(new URL('../../.env', import.meta.url).pathname);
-} catch {
-  // no .env yet: fall back to the .env.example defaults below
-}
-const PUBLISH_USER = process.env.PUBLISH_USER ?? 'phone';
-const PUBLISH_PASS = process.env.PUBLISH_PASS ?? 'change-me';
-const MEDIAMTX_HOST = process.env.MEDIAMTX_HOST ?? 'localhost';
-const RTSP = `rtsp://${MEDIAMTX_HOST}:8554`;
-const WEBRTC = `http://${MEDIAMTX_HOST}:8889`;
-const API = process.env.API_URL ?? 'http://localhost:3000';
+  API,
+  FIXTURES_DIR,
+  PUBLISH_PASS,
+  PUBLISH_USER,
+  RTSP,
+  WEBRTC,
+  offlineAndSettled,
+  openEvents,
+  outstanding,
+  postSettings,
+  rotatingSignInput,
+  rtspUrl,
+  sleep,
+  slideshowInput,
+  startPublisher,
+  stopPublisher,
+  streamStatus,
+  waitMessage,
+  waitStatus,
+} from './streamHelpers.js';
+import { containerCaps, measureScenario, measureStreamDelay, summarize } from './loadStats.js';
 
 let failed = false;
 function check(ok, message) {
   console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${message}`);
   if (!ok) failed = true;
-}
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** `rtsp://user:pass@host:8554/<path>`, or without credentials when `user` is null. */
-function rtspUrl(path, user = PUBLISH_USER, pass = PUBLISH_PASS) {
-  const auth = user === null ? '' : `${encodeURIComponent(user)}:${encodeURIComponent(pass)}@`;
-  return `rtsp://${auth}${MEDIAMTX_HOST}:8554/${path}`;
-}
-
-/**
- * Start ffmpeg publishing to MediaMTX over RTSP (this is what the phone does, minus WebRTC).
- * `input` = ffmpeg input arguments; the default is a moving test pattern.
- * @returns {{ child: import('node:child_process').ChildProcess, stderr: () => string, done: Promise<number|null> }}
- */
-function startPublisher(url, input = ['-re', '-f', 'lavfi', '-i', 'testsrc=size=640x480:rate=15']) {
-  const args = ['-hide_banner', '-loglevel', 'error', ...input];
-  args.push(
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-tune',
-    'zerolatency',
-    '-pix_fmt',
-    'yuv420p',
-  );
-  args.push('-g', '15', '-f', 'rtsp', '-rtsp_transport', 'tcp', url);
-  const child = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
-  let err = '';
-  child.stderr.on('data', (chunk) => (err += chunk));
-  const done = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
-  return { child, stderr: () => err, done };
-}
-
-/** Stop a publisher and wait until ffmpeg has really exited. */
-async function stopPublisher(publisher) {
-  publisher.child.kill('SIGINT');
-  await Promise.race([publisher.done, sleep(3000)]);
-  publisher.child.kill('SIGKILL');
 }
 
 /** Run ffprobe on a stream; returns "codec,width,height" or '' when the stream cannot be read. */
@@ -248,57 +212,6 @@ async function sectionPublisher() {
   );
 }
 
-/** GET /api/stream, validated with the shared schema (throws if the API sends a wrong shape). */
-async function streamStatus() {
-  return streamStatusSchema.parse(await (await fetch(`${API}/api/stream`)).json());
-}
-
-/** Poll GET /api/stream until `test(status)` is true or `seconds` run out; returns the last status. */
-async function waitStatus(test, seconds) {
-  let status = await streamStatus();
-  for (let i = 0; i < seconds && !test(status); i++) {
-    await sleep(1000);
-    status = await streamStatus();
-  }
-  return status;
-}
-
-/** Folder of the vision fixtures (the pictures the smoke checks stream or upload). */
-const FIXTURES_DIR = new URL('../../services/vision/fixtures/', import.meta.url).pathname;
-
-/**
- * ffmpeg input arguments for a slideshow: 12 s of plain grey, then each fixture as a still image
- * looped for 5 s at 15 fps, scaled and padded to the phone's 640×480, all joined one after another
- * (concat). The grey lead-in gives the sampler time to connect (its retry wait can be 10 s, D-042);
- * vision rejects grey frames (no contrast), so they never become stored frames.
- * @param {string[]} fixtures  fixture names without `.jpg`
- */
-function slideshowInput(fixtures) {
-  const input = ['-re', '-f', 'lavfi', '-t', '12', '-i', 'color=c=gray:s=640x480:r=15'];
-  const filters = ['[0:v]setsar=1[v0]'];
-  fixtures.forEach((name, i) => {
-    input.push(
-      '-re',
-      '-loop',
-      '1',
-      '-framerate',
-      '15',
-      '-t',
-      '5',
-      '-i',
-      `${FIXTURES_DIR}${name}.jpg`,
-    );
-    filters.push(
-      `[${i + 1}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
-        `pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i + 1}]`,
-    );
-  });
-  const parts = fixtures.length + 1;
-  const join = `${filters.map((_, i) => `[v${i}]`).join('')}concat=n=${parts}:v=1[out]`;
-  input.push('-filter_complex', [...filters, join].join(';'), '-map', '[out]');
-  return input;
-}
-
 /**
  * P3-T03: the API's ffmpeg sampler (D-037, D-041). A slideshow of vision fixtures plays the role of
  * the phone: sign in English, sign in French, a bus, a flower — 5 s each. The sampler must open a
@@ -398,39 +311,6 @@ async function sectionSampler() {
   // 6. Clean up: the smoke session is test data.
   const deleted = await fetch(`${API}/api/sessions/${sessionId}`, { method: 'DELETE' });
   check(deleted.status === 204, `smoke session deleted (${deleted.status})`);
-}
-
-/** POST /api/stream/settings; returns { status, body }. */
-async function postSettings(body) {
-  const response = await fetch(`${API}/api/stream/settings`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return { status: response.status, body: await response.json() };
-}
-
-/** Frames that are neither finished nor thrown away: one in ingest + one in the slot at most. */
-const outstanding = (s) =>
-  s.counts.received -
-  s.counts.dropped_busy -
-  s.counts.stored -
-  s.counts.dropped -
-  s.counts.already_stored -
-  s.counts.errors;
-
-/** Offline and every received frame has an outcome (the last ingest may finish after ffmpeg ends). */
-const offlineAndSettled = (s) => s.state === 'offline' && outstanding(s) === 0;
-
-/** A rotating sign: every frame looks new to dedupe and has text, so vision runs OCR on each one. */
-function rotatingSignInput(seconds) {
-  const dir = new URL('../../services/vision/fixtures/', import.meta.url).pathname;
-  // prettier-ignore
-  return [
-    '-re', '-loop', '1', '-framerate', '15', '-t', String(seconds), '-i', `${dir}sharp_text_en.jpg`,
-    '-vf', 'scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2,' +
-      'rotate=t*0.8:fillcolor=white',
-  ];
 }
 
 /**
@@ -620,40 +500,6 @@ async function sectionResilience() {
 }
 
 /**
- * Open a WebSocket to the API's /ws (Node 22 has a built-in WebSocket client) and record every
- * message. `messages` = parsed messages; `invalid` = messages that failed wsMessageSchema.
- */
-function openEvents(path = '/ws') {
-  const url = API.replace(/^http/, 'ws') + path;
-  const socket = new WebSocket(url);
-  const client = { socket, messages: [], invalid: [] };
-  socket.onmessage = (event) => {
-    const result = wsMessageSchema.safeParse(JSON.parse(event.data));
-    if (result.success) client.messages.push(result.data);
-    else client.invalid.push(event.data);
-  };
-  client.opened = new Promise((resolve) => {
-    socket.onopen = () => resolve(true);
-    socket.onerror = () => resolve(false);
-    socket.onclose = () => resolve(false);
-  });
-  return client;
-}
-
-/**
- * Wait until `client` has a message passing `test` (checked every 200 ms); returns it or null.
- * `from` = index of the first message to look at (to ignore messages from before a step).
- */
-async function waitMessage(client, test, seconds, from = 0) {
-  for (let waited = 0; waited <= seconds * 1000; waited += 200) {
-    const found = client.messages.slice(from).find(test);
-    if (found) return found;
-    await sleep(200);
-  }
-  return null;
-}
-
-/**
  * P3-T05: WebSocket events (D-039, D-043). Two clients listen on /ws while a fixture slideshow is
  * published (the phone's role) and while a frame is uploaded: both must be told about the stream
  * going live, every stored frame, and the stream going offline — each message schema-valid.
@@ -782,12 +628,73 @@ async function sectionEvents() {
   }
 }
 
+// P3-T06 limits (D-044), set from the first full measurement with headroom.
+const STREAM_DELAY_P95_LIMIT_MS = 500; // measured p50 ~135 ms, one switch ~420 ms while the reader warms up
+const PIPELINE_P95_LIMIT_MS = 2500; // measured p95 ≤ 1351 ms in every scenario, 5 fps included
+
+/**
+ * P3-T06: a short load check (D-044). Measures the stream delay (black/white switches), then runs the
+ * worst realistic case — 1 fps with OCR on every frame — for 30 s while sampling `docker stats`.
+ * The delays must stay under the limits above and no container may go over its CPU or memory cap.
+ * The full measurement (all scenarios, numbers for the docs) is scripts/measure/stream-load.js.
+ */
+async function sectionLoad() {
+  console.log('== load ==');
+  await waitStatus(offlineAndSettled, 30); // an earlier section's publisher may still be winding down
+  const delay = summarize(await measureStreamDelay(15));
+  check(
+    delay.n >= 3 && delay.p95 < STREAM_DELAY_P95_LIMIT_MS,
+    `stream delay p95 ${delay.p95} ms < ${STREAM_DELAY_P95_LIMIT_MS} ms (p50 ${delay.p50}, ${delay.n} switches)`,
+  );
+
+  const run = await measureScenario({
+    name: '1 fps rotating sign',
+    input: rotatingSignInput(60),
+    seconds: 30,
+  });
+  check(run.live, 'sampler went live on the rotating sign');
+  check(run.counts.stored >= 10, `frames stored in 30 s at 1 fps (${run.counts.stored} ≥ 10)`);
+  check(
+    run.pipeline_ms.p95 !== null && run.pipeline_ms.p95 < PIPELINE_P95_LIMIT_MS,
+    `pipeline delay p95 ${run.pipeline_ms.p95} ms < ${PIPELINE_P95_LIMIT_MS} ms (p50 ${run.pipeline_ms.p50}, ${run.pipeline_ms.n} frames)`,
+  );
+  const c = run.counts;
+  check(
+    c.received === c.stored + c.dropped + c.already_stored + c.dropped_busy + c.errors &&
+      c.errors === 0,
+    `every frame accounted for, no errors (${JSON.stringify(c)})`,
+  );
+  check(run.invalid_messages === 0, `0 schema failures on /ws (${run.invalid_messages})`);
+
+  // docker stats CPU% is an average over ~1 s; 5 % slack covers the edges of Docker's 100 ms quota.
+  const { vmCpus, caps } = containerCaps();
+  for (const [name, use] of Object.entries(run.containers)) {
+    const cpus = caps[name]?.cpus ?? vmCpus;
+    check(
+      use.cpu_peak <= cpus * 100 * 1.05,
+      `${name}: CPU peak ${use.cpu_peak}% within ${caps[name]?.cpus ? 'its cap' : 'the VM'} (${cpus * 100}%)`,
+    );
+    if (caps[name]?.memMB) {
+      check(
+        use.mem_peak_mb < caps[name].memMB,
+        `${name}: memory peak ${use.mem_peak_mb} MB < cap ${caps[name].memMB} MB`,
+      );
+    }
+  }
+
+  for (const id of run.sessionIds) {
+    const reply = await fetch(`${API}/api/sessions/${id}`, { method: 'DELETE' });
+    check(reply.status === 204, `load session ${id} deleted (${reply.status})`);
+  }
+}
+
 const SECTIONS = {
   mediamtx: sectionMediamtx,
   publisher: sectionPublisher,
   sampler: sectionSampler,
   resilience: sectionResilience,
   events: sectionEvents,
+  load: sectionLoad,
 };
 
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);

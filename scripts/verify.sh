@@ -182,7 +182,20 @@ verify_phase_2() {
 verify_phase_3() {
   verify_phase_2
   echo "== Phase 3: streaming & live pipeline =="
-  for f in infra/mediamtx/mediamtx.yml scripts/smoke/phase3.js apps/api/public/dev/publish.html apps/api/public/dev/publish.js apps/api/src/events/socket.js apps/api/src/events/bus.js packages/shared/src/events.js; do check_file "$f"; done
+  for f in infra/mediamtx/mediamtx.yml scripts/smoke/phase3.js apps/api/public/dev/publish.html apps/api/public/dev/publish.js apps/api/src/events/socket.js apps/api/src/events/bus.js packages/shared/src/events.js scripts/smoke/streamHelpers.js scripts/smoke/loadStats.js scripts/measure/stream-load.js docs/services/streaming-load.json; do check_file "$f"; done
+
+  # P3-T06: the load numbers are in the docs (D-044), and the measured caps are in docker-compose.yml.
+  grep -q '^## Latency and CPU under load' docs/services/streaming.md \
+    && pass "streaming.md has the 'Latency and CPU under load' section" \
+    || fail "streaming.md lacks the '## Latency and CPU under load' section"
+  node -e "const r=require('./docs/services/streaming-load.json'); process.exit(r.scenarios.length>=5 && r.stream_delay_ms.low_delay_decoder.n>0 ? 0 : 1)" 2>/dev/null \
+    && pass "streaming-load.json has 5+ scenarios and a stream delay" \
+    || fail "docs/services/streaming-load.json missing or incomplete (run: node scripts/measure/stream-load.js)"
+  for svc in api mediamtx vision; do
+    docker compose config --format json 2>/dev/null \
+      | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s).services['$svc']?.deploy?.resources?.limits;process.exit(l?.cpus&&l?.memory?0:1)})" \
+      && pass "$svc has CPU + memory caps in docker-compose.yml" || fail "$svc has no CPU/memory caps in docker-compose.yml (D-044)"
+  done
 
   # P3-T01: MediaMTX version pinned (D-035), not a moving tag.
   docker compose config --images 2>/dev/null | grep -qx 'bluenviron/mediamtx:1.21.2' \
@@ -242,6 +255,13 @@ verify_phase_3() {
     pass "smoke: WebSocket events (stream_status, frame_stored)"
   else
     fail "smoke: WebSocket events (see FAIL lines above)"
+  fi
+
+  # P3-T06: stream + pipeline delay under the D-044 limits; no container over its CPU/memory cap.
+  if node scripts/smoke/phase3.js load; then
+    pass "smoke: latency + CPU under load"
+  else
+    fail "smoke: latency + CPU under load (see FAIL lines above)"
   fi
 }
 
