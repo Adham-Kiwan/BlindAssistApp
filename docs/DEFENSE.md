@@ -29,6 +29,9 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why the `simple` text config and not English/French?** Signs mix both languages; a stemmer for one language damages words of the other. `simple` only lower-cases and splits, which is predictable for short sign text.
   - **Why HNSW with cosine distance?** CLIP vectors are compared by angle (cosine). HNSW is a graph index that finds near neighbours without scanning every row and, unlike IVFFlat, needs no training on existing data, so it works from the first frame.
   - **Why is the embedding column `vector(512)`?** The CLIP ViT-B-32 image and multilingual text models both output 512 numbers in the same space, so a text question can be compared directly with stored frames.
+  - **Where are the images, and why not in the database?** Files on a Docker volume, one folder per session, named by their sha256; the row stores the path. Postgres stays small and fast for search, and files are served or deleted directly.
+  - **What if the API crashes while writing a file?** It writes to a temporary name and renames at the end. A rename is atomic, so there is never a half-written image under the real name.
+  - **Could a client write files anywhere on the server?** No. Paths are built only from the numeric session id and the hex hash, and every path is checked to stay inside the frames folder (the storage check tries `../../etc/passwd` and expects a refusal).
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_

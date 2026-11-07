@@ -93,7 +93,8 @@ verify_phase_2() {
   echo "== Phase 2: database & search =="
   for f in apps/api/migrations/001_sessions.sql apps/api/migrations/002_frames.sql \
     apps/api/migrations/003_qa_log.sql apps/api/migrations/004_alerts.sql \
-    apps/api/src/db/migrate.js docs/services/database.md; do check_file "$f"; done
+    apps/api/src/db/migrate.js apps/api/src/storage/frameFiles.js \
+    apps/api/src/storage/thumbnail.js apps/api/scripts/check-storage.js docs/services/database.md; do check_file "$f"; done
 
   if ! docker info >/dev/null 2>&1 || [ -z "$(docker compose ps -q api 2>/dev/null)" ]; then
     skip "api container not running (run: make up) — database checks not executed"
@@ -110,6 +111,13 @@ verify_phase_2() {
     "SELECT is_generated FROM information_schema.columns WHERE table_name='frames' AND column_name='tsv'" "ALWAYS"
   check_sql "frames.content_sha256 is UNIQUE" \
     "SELECT count(*) FROM pg_indexes WHERE tablename='frames' AND indexdef LIKE 'CREATE UNIQUE INDEX%(content_sha256)'" "1"
+
+  # P2-T02: write/read/thumbnail/delete on the real frames volume, inside the api container.
+  if docker compose exec -T api node apps/api/scripts/check-storage.js; then
+    pass "storage check (frame + thumbnail files)"
+  else
+    fail "storage check (see FAIL lines above)"
+  fi
 }
 
 case "$PHASE" in

@@ -24,9 +24,9 @@ Phase 1 is complete (tag `phase-1`, pushed): `make verify PHASE=1` passes with a
 
 ## Next up (in order)
 
-1. P2-T02 Storage module (frame + thumbnail files on the `frames` volume, `sharp` 320 px thumbs, atomic tmp+rename) + `apps/api/scripts/check-storage.js` run in the api container.
-2. P2-T03 Ingest service (frame → `POST /analyze` with the last 20 kept hashes of the session → keep/drop → store, idempotent by `content_sha256`) + host smoke `scripts/smoke/phase2.js ingest`.
-3. P2-T04 Search by time range.
+1. P2-T03 Ingest service (frame → `POST /analyze` with the last 20 kept hashes of the session → keep/drop → store, idempotent by `content_sha256`) + host smoke `scripts/smoke/phase2.js ingest`.
+2. P2-T04 Search by time range.
+3. P2-T05 Search by OCR text (full-text).
 
 ## Blockers / needs user
 
@@ -79,7 +79,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 ## Phase 2 — Multimedia database & search
 
 - [x] P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector, tsvector) + runner — verify: `make verify PHASE=2`
-- [ ] P2-T02 Storage module (frame + thumbnail files) — verify: files written/read
+- [x] P2-T02 Storage module (frame + thumbnail files) — verify: files written/read
 - [ ] P2-T03 Ingest service (frame → vision → keep/drop → store, idempotent) — verify: fixtures ingested, duplicates dropped
 - [ ] P2-T04 Search by time range — verify: expected frames returned
 - [ ] P2-T05 Search by OCR text (full-text) — verify: sign text finds the right frame

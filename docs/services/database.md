@@ -102,16 +102,19 @@ _(Ingest sequence added in P2-T03.)_
 
 ## File-by-file walkthrough
 
-| File                                   | Job                                     | Key idea                                                                  |
-| -------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
-| `apps/api/migrations/001_sessions.sql` | `sessions` table                        | Everything belongs to a session; deleting it cascades.                    |
-| `apps/api/migrations/002_frames.sql`   | `frames` table + its 5 indexes          | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`. |
-| `apps/api/migrations/003_qa_log.sql`   | `qa_log` table (used in Phase 6)        | Stores the question _text_, never audio.                                  |
-| `apps/api/migrations/004_alerts.sql`   | `alerts` table (used in Phase 8)        | `frame_id` becomes NULL when retention deletes the frame.                 |
-| `apps/api/src/config.js`               | Reads and checks env variables with Zod | Bad config stops the API at startup with a clear message.                 |
-| `apps/api/src/db/pool.js`              | The one `pg` connection pool            | Reuses a few connections instead of reconnecting per query.               |
-| `apps/api/src/db/migrate.js`           | Migration runner                        | Runs each `.sql` file once, in order, in a transaction, under a lock.     |
-| `apps/api/src/index.js`                | Starts the API                          | Runs migrations **before** listening, so requests always see the schema.  |
+| File                                   | Job                                                 | Key idea                                                                  |
+| -------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `apps/api/migrations/001_sessions.sql` | `sessions` table                                    | Everything belongs to a session; deleting it cascades.                    |
+| `apps/api/migrations/002_frames.sql`   | `frames` table + its 5 indexes                      | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`. |
+| `apps/api/migrations/003_qa_log.sql`   | `qa_log` table (used in Phase 6)                    | Stores the question _text_, never audio.                                  |
+| `apps/api/migrations/004_alerts.sql`   | `alerts` table (used in Phase 8)                    | `frame_id` becomes NULL when retention deletes the frame.                 |
+| `apps/api/src/config.js`               | Reads and checks env variables with Zod             | Bad config stops the API at startup with a clear message.                 |
+| `apps/api/src/db/pool.js`              | The one `pg` connection pool                        | Reuses a few connections instead of reconnecting per query.               |
+| `apps/api/src/db/migrate.js`           | Migration runner                                    | Runs each `.sql` file once, in order, in a transaction, under a lock.     |
+| `apps/api/src/index.js`                | Starts the API                                      | Runs migrations **before** listening, so requests always see the schema.  |
+| `apps/api/src/storage/thumbnail.js`    | Image size/format + 320 px JPEG thumbnail (`sharp`) | Reads only the header for the size; thumbnails keep the aspect ratio.     |
+| `apps/api/src/storage/frameFiles.js`   | Write / read / delete frame files                   | Paths come only from the session id + sha256; tmp file + rename = atomic. |
+| `apps/api/scripts/check-storage.js`    | Storage smoke check (runs in the api container)     | Write → read back → thumbnail size → path escape refused → delete.        |
 
 ## Algorithms explained simply
 
@@ -131,6 +134,13 @@ _(Ingest sequence added in P2-T03.)_
 - Each frame has a 512-number CLIP vector; a question is turned into a vector in the same space. "Most similar" = smallest **cosine distance** (`<=>` in pgvector), i.e. the smallest angle between the two arrows. CLIP vectors are compared by direction, not length, so cosine is the right measure.
 - Checking every row works for hundreds of frames but not for many thousands. **HNSW** builds a layered "small-world" graph in which each vector is linked to its near neighbours, so the search hops from neighbour to neighbour towards the query instead of scanning everything. It is approximate (it may very rarely miss the true best match) but fast, and needs no training step (unlike IVFFlat).
 
+### Frame files on disk (P2-T02, D-022)
+
+- **Layout:** `/data/frames/<session id>/<sha256>.jpg` and `<sha256>.thumb.jpg`. The database stores the part after `/data/frames/`. One folder per session means deleting a session (or retention) is one folder removal.
+- **Why the sha256 as file name:** the same bytes always get the same name, so a repeated upload can never create a second copy, and the name contains only `0-9a-f` (no user text in paths). `frameFiles.js` also checks every resolved path stays inside `FRAMES_DIR`, so `../../etc/passwd` is refused.
+- **Atomic write:** the file is written to `name.tmp-xxxx` and then renamed. Inside one folder a rename is atomic: anyone reading sees no file or the full file, never half an image, even if the API crashes mid-write.
+- **Thumbnail:** `sharp` (libvips) shrinks to 320 px wide, JPEG quality 70 (~10 KB instead of ~50 KB). It is made once at ingest, not on every dashboard request.
+
 ## Inputs, outputs, config
 
 - Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `PORT`.
@@ -140,7 +150,8 @@ _(Ingest sequence added in P2-T03.)_
 
 ```bash
 make up
-make verify PHASE=2        # migration checks: 4 files recorded, 4 tables, HNSW index, generated tsv, UNIQUE sha
+make verify PHASE=2        # migration checks + storage check
+docker compose exec -T api node apps/api/scripts/check-storage.js   # storage check alone
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```
 
