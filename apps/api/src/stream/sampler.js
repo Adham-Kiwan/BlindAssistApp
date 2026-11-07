@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { config } from '../config.js';
 import { createSession, endSession } from '../db/sessionsRepo.js';
+import { events } from '../events/bus.js';
 import { ingestFrame } from '../ingest/ingestFrame.js';
 import { ffmpegArgs } from './ffmpegArgs.js';
 import { createJpegSplitter } from './jpegSplitter.js';
@@ -77,6 +78,14 @@ export function getStreamStatus() {
 }
 
 /**
+ * Tell listeners (the WebSocket at /ws, P3-T05, D-043) that the status changed. Called after every
+ * change, so the dashboard gets the same object as GET /api/stream without polling.
+ */
+function notify() {
+  events.emit('stream_status', getStreamStatus());
+}
+
+/**
  * Apply new settings (already validated with streamSettingsSchema). ffmpeg's fps is fixed on its
  * command line, so a running ffmpeg is stopped and started again with the new value. While we are
  * waiting to retry there is no ffmpeg: the next start simply uses the new value.
@@ -90,6 +99,7 @@ export function updateSettings(next) {
     current.child.kill('SIGTERM');
     console.log(`stream: restarting ffmpeg at ${effectiveFps()} fps${settings.eco ? ' (eco)' : ''}`);
   }
+  notify();
   return getStreamStatus();
 }
 
@@ -112,6 +122,7 @@ function runFfmpeg(previous = null) {
   current = connection;
   status.state = 'connecting';
   status.connectedAt = null;
+  notify();
 
   const child = spawn('ffmpeg', ffmpegArgs(STREAM_URL, effectiveFps()), {
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -160,8 +171,10 @@ function onJpeg(connection, jpeg) {
   if (connection.inFlight) {
     if (connection.pending) status.counts.dropped_busy += 1; // replaced by a newer frame
     connection.pending = frame;
+    notify();
     return;
   }
+  notify();
   connection.inFlight = ingestLoop(connection, frame);
 }
 
@@ -206,6 +219,7 @@ async function ingestOne(connection, frame) {
       connection.sessionId = null;
     }
   }
+  notify(); // a counter changed (stored / dropped / already_stored / errors)
 }
 
 /**
@@ -256,6 +270,7 @@ async function onConnectionEnd(connection, reason) {
   status.connectedAt = null;
   // "Not found" on every retry just means nobody is publishing; only log a stream that really dropped.
   if (wasLive) console.log(`stream: offline${reason ? ` (${reason})` : ''}`);
+  notify(); // announce "offline" now, not after the last ingest below (which can take ~1 s)
 
   await connection.inFlight;
   if (connection.session) {
@@ -272,5 +287,6 @@ async function onConnectionEnd(connection, reason) {
   // (4 s, 8 s), capped at 10 s.
   if (!connection.gotFrame) failedRuns += 1;
   retryDelay = Math.min(RETRY_MIN_MS * 2 ** failedRuns, RETRY_MAX_MS);
+  notify(); // the new retry_delay_ms
   setTimeout(runFfmpeg, retryDelay);
 }

@@ -92,3 +92,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: streaming.md (sequence + state diagrams, slot/backoff/eco sections, settings endpoint, config, known limits), +4 Streaming DEFENSE answers (2 updated).
 - `make verify PHASE=3`: 333 PASS, 0 FAIL/SKIP.
 - Next: P3-T05 WebSocket events.
+
+## 2026-11-07 — Session 8: P3-T05 WebSocket events
+
+- Planned P3-T05 (plan approved). Logged D-043 (fills in D-039): envelope `{ type, at, data }` checked with `wsMessageSchema`; `stream_status` = the `GET /api/stream` object, snapshot on connect + every change; `frame_stored` `{ frame_id, session_id, captured_at, ocr_text, labels, thumb_url }` emitted by `ingestFrame()` (stream + uploads); 30 s heartbeat; no auth, no replay.
+- Added `ws` 8.22 to the API. New `apps/api/src/events/bus.js` (EventEmitter) and `events/socket.js` (WebSocketServer on `/ws`, broadcast with caught errors so a bad event never breaks ingest, heartbeat). `sampler.js` gains `notify()` at every status change; `ingestFrame.js` emits after insert; `index.js` attaches the socket to the HTTP server. `packages/shared/src/events.js` with the schemas.
+- New smoke section `events` (14/14) using Node 22's built-in `WebSocket`; slideshow builder shared as `slideshowInput()`. First run failed because the smoke polled a frozen copy of the message list (smoke bug, the API was fine) → `waitMessage(..., from)`. Added to `verify_phase_3`.
+- Docs: streaming.md "Live events" (sequence diagram, emitter/snapshot/heartbeat explanations, 5 file rows, `/ws` I/O rows, run commands, 2 known limits), +5 Streaming DEFENSE answers.
+- `make verify PHASE=3`: 351 PASS, 0 FAIL/SKIP.
+- Next: P3-T06 latency + CPU under load.

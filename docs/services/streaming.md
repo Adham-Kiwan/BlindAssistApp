@@ -110,7 +110,30 @@ stateDiagram-v2
   offline --> connecting: after the backoff wait (2 s, 4 s, 8 s, then 10 s)
 ```
 
-## File-by-file walkthrough
+### Live events (P3-T05)
+
+The dashboard (Phase 5) and later the phone (alerts, Phase 7–8) must see what happens **as it happens**, without asking `GET /api/stream` every second. The API pushes events over a **WebSocket at `/ws`** on its own port 3000 (D-039, D-043). Inside the API the sampler and ingest only `emit` on a shared `EventEmitter` (`events/bus.js`); `events/socket.js` is the only file that knows about sockets. Every message is `{ type, at, data }` and is checked with `wsMessageSchema` (`packages/shared/src/events.js`) before it is sent.
+
+```mermaid
+sequenceDiagram
+  participant D as Dashboard / phone
+  participant W as events/socket.js (ws on /ws)
+  participant B as events/bus.js (EventEmitter)
+  participant S as sampler.js
+  participant I as ingestFrame()
+  D->>W: WebSocket upgrade ws://host:3000/ws
+  W-->>D: stream_status (snapshot of GET /api/stream)
+  S->>B: emit('stream_status') on every change (connecting, live, counts, offline, retry delay, settings)
+  B->>W: listener
+  W-->>D: { type: 'stream_status', at, data: status } to every client
+  I->>B: emit('frame_stored') when a frame is kept (stream or upload)
+  B->>W: listener
+  W-->>D: { type: 'frame_stored', at, data: { frame_id, session_id, captured_at, ocr_text, labels, thumb_url } }
+  loop every 30 s
+    W->>D: ping
+    D-->>W: pong (no pong by the next ping → connection dropped)
+  end
+```
 
 | File                                             | Job                                                                                       | Key idea                                                                                                                                                                                                                                 |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +149,12 @@ stateDiagram-v2
 | `apps/api/src/stream/sampler.js`                 | Spawns ffmpeg, counts frames, opens/ends sessions, calls `ingestFrame()`, retries         | Latest-frame slot (one in ingest + one waiting, older waiting frame → `dropped_busy`); backoff 2→4→8→10 s; eco/fps settings restart ffmpeg and keep the session; session created on the first frame; FK error → new session next frame.  |
 | `apps/api/src/routes/stream.js`                  | `GET /api/stream` → status; `POST /api/stream/settings` → change fps/eco                  | Validated with `streamStatusSchema` / `streamSettingsSchema` (strict, at least one key) from `packages/shared/src/stream.js`.                                                                                                            |
 | `apps/api/src/db/sessionsRepo.js` (`endSession`) | Sets `ended_at` when a stream connection ends                                             | `WHERE ended_at IS NULL`: only the first end counts.                                                                                                                                                                                     |
-| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler`, `resilience` sections)               | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
+| `apps/api/src/events/bus.js`                     | One shared `EventEmitter`                                                                 | The "notice board": sampler and ingest emit, the socket listens; neither side imports the other.                                                                                                                                         |
+| `apps/api/src/events/socket.js`                  | WebSocket server at `/ws`: snapshot on connect, broadcast, heartbeat                      | Message built and checked with `wsMessageSchema` once, sent to every open client; errors are caught so a bad event never breaks frame storage; ping every 30 s, silent clients are terminated.                                           |
+| `packages/shared/src/events.js`                  | Zod schemas `frameStoredSchema`, `wsMessageSchema`                                        | `stream_status.data` reuses `streamStatusSchema`, so the socket and `GET /api/stream` can never disagree on the shape.                                                                                                                   |
+| `apps/api/src/stream/sampler.js` (`notify()`)    | Emits `stream_status` after every status change                                           | One call after each change (connecting, frame received, ingest outcome, offline, new retry delay, settings).                                                                                                                             |
+| `apps/api/src/ingest/ingestFrame.js` (step 6)    | Emits `frame_stored` after a frame row is inserted                                        | In ingest, not in the sampler, so uploads (`POST /api/frames`) are announced too.                                                                                                                                                        |
+| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler`, `resilience`, `events` sections)     | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
 
 ## Algorithms explained simply
 
@@ -158,6 +186,18 @@ After a live stream drops, the first wait is 2 s (the phone may just have had a 
 
 Vision needs up to ~1 s for a frame it keeps (OCR dominates), so at 2–5 fps — or on a slow Mac — frames can arrive faster than they are analysed. A queue would grow without end and every answer would be about the past. Instead the sampler has **one "latest frame" slot** (D-038): one frame is in `ingestFrame()`; a frame that arrives meanwhile waits in the slot; if another frame arrives before the slot is emptied, it **replaces** the waiting one (counted as `dropped_busy`). When ingest finishes, it takes whatever is in the slot. So at most two frames exist at once, and the next frame analysed is always the newest. When ffmpeg exits, the waiting frame is thrown away (the stream is gone, it is stale) and the session is ended only after the frame in ingest is done, so no frame lands in a session that already has its end time. Measured in the `resilience` smoke: at 5 fps with OCR on every frame, about half the frames are replaced and never more than 2 are outstanding. Frames of a scene that does not change come out of ffmpeg as **byte-identical** JPEGs, so ingest answers `already_stored` from the hash without calling vision; near-identical ones are dropped by vision's perceptual-hash dedupe.
 
+### Why an EventEmitter between the sampler and the WebSocket
+
+The sampler's job is "turn the stream into stored frames"; the socket's job is "tell clients". If the sampler called the socket directly, it would have to know about clients, sockets and JSON. With an `EventEmitter` the sampler just says "the status changed" (`events.emit('stream_status', …)`), and whoever cares listens. A later listener (e.g. Phase 8 alerts) can subscribe without touching the sampler. `emit` calls the listeners right away, in the same call, so the socket catches its own errors: a failed message is logged, never thrown back into ingest.
+
+### Snapshot, then changes
+
+A client that connects gets one `stream_status` with the current state at once, then one message per change. So a dashboard that opens mid-walk shows the right state immediately instead of "unknown" until the next frame. `frame_stored` events missed while a client was disconnected are **not** replayed: a reconnecting dashboard reloads the list with `GET /api/search/time` and then follows the events.
+
+### Heartbeat (finding dead connections)
+
+A phone that locks or loses Wi-Fi often does not close its socket properly; the server would keep sending into the void. Every 30 s the server sends a WebSocket `ping`; browsers and phones answer `pong` automatically. A client that has not answered since the previous ping is terminated. So a dead connection is cleaned up within ~60 s.
+
 ## Inputs, outputs, config
 
 | What                                   | Where                                                                                                                                                      |
@@ -174,6 +214,9 @@ Vision needs up to ~1 s for a frame it keeps (OCR dominates), so at 2–5 fps �
 | Sampler status                         | `GET http://localhost:3000/api/stream` → `{ state, session_id, fps, eco, retry_delay_ms, connected_at, last_frame_at, counts, last_error }` (D-041, D-042) |
 | Sampler settings                       | `POST http://localhost:3000/api/stream/settings` body `{ "fps"?: 0 < n ≤ 5, "eco"?: true/false }` → the status; bad body → 400                             |
 | `.env`: `SAMPLE_FPS`                   | starting frames per second (default 1, max 5); change it at runtime with `POST /api/stream/settings` (back to this on restart)                             |
+| Live events                            | `ws://<host>:3000/ws`, server → client JSON `{ type, at, data }` (D-043); anything clients send is ignored; any other path is refused                      |
+| ↳ `stream_status`                      | `data` = the `GET /api/stream` object; sent on connect and after every change                                                                              |
+| ↳ `frame_stored`                       | `data` = `{ frame_id, session_id, captured_at, ocr_text, labels, thumb_url }`; sent when ingest keeps a frame (stream or upload)                           |
 | API env: `MEDIAMTX_RTSP_URL`           | `rtsp://mediamtx:8554` (set in `docker-compose.yml`); the sampler appends `/live`                                                                          |
 
 ## How to run and check it
@@ -185,6 +228,8 @@ node scripts/smoke/phase3.js mediamtx   # 14 checks; needs ffmpeg on the Mac (br
 node scripts/smoke/phase3.js publisher  # 7 checks: page served, no secret inside, WHIP CORS preflight allowed
 node scripts/smoke/phase3.js sampler    # 14 checks: fixture slideshow → session, OCR/objects in the DB, offline after stop
 node scripts/smoke/phase3.js resilience # 28 checks (~100 s): kill/restart stream, backoff, MediaMTX restart, 5 fps overload, eco
+node scripts/smoke/phase3.js events     # 14 checks: 2 WebSocket clients get live / frame_stored / offline, upload announced, schema-valid
+node -e "const w=new WebSocket('ws://localhost:3000/ws');w.onmessage=e=>console.log(e.data)"  # watch events by hand
 curl localhost:3000/api/stream          # sampler status (offline / connecting / live + counters)
 curl -X POST -H 'content-type: application/json' -d '{"eco":true}' localhost:3000/api/stream/settings
 make verify PHASE=3                     # everything, phases 0–3
@@ -218,6 +263,8 @@ Done on 2026-11-07 with headless Brave and Chromium's fake camera (`--use-fake-d
 - Sampler settings live in memory: an API restart goes back to `SAMPLE_FPS` from `.env` with eco off.
 - After the stream returns, the sampler may need up to 10 s (the longest backoff wait) to notice it.
 - `capturedAt` is the time the API received the JPEG, not the time the camera took it: off by the stream delay (well under a second on the LAN, measured in P3-T06).
+- `/ws` has no password either: anyone on the Wi-Fi can follow the events (OCR text included), same trade-off as the open stream read.
+- Events missed while disconnected are not replayed; the client reloads with the search endpoints.
 - `LAN_IP` must be updated by hand when the Mac joins another network; `make verify PHASE=3` warns when it no longer matches.
 
 ## Likely instructor questions

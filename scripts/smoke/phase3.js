@@ -1,11 +1,17 @@
 // Phase 3 smoke check, run on the host against the running containers:
-//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler, resilience)
+//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler, resilience, events)
 // Needs ffmpeg + ffprobe on the host (brew install ffmpeg): they play the role of the phone by
 // publishing a test video to MediaMTX over RTSP. The real browser/phone path (WebRTC/WHIP) is
 // checked by hand once (see docs/services/streaming.md → "How to test it by hand").
 // Exit code 1 = at least one check failed.
 import { spawn, spawnSync } from 'node:child_process';
-import { frameSchema, sessionSchema, streamStatusSchema } from '@blindassist/shared';
+import { readFile } from 'node:fs/promises';
+import {
+  frameSchema,
+  sessionSchema,
+  streamStatusSchema,
+  wsMessageSchema,
+} from '@blindassist/shared';
 
 // Publisher credentials live in .env (D-036). Node ≥ 20.12 can load a .env file by itself.
 try {
@@ -257,6 +263,42 @@ async function waitStatus(test, seconds) {
   return status;
 }
 
+/** Folder of the vision fixtures (the pictures the smoke checks stream or upload). */
+const FIXTURES_DIR = new URL('../../services/vision/fixtures/', import.meta.url).pathname;
+
+/**
+ * ffmpeg input arguments for a slideshow: 12 s of plain grey, then each fixture as a still image
+ * looped for 5 s at 15 fps, scaled and padded to the phone's 640×480, all joined one after another
+ * (concat). The grey lead-in gives the sampler time to connect (its retry wait can be 10 s, D-042);
+ * vision rejects grey frames (no contrast), so they never become stored frames.
+ * @param {string[]} fixtures  fixture names without `.jpg`
+ */
+function slideshowInput(fixtures) {
+  const input = ['-re', '-f', 'lavfi', '-t', '12', '-i', 'color=c=gray:s=640x480:r=15'];
+  const filters = ['[0:v]setsar=1[v0]'];
+  fixtures.forEach((name, i) => {
+    input.push(
+      '-re',
+      '-loop',
+      '1',
+      '-framerate',
+      '15',
+      '-t',
+      '5',
+      '-i',
+      `${FIXTURES_DIR}${name}.jpg`,
+    );
+    filters.push(
+      `[${i + 1}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
+        `pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i + 1}]`,
+    );
+  });
+  const parts = fixtures.length + 1;
+  const join = `${filters.map((_, i) => `[v${i}]`).join('')}concat=n=${parts}:v=1[out]`;
+  input.push('-filter_complex', [...filters, join].join(';'), '-map', '[out]');
+  return input;
+}
+
 /**
  * P3-T03: the API's ffmpeg sampler (D-037, D-041). A slideshow of vision fixtures plays the role of
  * the phone: sign in English, sign in French, a bus, a flower — 5 s each. The sampler must open a
@@ -266,7 +308,6 @@ async function waitStatus(test, seconds) {
 async function sectionSampler() {
   console.log('== sampler ==');
   const fixtures = ['sharp_text_en', 'sharp_text_fr', 'bus', 'flower'];
-  const dir = new URL('../../services/vision/fixtures/', import.meta.url).pathname;
 
   // 1. Nothing publishes yet (an earlier section's publisher may need a moment to be noticed).
   const before = await waitStatus((s) => s.state !== 'live', 15);
@@ -280,18 +321,7 @@ async function sectionSampler() {
   //    Vision rejects the grey frames (no contrast), so they do not change the stored frames. Then
   //    each picture is a still image looped for 5 s at 15 fps, scaled and padded to the phone's
   //    640×480; all inputs are joined one after another (concat).
-  const input = ['-re', '-f', 'lavfi', '-t', '12', '-i', 'color=c=gray:s=640x480:r=15'];
-  const filters = ['[0:v]setsar=1[v0]'];
-  fixtures.forEach((name, i) => {
-    input.push('-re', '-loop', '1', '-framerate', '15', '-t', '5', '-i', `${dir}${name}.jpg`);
-    filters.push(
-      `[${i + 1}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
-        `pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i + 1}]`,
-    );
-  });
-  const parts = fixtures.length + 1;
-  const join = `${filters.map((_, i) => `[v${i}]`).join('')}concat=n=${parts}:v=1[out]`;
-  input.push('-filter_complex', [...filters, join].join(';'), '-map', '[out]');
+  const input = slideshowInput(fixtures);
   const startCounts = before.counts;
   const publisher = startPublisher(rtspUrl('live'), input);
 
@@ -589,11 +619,175 @@ async function sectionResilience() {
   check(deleted === sessionIds.size, `smoke sessions deleted (${deleted}/${sessionIds.size})`);
 }
 
+/**
+ * Open a WebSocket to the API's /ws (Node 22 has a built-in WebSocket client) and record every
+ * message. `messages` = parsed messages; `invalid` = messages that failed wsMessageSchema.
+ */
+function openEvents(path = '/ws') {
+  const url = API.replace(/^http/, 'ws') + path;
+  const socket = new WebSocket(url);
+  const client = { socket, messages: [], invalid: [] };
+  socket.onmessage = (event) => {
+    const result = wsMessageSchema.safeParse(JSON.parse(event.data));
+    if (result.success) client.messages.push(result.data);
+    else client.invalid.push(event.data);
+  };
+  client.opened = new Promise((resolve) => {
+    socket.onopen = () => resolve(true);
+    socket.onerror = () => resolve(false);
+    socket.onclose = () => resolve(false);
+  });
+  return client;
+}
+
+/**
+ * Wait until `client` has a message passing `test` (checked every 200 ms); returns it or null.
+ * `from` = index of the first message to look at (to ignore messages from before a step).
+ */
+async function waitMessage(client, test, seconds, from = 0) {
+  for (let waited = 0; waited <= seconds * 1000; waited += 200) {
+    const found = client.messages.slice(from).find(test);
+    if (found) return found;
+    await sleep(200);
+  }
+  return null;
+}
+
+/**
+ * P3-T05: WebSocket events (D-039, D-043). Two clients listen on /ws while a fixture slideshow is
+ * published (the phone's role) and while a frame is uploaded: both must be told about the stream
+ * going live, every stored frame, and the stream going offline — each message schema-valid.
+ */
+async function sectionEvents() {
+  console.log('== events ==');
+  // 1. A wrong path is refused; /ws opens and sends the current status at once.
+  const wrong = openEvents('/ws-nope');
+  check(!(await wrong.opened), 'WebSocket on another path (/ws-nope) is refused');
+
+  const a = openEvents();
+  const b = openEvents();
+  check((await a.opened) && (await b.opened), 'two clients connect to ws://…/ws');
+  const first = await waitMessage(a, () => true, 2);
+  check(
+    first?.type === 'stream_status',
+    `first message is a schema-valid stream_status snapshot (${first?.type ?? 'nothing'}, ${first?.data.state})`,
+  );
+  // An earlier section's publisher may still be winding down: start from an offline sampler.
+  await waitStatus((s) => s.state !== 'live', 15);
+  const mark = { a: a.messages.length, b: b.messages.length }; // only look at messages after this
+
+  // 2. Publish a slideshow: an English sign then a bus.
+  const fixtures = ['sharp_text_en', 'bus'];
+  const publisher = startPublisher(rtspUrl('live'), slideshowInput(fixtures));
+  let sessionId = null;
+  let uploadSession = null;
+  try {
+    const live = await waitMessage(
+      a,
+      (m) => m.type === 'stream_status' && m.data.state === 'live' && m.data.session_id !== null,
+      40,
+      mark.a,
+    );
+    sessionId = live?.data.session_id ?? null;
+    check(live !== null, `stream_status "live" with a session pushed (session ${sessionId})`);
+    const stored = await waitMessage(
+      a,
+      (m) => m.type === 'frame_stored' && m.data.session_id === sessionId,
+      30,
+      mark.a,
+    );
+    check(
+      stored !== null,
+      `frame_stored pushed for the stream session (frame ${stored?.data.frame_id})`,
+    );
+    if (stored) {
+      const reply = await fetch(`${API}/api/frames/${stored.data.frame_id}`);
+      const row = reply.ok ? frameSchema.parse(await reply.json()) : null;
+      check(row?.session_id === sessionId, `frame_stored.frame_id exists in GET /api/frames/:id`);
+      check(
+        row !== null &&
+          row.ocr_text === stored.data.ocr_text &&
+          row.captured_at.slice(0, 19) === stored.data.captured_at.slice(0, 19) &&
+          JSON.stringify(row.objects.map((o) => o.label)) === JSON.stringify(stored.data.labels),
+        `event matches the stored row (ocr "${stored.data.ocr_text.slice(0, 20).trim()}", labels [${stored.data.labels}])`,
+      );
+      const thumb = await fetch(`${API}${stored.data.thumb_url}`);
+      check(
+        thumb.status === 200 && (thumb.headers.get('content-type') ?? '').startsWith('image/'),
+        `frame_stored.thumb_url serves an image (${thumb.status})`,
+      );
+    }
+
+    // 3. An uploaded frame goes through the same ingest → it is announced too.
+    const created = await fetch(`${API}/api/sessions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ label: 'smoke events upload' }),
+    });
+    uploadSession = sessionSchema.parse(await created.json()).id;
+    const form = new FormData();
+    form.append('session_id', String(uploadSession));
+    const image = await readFile(`${FIXTURES_DIR}flower.jpg`);
+    form.append('image', new Blob([image], { type: 'image/jpeg' }), 'flower.jpg');
+    const uploaded = await fetch(`${API}/api/frames`, { method: 'POST', body: form });
+    const uploadedId = (await uploaded.json()).frame_id;
+    const upEvent = await waitMessage(
+      b,
+      (m) => m.type === 'frame_stored' && m.data.session_id === uploadSession,
+      5,
+    );
+    check(
+      uploaded.status === 201 && upEvent?.data.frame_id === uploadedId,
+      `POST /api/frames upload → frame_stored on the other client (frame ${uploadedId})`,
+    );
+
+    await Promise.race([publisher.done, sleep(20000)]); // let the slideshow finish
+  } finally {
+    await stopPublisher(publisher);
+  }
+
+  // 4. Publisher gone → "offline" is pushed (ffmpeg notices within a few seconds).
+  const offline = await waitMessage(
+    a,
+    (m) => m.type === 'stream_status' && m.data.state === 'offline' && m.data.counts.received > 0,
+    20,
+    mark.a,
+  );
+  check(offline !== null, 'stream_status "offline" pushed after the publisher stops');
+
+  // 5. Both clients saw the same stream events, and nothing failed the schema.
+  const storedIds = (client, key) =>
+    client.messages
+      .slice(mark[key])
+      .filter((m) => m.type === 'frame_stored' && m.data.session_id === sessionId)
+      .map((m) => m.data.frame_id)
+      .join(',');
+  check(
+    storedIds(a, 'a') !== '' && storedIds(a, 'a') === storedIds(b, 'b'),
+    `both clients received the same frame_stored events ([${storedIds(a, 'a')}] vs [${storedIds(b, 'b')}])`,
+  );
+  const total = a.messages.length + b.messages.length;
+  check(
+    a.invalid.length + b.invalid.length === 0 && total > 0,
+    `every message passed wsMessageSchema (${total} valid, ${a.invalid.length + b.invalid.length} invalid)`,
+  );
+  a.socket.close();
+  b.socket.close();
+
+  // 6. Clean up the test sessions (extra frames would disturb the phase-2 search checks).
+  for (const id of [sessionId, uploadSession]) {
+    if (id === null) continue;
+    const reply = await fetch(`${API}/api/sessions/${id}`, { method: 'DELETE' });
+    check(reply.status === 204, `smoke session ${id} deleted (${reply.status})`);
+  }
+}
+
 const SECTIONS = {
   mediamtx: sectionMediamtx,
   publisher: sectionPublisher,
   sampler: sectionSampler,
   resilience: sectionResilience,
+  events: sectionEvents,
 };
 
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);

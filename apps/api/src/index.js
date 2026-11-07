@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { healthSchema } from '@blindassist/shared';
 import { config } from './config.js';
+import { attachEventSocket } from './events/socket.js';
 import { migrate } from './db/migrate.js';
 import { startRetentionTimer } from './retention/retention.js';
 import { errorHandler } from './http/errors.js';
@@ -43,6 +44,8 @@ startRetentionTimer();
 // The sampler stores frames, so it also waits for the schema (P3-T03, D-037).
 startSampler();
 
-app.listen(config.PORT, '0.0.0.0', () => {
+const server = app.listen(config.PORT, '0.0.0.0', () => {
   console.log(`api listening on port ${config.PORT}`);
 });
+// Live events share the HTTP port: ws://<host>:3000/ws (P3-T05, D-039).
+attachEventSocket(server);

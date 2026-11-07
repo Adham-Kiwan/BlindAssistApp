@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ingestResultSchema } from '@blindassist/shared';
 import { findIdBySha, insertFrame, recentHashes } from '../db/framesRepo.js';
+import { events } from '../events/bus.js';
 import { deleteFiles, writeFrame } from '../storage/frameFiles.js';
 import { analyzeFrame } from '../vision/visionClient.js';
 
@@ -78,6 +79,16 @@ export async function ingestFrame({ sessionId, capturedAt, image, mimeType }) {
       frame_id: await findIdBySha(sha256),
     });
   }
+
+  // 6. Tell live listeners (WebSocket /ws, P3-T05, D-043). Covers stream frames and uploads alike.
+  events.emit('frame_stored', {
+    frame_id: frameId,
+    session_id: sessionId,
+    captured_at: capturedAt.toISOString(),
+    ocr_text: analysis.ocr?.text ?? '', // stored the same way in insertFrame
+    labels: analysis.objects.map((o) => o.label),
+    thumb_url: `/api/frames/${frameId}/thumb`, // same URL as toApiFrame() in http/frameJson.js
+  });
 
   return ingestResultSchema.parse({
     status: 'stored',

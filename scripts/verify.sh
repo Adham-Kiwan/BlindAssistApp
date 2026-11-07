@@ -182,7 +182,7 @@ verify_phase_2() {
 verify_phase_3() {
   verify_phase_2
   echo "== Phase 3: streaming & live pipeline =="
-  for f in infra/mediamtx/mediamtx.yml scripts/smoke/phase3.js apps/api/public/dev/publish.html apps/api/public/dev/publish.js; do check_file "$f"; done
+  for f in infra/mediamtx/mediamtx.yml scripts/smoke/phase3.js apps/api/public/dev/publish.html apps/api/public/dev/publish.js apps/api/src/events/socket.js apps/api/src/events/bus.js packages/shared/src/events.js; do check_file "$f"; done
 
   # P3-T01: MediaMTX version pinned (D-035), not a moving tag.
   docker compose config --images 2>/dev/null | grep -qx 'bluenviron/mediamtx:1.21.2' \
@@ -235,6 +235,13 @@ verify_phase_3() {
     pass "smoke: sampler resilience (backoff, latest-frame slot, eco, settings)"
   else
     fail "smoke: sampler resilience (see FAIL lines above)"
+  fi
+
+  # P3-T05: two WebSocket clients on /ws get stream_status + frame_stored, schema-valid (D-039, D-043).
+  if node scripts/smoke/phase3.js events; then
+    pass "smoke: WebSocket events (stream_status, frame_stored)"
+  else
+    fail "smoke: WebSocket events (see FAIL lines above)"
   fi
 }
 
