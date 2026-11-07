@@ -1,0 +1,185 @@
+// Phase 2 smoke check, run on the host against the running API:
+//   node scripts/smoke/phase2.js [section]      (sections: ingest; more are added by P2-T04..T08)
+// Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
+// Exit code 1 = at least one check failed. It cleans up the sessions it creates.
+import { readFile } from 'node:fs/promises';
+import { ingestResultSchema, frameSchema, sessionSchema } from '@blindassist/shared';
+
+const API = process.env.API_URL ?? 'http://localhost:3000';
+const FIXTURES = new URL('../../services/vision/fixtures/', import.meta.url);
+const expected = JSON.parse(
+  await readFile(new URL('./phase2-expected.json', import.meta.url), 'utf8'),
+);
+
+let failed = false;
+function check(ok, message) {
+  console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${message}`);
+  if (!ok) failed = true;
+}
+
+async function api(method, path, body) {
+  const options = { method };
+  if (body instanceof FormData) options.body = body;
+  else if (body) {
+    options.body = JSON.stringify(body);
+    options.headers = { 'content-type': 'application/json' };
+  }
+  return fetch(`${API}${path}`, options);
+}
+
+/** Width and height from a JPEG's "start of frame" header (no image library needed). */
+function jpegSize(bytes) {
+  let i = 2; // skip the FFD8 start marker
+  while (i < bytes.length) {
+    const marker = bytes[i + 1];
+    const length = bytes.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xc3)
+      return { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
+    i += 2 + length;
+  }
+  return null;
+}
+
+/** Remove sessions left behind by an earlier, interrupted run (they would make uploads "already_stored"). */
+async function deleteSmokeSessions() {
+  const sessions = sessionSchema.array().parse(await (await api('GET', '/api/sessions')).json());
+  for (const s of sessions.filter((s) => s.source === 'smoke'))
+    await api('DELETE', `/api/sessions/${s.id}`);
+}
+
+async function upload(sessionId, file, capturedAt, type = 'image/jpeg') {
+  const form = new FormData();
+  form.append('image', new Blob([await readFile(new URL(file, FIXTURES))], { type }), file);
+  form.append('session_id', String(sessionId));
+  form.append('captured_at', capturedAt.toISOString());
+  return api('POST', '/api/frames', form);
+}
+
+async function sectionIngest(baseTime) {
+  console.log('== ingest ==');
+  const created = [];
+  const frameIds = []; // frame id per upload (null when dropped), to check "same_frame_as"
+
+  for (const plan of expected.ingest.sessions) {
+    const response = await api('POST', '/api/sessions', { label: plan.label, source: 'smoke' });
+    const session = sessionSchema.parse(await response.json());
+    created.push(session.id);
+
+    for (const [index, step] of plan.uploads.entries()) {
+      const name = `${plan.label} #${index} ${step.file}`;
+      const reply = await upload(session.id, step.file, new Date(baseTime + step.offset_s * 1000));
+      const result = ingestResultSchema.parse(await reply.json());
+      frameIds.push(result.frame_id ?? null);
+
+      let ok = result.status === step.expect;
+      if (step.drop_reason) ok &&= result.drop_reason === step.drop_reason;
+      if (step.same_frame_as !== undefined) ok &&= result.frame_id === frameIds[step.same_frame_as];
+      check(
+        ok,
+        `${name} → ${result.status}${result.drop_reason ? `/${result.drop_reason}` : ''} (expected ${step.expect}${step.drop_reason ? `/${step.drop_reason}` : ''})`,
+      );
+      if (result.status !== 'stored') continue;
+
+      // The stored row must hold what vision found, and both files must be served.
+      const frame = frameSchema.parse(
+        await (await api('GET', `/api/frames/${result.frame_id}`)).json(),
+      );
+      for (const word of step.ocr_contains ?? [])
+        check(
+          frame.ocr_text.includes(word),
+          `${name} OCR text contains "${word}" ("${frame.ocr_text}")`,
+        );
+      const labels = frame.objects.map((o) => o.label);
+      for (const label of step.objects_include ?? [])
+        check(labels.includes(label), `${name} objects include "${label}"`);
+      if (step.enhanced !== undefined)
+        check(
+          frame.enhanced === step.enhanced,
+          `${name} enhanced = ${frame.enhanced} (${frame.enhancement_applied.join(', ')})`,
+        );
+
+      const thumb = await api('GET', frame.thumb_url);
+      const size = jpegSize(Buffer.from(await thumb.arrayBuffer()));
+      check(
+        thumb.headers.get('content-type') === 'image/jpeg' && size?.width === 320,
+        `${name} thumbnail is a 320-px JPEG (${size?.width}x${size?.height})`,
+      );
+      const image = await api('GET', frame.image_url);
+      check(image.ok, `${name} original image served (HTTP ${image.status})`);
+    }
+  }
+
+  const sessions = await Promise.all(
+    created.map(async (id) =>
+      sessionSchema.parse(await (await api('GET', `/api/sessions/${id}`)).json()),
+    ),
+  );
+  const storedPerSession = expected.ingest.sessions.map(
+    (p) => p.uploads.filter((u) => u.expect === 'stored').length,
+  );
+  sessions.forEach((s, i) =>
+    check(
+      s.frame_count === storedPerSession[i],
+      `${s.label} holds ${s.frame_count} frames (expected ${storedPerSession[i]})`,
+    ),
+  );
+
+  // Boundary checks: bad input is refused with the right status, nothing is stored.
+  const noImage = new FormData();
+  noImage.append('session_id', String(created[0]));
+  check(
+    (await api('POST', '/api/frames', noImage)).status === 400,
+    'upload without an image → 400',
+  );
+  check(
+    (await upload(999_999_999, 'flower.jpg', new Date())).status === 404,
+    'upload to an unknown session → 404',
+  );
+  const notImage = new FormData();
+  notImage.append('image', new Blob(['hello'], { type: 'text/plain' }), 'x.txt');
+  notImage.append('session_id', String(created[0]));
+  check((await api('POST', '/api/frames', notImage)).status === 400, 'upload of a text file → 400');
+  const badDate = new FormData();
+  badDate.append(
+    'image',
+    new Blob([await readFile(new URL('flower.jpg', FIXTURES))], { type: 'image/jpeg' }),
+    'f.jpg',
+  );
+  badDate.append('session_id', String(created[0]));
+  badDate.append('captured_at', 'yesterday');
+  check(
+    (await api('POST', '/api/frames', badDate)).status === 400,
+    'captured_at that is not ISO-8601 → 400 (Zod)',
+  );
+
+  // Cleanup: deleting the sessions removes rows and files.
+  const firstFrame = frameIds.find((id) => id !== null);
+  for (const id of created)
+    check(
+      (await api('DELETE', `/api/sessions/${id}`)).status === 204,
+      `delete session ${id} → 204`,
+    );
+  check(
+    (await api('GET', `/api/frames/${firstFrame}/image`)).status === 404,
+    'deleted frame image → 404',
+  );
+}
+
+const SECTIONS = { ingest: sectionIngest };
+const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
+if (!wanted.every((name) => name in SECTIONS)) {
+  console.error(`unknown section; choose from: ${Object.keys(SECTIONS).join(', ')}`);
+  process.exit(2);
+}
+
+try {
+  await deleteSmokeSessions();
+  // A base time a few minutes in the past keeps every frame younger than the retention window.
+  const baseTime = Date.now() - 10 * 60 * 1000;
+  for (const name of wanted) await SECTIONS[name](baseTime);
+} catch (error) {
+  check(false, `unexpected error: ${error.message}`);
+  await deleteSmokeSessions().catch(() => {});
+}
+console.log(failed ? 'phase 2 smoke FAILED' : 'phase 2 smoke passed');
+process.exitCode = failed ? 1 : 0;

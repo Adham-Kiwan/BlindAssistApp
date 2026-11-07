@@ -94,7 +94,8 @@ verify_phase_2() {
   for f in apps/api/migrations/001_sessions.sql apps/api/migrations/002_frames.sql \
     apps/api/migrations/003_qa_log.sql apps/api/migrations/004_alerts.sql \
     apps/api/src/db/migrate.js apps/api/src/storage/frameFiles.js \
-    apps/api/src/storage/thumbnail.js apps/api/scripts/check-storage.js docs/services/database.md; do check_file "$f"; done
+    apps/api/src/storage/thumbnail.js apps/api/scripts/check-storage.js apps/api/src/ingest/ingestFrame.js \
+    scripts/smoke/phase2.js scripts/smoke/phase2-expected.json docs/services/database.md; do check_file "$f"; done
 
   if ! docker info >/dev/null 2>&1 || [ -z "$(docker compose ps -q api 2>/dev/null)" ]; then
     skip "api container not running (run: make up) — database checks not executed"
@@ -118,6 +119,18 @@ verify_phase_2() {
   else
     fail "storage check (see FAIL lines above)"
   fi
+
+  # P2-T03: fixtures uploaded through the API give the expected keep/drop/already_stored results.
+  if node scripts/smoke/phase2.js ingest; then
+    pass "smoke: ingest through the API"
+  else
+    fail "smoke: ingest through the API (see FAIL lines above)"
+  fi
+  # Every stored frame has exactly 2 files (image + thumbnail); deleted sessions leave none behind.
+  rows="$(sql "SELECT count(*) * 2 FROM frames")"
+  files="$(docker compose exec -T api sh -c 'find /data/frames -type f | wc -l' | tr -d ' ')"
+  [ "$rows" = "$files" ] && pass "no orphan frame files ($files files for $rows expected)" \
+    || fail "frame files on disk ($files) != 2 x frame rows ($rows)"
 }
 
 case "$PHASE" in

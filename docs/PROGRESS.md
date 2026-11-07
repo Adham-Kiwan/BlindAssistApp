@@ -20,13 +20,13 @@
 
 ## Current focus
 
-Phase 1 is complete (tag `phase-1`, pushed): `make verify PHASE=1` passes with all 5 containers healthy. The vision service answers `POST /analyze` and `POST /embed-text`. Start Phase 2 (database & search) next.
+Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02) and ingest through `POST /api/frames` (P2-T03) are done and verified. Next: the search endpoints (P2-T04..T07), then retention (P2-T08).
 
 ## Next up (in order)
 
-1. P2-T03 Ingest service (frame → `POST /analyze` with the last 20 kept hashes of the session → keep/drop → store, idempotent by `content_sha256`) + host smoke `scripts/smoke/phase2.js ingest`.
-2. P2-T04 Search by time range.
-3. P2-T05 Search by OCR text (full-text).
+1. P2-T04 Search by time range (`captured_at BETWEEN`, newest first, per session or all) + smoke section `time` (fixtures already carry deterministic `captured_at` offsets in `scripts/smoke/phase2-expected.json`).
+2. P2-T05 Search by OCR text (`websearch_to_tsquery('simple', q)` + `ts_rank`) + smoke section `text` ("exit" → EN sign, "sortie" → FR sign).
+3. P2-T06 Semantic search (vision `/embed-text` → `ORDER BY embedding <=> $1`, similarity cutoff) + smoke section `semantic` ("une fleur" → flower).
 
 ## Blockers / needs user
 
@@ -80,7 +80,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 - [x] P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector, tsvector) + runner — verify: `make verify PHASE=2`
 - [x] P2-T02 Storage module (frame + thumbnail files) — verify: files written/read
-- [ ] P2-T03 Ingest service (frame → vision → keep/drop → store, idempotent) — verify: fixtures ingested, duplicates dropped
+- [x] P2-T03 Ingest service (frame → vision → keep/drop → store, idempotent) — verify: fixtures ingested, duplicates dropped
 - [ ] P2-T04 Search by time range — verify: expected frames returned
 - [ ] P2-T05 Search by OCR text (full-text) — verify: sign text finds the right frame
 - [ ] P2-T06 Semantic search (vector) — verify: EN/FR query → expected frame

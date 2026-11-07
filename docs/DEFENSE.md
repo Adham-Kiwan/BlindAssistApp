@@ -32,6 +32,12 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Where are the images, and why not in the database?** Files on a Docker volume, one folder per session, named by their sha256; the row stores the path. Postgres stays small and fast for search, and files are served or deleted directly.
   - **What if the API crashes while writing a file?** It writes to a temporary name and renames at the end. A rename is atomic, so there is never a half-written image under the real name.
   - **Could a client write files anywhere on the server?** No. Paths are built only from the numeric session id and the hex hash, and every path is checked to stay inside the frames folder (the storage check tries `../../etc/passwd` and expects a refusal).
+  - **How is ingest idempotent?** The API fingerprints the uploaded bytes with sha256. Same bytes → same fingerprint → it answers `already_stored` with the existing id, without calling vision. A `UNIQUE` constraint plus `INSERT … ON CONFLICT DO NOTHING` covers two identical uploads arriving at the same moment.
+  - **What is the difference between the sha256 and the perceptual hash?** sha256 detects the _same file_; one changed byte gives a totally different value. The pHash detects the _same scene_ despite noise or JPEG changes. Re-sent uploads are caught by sha256, a camera pointing at the same thing by the pHash.
+  - **Why are dropped frames not stored?** The brief says to keep only what is needed: a duplicate adds nothing and an unrecoverable frame has no usable information. The reply still says why it was dropped, which is enough for statistics.
+  - **Why does dedupe only look at the same session?** A scene seen in an earlier walk must not stop us from remembering it today. The smoke check proves it: the dark sign is a duplicate in session A but stored (enhanced) in session B.
+  - **What if the API crashes between writing the file and inserting the row?** Files are written first, so a row never points at a missing file. A failed insert deletes the files; `make verify` checks that files = 2 × rows (no orphans).
+  - **How do you validate data at the boundaries?** Zod schemas in `packages/shared`: upload fields, the vision reply (a mirror of the Python Pydantic model), every API reply. multer checks the file type and the 10 MB limit.
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_

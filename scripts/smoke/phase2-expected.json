@@ -1,0 +1,67 @@
+{
+  "_note": "Expected results for scripts/smoke/phase2.js. Images come from services/vision/fixtures. offset_s = seconds after the run's base time (captured_at). Uploads run in this exact order: dedupe depends on what was kept before.",
+  "ingest": {
+    "sessions": [
+      {
+        "label": "smoke-A",
+        "uploads": [
+          {
+            "file": "sharp_text_en.jpg",
+            "offset_s": 0,
+            "expect": "stored",
+            "ocr_contains": ["EXIT"]
+          },
+          {
+            "file": "duplicate.jpg",
+            "offset_s": 5,
+            "expect": "dropped",
+            "drop_reason": "duplicate"
+          },
+          {
+            "file": "sharp_text_en.jpg",
+            "offset_s": 10,
+            "expect": "already_stored",
+            "same_frame_as": 0
+          },
+          {
+            "file": "mild_blur.jpg",
+            "offset_s": 15,
+            "expect": "dropped",
+            "drop_reason": "duplicate"
+          },
+          { "file": "dark.jpg", "offset_s": 20, "expect": "dropped", "drop_reason": "duplicate" },
+          {
+            "file": "sharp_text_fr.jpg",
+            "offset_s": 30,
+            "expect": "stored",
+            "ocr_contains": ["SORTIE"]
+          },
+          {
+            "file": "bus.jpg",
+            "offset_s": 60,
+            "expect": "stored",
+            "objects_include": ["bus", "person"]
+          },
+          { "file": "china.jpg", "offset_s": 90, "expect": "stored" },
+          { "file": "flower.jpg", "offset_s": 120, "expect": "stored" },
+          {
+            "file": "blurry.jpg",
+            "offset_s": 125,
+            "expect": "dropped",
+            "drop_reason": "unrecoverable"
+          },
+          {
+            "file": "very_dark.jpg",
+            "offset_s": 130,
+            "expect": "dropped",
+            "drop_reason": "unrecoverable"
+          }
+        ]
+      },
+      {
+        "label": "smoke-B",
+        "uploads": [{ "file": "dark.jpg", "offset_s": 0, "expect": "stored", "enhanced": true }]
+      }
+    ]
+  }
+}

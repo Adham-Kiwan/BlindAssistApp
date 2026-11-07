@@ -98,23 +98,62 @@ Indexes, and the question each one answers fast:
 
 ## Main flow (sequence diagram)
 
-_(Ingest sequence added in P2-T03.)_
+Ingest of one frame (`apps/api/src/ingest/ingestFrame.js`), called by `POST /api/frames` now and by the Phase 3 sampler later:
+
+```mermaid
+sequenceDiagram
+  participant C as Client / sampler
+  participant API as Express API
+  participant PG as PostgreSQL
+  participant V as Vision service
+  participant FS as frames volume
+  C->>API: POST /api/frames (image, session_id, captured_at)
+  API->>API: multer (≤10 MB, JPEG/PNG) + Zod fields, session exists?
+  API->>API: sha256(image bytes)
+  API->>PG: SELECT id WHERE content_sha256 = ?
+  alt same bytes already stored
+    PG-->>API: id
+    API-->>C: 200 {status: already_stored, frame_id}  (vision not called)
+  else new bytes
+    API->>PG: last 20 phash of this session (newest first)
+    API->>V: POST /analyze (image, recent_hashes)
+    V-->>API: AnalyzeResponse (Zod-validated)
+    alt keep = false
+      API-->>C: 200 {status: dropped, drop_reason}  (nothing stored)
+    else keep = true
+      API->>FS: write image + thumbnail (tmp + rename)
+      API->>PG: INSERT ... ON CONFLICT (content_sha256) DO NOTHING
+      API-->>C: 201 {status: stored, frame_id, timings_ms}
+    end
+  end
+```
 
 ## File-by-file walkthrough
 
-| File                                   | Job                                                 | Key idea                                                                  |
-| -------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| `apps/api/migrations/001_sessions.sql` | `sessions` table                                    | Everything belongs to a session; deleting it cascades.                    |
-| `apps/api/migrations/002_frames.sql`   | `frames` table + its 5 indexes                      | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`. |
-| `apps/api/migrations/003_qa_log.sql`   | `qa_log` table (used in Phase 6)                    | Stores the question _text_, never audio.                                  |
-| `apps/api/migrations/004_alerts.sql`   | `alerts` table (used in Phase 8)                    | `frame_id` becomes NULL when retention deletes the frame.                 |
-| `apps/api/src/config.js`               | Reads and checks env variables with Zod             | Bad config stops the API at startup with a clear message.                 |
-| `apps/api/src/db/pool.js`              | The one `pg` connection pool                        | Reuses a few connections instead of reconnecting per query.               |
-| `apps/api/src/db/migrate.js`           | Migration runner                                    | Runs each `.sql` file once, in order, in a transaction, under a lock.     |
-| `apps/api/src/index.js`                | Starts the API                                      | Runs migrations **before** listening, so requests always see the schema.  |
-| `apps/api/src/storage/thumbnail.js`    | Image size/format + 320 px JPEG thumbnail (`sharp`) | Reads only the header for the size; thumbnails keep the aspect ratio.     |
-| `apps/api/src/storage/frameFiles.js`   | Write / read / delete frame files                   | Paths come only from the session id + sha256; tmp file + rename = atomic. |
-| `apps/api/scripts/check-storage.js`    | Storage smoke check (runs in the api container)     | Write → read back → thumbnail size → path escape refused → delete.        |
+| File                                               | Job                                                        | Key idea                                                                   |
+| -------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `apps/api/migrations/001_sessions.sql`             | `sessions` table                                           | Everything belongs to a session; deleting it cascades.                     |
+| `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                             | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.  |
+| `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                           | Stores the question _text_, never audio.                                   |
+| `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                           | `frame_id` becomes NULL when retention deletes the frame.                  |
+| `apps/api/src/config.js`                           | Reads and checks env variables with Zod                    | Bad config stops the API at startup with a clear message.                  |
+| `apps/api/src/db/pool.js`                          | The one `pg` connection pool                               | Reuses a few connections instead of reconnecting per query.                |
+| `apps/api/src/db/migrate.js`                       | Migration runner                                           | Runs each `.sql` file once, in order, in a transaction, under a lock.      |
+| `apps/api/src/index.js`                            | Starts the API                                             | Runs migrations **before** listening, so requests always see the schema.   |
+| `apps/api/src/storage/thumbnail.js`                | Image size/format + 320 px JPEG thumbnail (`sharp`)        | Reads only the header for the size; thumbnails keep the aspect ratio.      |
+| `apps/api/src/storage/frameFiles.js`               | Write / read / delete frame files                          | Paths come only from the session id + sha256; tmp file + rename = atomic.  |
+| `apps/api/scripts/check-storage.js`                | Storage smoke check (runs in the api container)            | Write → read back → thumbnail size → path escape refused → delete.         |
+| `packages/shared/src/vision.js`                    | Zod copy of the vision `/analyze` reply                    | A shape change on the Python side fails loudly at the API boundary.        |
+| `packages/shared/src/frames.js`                    | Zod: upload fields, ingest result, public frame            | Ingest result = one of `stored` / `already_stored` / `dropped`.            |
+| `packages/shared/src/sessions.js`                  | Zod: create-session body, session reply                    | `source` is `upload`, `webrtc` or `smoke`.                                 |
+| `apps/api/src/db/sessionsRepo.js`                  | SQL for `sessions`                                         | Deleting a session cascades to frames, questions, alerts.                  |
+| `apps/api/src/db/framesRepo.js`                    | SQL for `frames` (find by sha, recent hashes, insert, get) | The vector is sent as text `'[...]'` and cast with `::vector`.             |
+| `apps/api/src/vision/visionClient.js`              | Calls `POST /analyze` with built-in `fetch` + `FormData`   | 30 s timeout; vision down → 502; bad image → 400.                          |
+| `apps/api/src/ingest/ingestFrame.js`               | The ingest decision (diagram above)                        | sha first (skip vision), files before row, undo files if the insert fails. |
+| `apps/api/src/http/errors.js`                      | Turns errors into JSON replies                             | Zod → 400, too big → 413, `HttpError` → its status, else 500.              |
+| `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                  | Delete = rows first, then the folder.                                      |
+| `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)       | The public frame never includes file paths or the embedding.               |
+| `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                      | Expected keep/drop per fixture, written down before running.               |
 
 ## Algorithms explained simply
 
@@ -141,7 +180,27 @@ _(Ingest sequence added in P2-T03.)_
 - **Atomic write:** the file is written to `name.tmp-xxxx` and then renamed. Inside one folder a rename is atomic: anyone reading sees no file or the full file, never half an image, even if the API crashes mid-write.
 - **Thumbnail:** `sharp` (libvips) shrinks to 320 px wide, JPEG quality 70 (~10 KB instead of ~50 KB). It is made once at ingest, not on every dashboard request.
 
+### Idempotent ingest and per-session dedupe (P2-T03, D-026)
+
+- **Idempotent** = sending the same frame twice has the same effect as sending it once. The API computes the sha256 of the uploaded bytes (a fingerprint that changes completely if one byte changes). If a row with that fingerprint exists, it answers `already_stored` with the old id and does not even call the vision service. The `UNIQUE` constraint on `content_sha256` is the safety net if two identical uploads arrive at the same moment: the second `INSERT` does nothing (`ON CONFLICT DO NOTHING`) and the API returns the existing id.
+- **sha256 vs pHash:** sha256 answers "exactly the same file?" (re-sent upload). The perceptual hash answers "the same _scene_?" (the camera did not move; sensor noise and JPEG differences are ignored). Both are needed.
+- **Dedupe history:** the vision service is stateless (D-020), so the API sends it the pHash of the session's last 20 kept frames, newest first. Only the _same session_ counts: frames from yesterday's walk never make today's frames look like duplicates. The smoke check proves it: `dark.jpg` is a duplicate in session A (the EN sign was kept just before; the hash ignores brightness), but it is stored, with enhancement, as the first frame of session B.
+- **Only kept frames are stored:** a dropped frame (duplicate or unrecoverable) leaves nothing on disk or in the database; the reply still tells the caller why it was dropped.
+- **Crash safety:** files are written before the row, so a row never points at a missing file. If the `INSERT` fails, the files are deleted again. `make verify` checks that the number of files is exactly 2 × the number of rows.
+- **Known limit:** two uploads to the same session at the same moment cannot see each other's hash, so both could be kept. The Phase 3 sampler sends one frame at a time, so this does not happen in practice.
+
 ## Inputs, outputs, config
+
+All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
+
+| Endpoint                                     | Input                                                                                       | Output                                                                                                                                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/sessions`                         | JSON `{label?, source?: upload\|webrtc\|smoke}`                                             | 201 session `{id, label, source, started_at, ended_at, frame_count}`                                                                                                                                                       |
+| `GET /api/sessions`, `GET /api/sessions/:id` | —                                                                                           | session(s), newest first                                                                                                                                                                                                   |
+| `DELETE /api/sessions/:id`                   | —                                                                                           | 204; rows (cascade) then the session's folder are deleted                                                                                                                                                                  |
+| `POST /api/frames`                           | multipart: `image` (JPEG/PNG ≤ 10 MB), `session_id`, `captured_at?` (ISO-8601, default now) | 201 `{status: "stored", frame_id, phash, nearest_distance, timings_ms: {vision, store, total}}` · 200 `{status: "already_stored", frame_id}` · 200 `{status: "dropped", drop_reason, phash, nearest_distance, timings_ms}` |
+| `GET /api/frames/:id`                        | —                                                                                           | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                  |
+| `GET /api/frames/:id/image`, `/thumb`        | —                                                                                           | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                               |
 
 - Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `PORT`.
 - Migrations: `npm run migrate -w apps/api` (needs `DATABASE_URL`); the API also runs them at startup.
@@ -152,6 +211,8 @@ _(Ingest sequence added in P2-T03.)_
 make up
 make verify PHASE=2        # migration checks + storage check
 docker compose exec -T api node apps/api/scripts/check-storage.js   # storage check alone
+node scripts/smoke/phase2.js ingest   # upload the fixtures through the API, compare with phase2-expected.json
+curl -F image=@services/vision/fixtures/bus.jpg -F session_id=<id> localhost:3000/api/frames   # one frame by hand
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```
 
