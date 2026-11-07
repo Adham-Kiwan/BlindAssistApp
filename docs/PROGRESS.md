@@ -30,7 +30,6 @@ Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02) and in
 
 ## Blockers / needs user
 
-- [ ] Install **ruff** system-wide (`brew install ruff`): `make verify` SKIPs the Python lint without it (Claude used a temporary venv).
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
 - [ ] (Phase 4) One-time Xcode/iPhone setup — exact commands in `docs/PLAN.md` Phase 4 and later `docs/MOBILE_SETUP.md`.

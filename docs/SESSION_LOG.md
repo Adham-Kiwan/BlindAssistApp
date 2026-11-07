@@ -29,3 +29,14 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Pinned Python deps in `requirements.txt` and torch in the Dockerfile → this forces a full image rebuild (~25 min on the slow network); the first model download was ~0.9 GB (CLIP) and took ~1 h.
 - Docs: `docs/services/vision.md` (diagrams, walkthrough, algorithms, thresholds, latency), vision Q&A in `docs/DEFENSE.md`.
 - Next: Phase 2 (database & search), starting at P2-T01. Needs the Phase 1 `/analyze` response shape (`docs/services/vision.md` → Inputs, outputs).
+
+## 2026-11-07 — Session 3: Phase 2 started (P2-T01..T03)
+
+- Planned Phase 2 with the user; logged D-021 (`simple` tsvector), D-022 (`sharp` thumbnails), D-023 (RRF k=60), D-024 (retention by `captured_at`), D-026 (only kept frames stored; idempotent by sha256; dedupe = last 20 kept phash of the session), D-027 (migration runner at API startup), D-028 (`multer`, plain `pg`), D-029 (vision base image pinned by digest).
+- P2-T01: 4 migrations (sessions, frames, qa_log, alerts) + runner (`schema_migrations`, one transaction per file, advisory lock). Verified: 4 migrations, tables, HNSW cosine index, generated tsv, UNIQUE sha; an api restart applies nothing.
+- P2-T02: storage module (`<session>/<sha256>.jpg` + `.thumb.jpg`, tmp+rename, paths confined to `FRAMES_DIR`) + in-container check. The check caught a real bug: `readFrameFile` threw synchronously on a refused path (fixed: now async).
+- P2-T03: `POST /api/frames`, `/api/sessions`, frame/image/thumb reads, shared Zod schemas (vision reply mirrored from Pydantic). Host smoke `scripts/smoke/phase2.js ingest`: 38/38 checks, every planned keep/drop matched on the first run (incl. `dark.jpg` duplicate in session A but stored + enhanced in session B). verify also checks files on disk = 2 x rows.
+- Surprise: `docker compose up --build api` also rebuilt vision, and the `python:3.12-slim` tag had moved upstream → one full ~25 min vision rebuild (same pinned deps; Phase 1 fixture checks pass on the new image). Fixed by pinning the base digest (rebuild now fully cached) and rebuilding only the api from now on (D-029).
+- Ingest timing: kept frame ~880 ms total (vision ~860 ms, store ~20 ms).
+- `make verify PHASE=2`: all checks passed (135 PASS, no SKIP).
+- Next: P2-T04 time-range search (see `docs/PROGRESS.md` → Next up).
