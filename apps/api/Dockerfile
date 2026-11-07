@@ -2,6 +2,12 @@
 FROM node:22-slim
 WORKDIR /app
 
+# ffmpeg reads the live stream and cuts it into JPEGs (P3-T03, D-037). Installed first so this slow
+# download stays in Docker's cache when only the code changes.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
+
 # Copy every workspace's package.json first so `npm ci` can use the root lockfile and Docker can cache it.
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json

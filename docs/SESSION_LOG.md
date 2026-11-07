@@ -70,3 +70,13 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: streaming.md (publisher sequence diagram, file rows, hand-test steps, two known limits), +5 Streaming DEFENSE answers.
 - `make verify PHASE=3`: 289 PASS, 0 FAIL/SKIP.
 - Next: P3-T03 ffmpeg sampler in the API.
+
+## 2026-11-07 — Session 6: P3-T03 ffmpeg sampler
+
+- Planned P3-T03 with the user (plan approved). Found that D-037's `source = 'stream'` is not allowed by the `sessions` CHECK constraint → logged D-041: use the existing `'webrtc'` value (no migration), session created on the first JPEG and ended when ffmpeg exits, `GET /api/stream` shape, T03 interim rules (fixed 2 s retry, skip while busy).
+- ffmpeg (Debian 5.1) added to the API image. New `apps/api/src/stream/`: `ffmpegArgs.js` (commented command line, `-timeout 5 s` = offline signal), `jpegSplitter.js` (FF D8 … FF D9), `sampler.js` (spawn, counters, session per connection, FK-error → new session, retry). `routes/stream.js`, `streamStatusSchema` in `packages/shared/src/stream.js`, `endSession()` in sessionsRepo, `MEDIAMTX_RTSP_URL` + `SAMPLE_FPS` in config.
+- Manual check: testsrc from host → live, session opened, 5 stored, offline + `ended_at` after stop.
+- New smoke section `sampler` (14/14): slideshow of 4 vision fixtures over RTSP → 4 frames stored, OCR reads EXIT and SORTIE, YOLO finds the bus, offline + ended after stop; waits for the in-flight ingest before balancing counters. Added to `verify_phase_3`.
+- Docs: streaming.md (sampler sequence + state diagrams, 6 file rows, 3 algorithm sections, config rows, 2 known limits), +6 Streaming DEFENSE answers, database.md caller note.
+- `make verify PHASE=3`: 304 PASS, 0 FAIL/SKIP (includes the phase-2 smoke with delete-all while the sampler runs).
+- Next: P3-T04 resilience (latest-frame slot, backoff, eco mode, settings endpoint).

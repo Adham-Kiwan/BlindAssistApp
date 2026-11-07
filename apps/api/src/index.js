@@ -10,6 +10,8 @@ import { framesRouter } from './routes/frames.js';
 import { retentionRouter } from './routes/retention.js';
 import { searchRouter } from './routes/search.js';
 import { sessionsRouter } from './routes/sessions.js';
+import { streamRouter } from './routes/stream.js';
+import { startSampler } from './stream/sampler.js';
 
 const app = express();
 app.use(express.json({ limit: '100kb' })); // JSON bodies are small; images come as multipart
@@ -28,6 +30,7 @@ app.use('/api/frames', framesRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/retention', retentionRouter);
 app.use('/api/data', dataRouter);
+app.use('/api/stream', streamRouter);
 app.use(errorHandler); // last: catches errors from every route above
 
 // The schema must be current before any request touches the database (D-027).
@@ -37,6 +40,8 @@ console.log(
 );
 // Retention needs the schema too, so it starts after the migrations (D-034).
 startRetentionTimer();
+// The sampler stores frames, so it also waits for the schema (P3-T03, D-037).
+startSampler();
 
 app.listen(config.PORT, '0.0.0.0', () => {
   console.log(`api listening on port ${config.PORT}`);

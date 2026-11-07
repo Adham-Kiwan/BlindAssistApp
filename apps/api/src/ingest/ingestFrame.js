@@ -4,8 +4,8 @@ import { findIdBySha, insertFrame, recentHashes } from '../db/framesRepo.js';
 import { deleteFiles, writeFrame } from '../storage/frameFiles.js';
 import { analyzeFrame } from '../vision/visionClient.js';
 
-// P2-T03: one frame in, one decision out. Used by POST /api/frames now and by the Phase 3
-// ffmpeg sampler later. See docs/services/database.md → "Main flow" for the diagram.
+// P2-T03: one frame in, one decision out. Used by POST /api/frames and by the live stream
+// sampler (apps/api/src/stream/sampler.js, P3-T03). See docs/services/database.md → "Main flow" for the diagram.
 
 // How many recent kept frames the duplicate check compares against (vision accepts ≤ 20, D-026).
 const DEDUPE_HISTORY = 20;

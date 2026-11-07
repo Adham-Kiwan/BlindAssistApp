@@ -1,10 +1,11 @@
 // Phase 3 smoke check, run on the host against the running containers:
-//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher)
+//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler)
 // Needs ffmpeg + ffprobe on the host (brew install ffmpeg): they play the role of the phone by
 // publishing a test video to MediaMTX over RTSP. The real browser/phone path (WebRTC/WHIP) is
 // checked by hand once (see docs/services/streaming.md → "How to test it by hand").
 // Exit code 1 = at least one check failed.
 import { spawn } from 'node:child_process';
+import { frameSchema, sessionSchema, streamStatusSchema } from '@blindassist/shared';
 
 // Publisher credentials live in .env (D-036). Node ≥ 20.12 can load a .env file by itself.
 try {
@@ -241,7 +242,135 @@ async function sectionPublisher() {
   );
 }
 
-const SECTIONS = { mediamtx: sectionMediamtx, publisher: sectionPublisher };
+/** GET /api/stream, validated with the shared schema (throws if the API sends a wrong shape). */
+async function streamStatus() {
+  return streamStatusSchema.parse(await (await fetch(`${API}/api/stream`)).json());
+}
+
+/** Poll GET /api/stream until `test(status)` is true or `seconds` run out; returns the last status. */
+async function waitStatus(test, seconds) {
+  let status = await streamStatus();
+  for (let i = 0; i < seconds && !test(status); i++) {
+    await sleep(1000);
+    status = await streamStatus();
+  }
+  return status;
+}
+
+/**
+ * P3-T03: the API's ffmpeg sampler (D-037, D-041). A slideshow of vision fixtures plays the role of
+ * the phone: sign in English, sign in French, a bus, a flower — 5 s each. The sampler must open a
+ * session, store frames that went through vision (OCR + objects), and close the session when the
+ * publisher stops.
+ */
+async function sectionSampler() {
+  console.log('== sampler ==');
+  const fixtures = ['sharp_text_en', 'sharp_text_fr', 'bus', 'flower'];
+  const dir = new URL('../../services/vision/fixtures/', import.meta.url).pathname;
+
+  // 1. Nothing publishes yet (an earlier section's publisher may need a moment to be noticed).
+  const before = await waitStatus((s) => s.state !== 'live', 15);
+  check(
+    before.state !== 'live' && before.session_id === null,
+    `GET /api/stream before publishing → schema-valid, not live (${before.state})`,
+  );
+
+  // 2. Publish the slideshow. Each picture is a still image looped for 5 s at 15 fps, scaled and
+  //    padded to the phone's 640×480, then the four are joined one after another (concat).
+  const input = [];
+  const filters = [];
+  fixtures.forEach((name, i) => {
+    input.push('-re', '-loop', '1', '-framerate', '15', '-t', '5', '-i', `${dir}${name}.jpg`);
+    filters.push(
+      `[${i}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
+        `pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i}]`,
+    );
+  });
+  const join = `${fixtures.map((_, i) => `[v${i}]`).join('')}concat=n=${fixtures.length}:v=1[out]`;
+  input.push('-filter_complex', [...filters, join].join(';'), '-map', '[out]');
+  const startCounts = before.counts;
+  const publisher = startPublisher(rtspUrl('live'), input);
+
+  let sessionId = null;
+  try {
+    // 3. The sampler connects within its 2 s retry and frames start being stored.
+    const live = await waitStatus(
+      (s) => s.state === 'live' && s.counts.stored - startCounts.stored >= 2,
+      30,
+    );
+    sessionId = live.session_id;
+    check(live.state === 'live', `sampler goes live while publishing (${live.state})`);
+    check(sessionId !== null, `a session is opened for the connection (id ${sessionId})`);
+
+    // Let the slideshow finish so every picture had its turn (20 s in total).
+    await Promise.race([publisher.done, sleep(25000)]);
+  } finally {
+    await stopPublisher(publisher);
+  }
+
+  // 4. Publisher gone → ffmpeg times out/ends → offline, and the session gets its end time.
+  // The last frame may still be inside ingest (vision ≈ 1 s) when ffmpeg ends: also wait until every
+  // received frame has an outcome.
+  const settled = (s) =>
+    s.counts.received - s.counts.dropped_busy ===
+    s.counts.stored + s.counts.dropped + s.counts.already_stored + s.counts.errors;
+  const after = await waitStatus((s) => s.state === 'offline' && settled(s), 15);
+  check(after.state === 'offline', `after the publisher stops → offline (${after.state})`);
+  const c = after.counts;
+  const delta = (key) => c[key] - startCounts[key];
+  check(
+    delta('received') >= 10,
+    `sampler received about 1 frame per second (${delta('received')} in ~20 s)`,
+  );
+  check(
+    delta('received') ===
+      delta('stored') +
+        delta('dropped') +
+        delta('already_stored') +
+        delta('dropped_busy') +
+        delta('errors'),
+    `every received frame is accounted for (stored ${delta('stored')}, dropped ${delta('dropped')}, ` +
+      `already_stored ${delta('already_stored')}, busy ${delta('dropped_busy')}, errors ${delta('errors')})`,
+  );
+  check(delta('errors') === 0, `no ingest errors (${after.last_error ?? 'none'})`);
+  if (sessionId === null) return;
+
+  const session = sessionSchema.parse(
+    await (await fetch(`${API}/api/sessions/${sessionId}`)).json(),
+  );
+  check(session.source === 'webrtc', `session source is "webrtc" (D-041) (${session.source})`);
+  check(session.ended_at !== null, 'session has ended_at once the stream stopped');
+  check(
+    session.frame_count >= fixtures.length - 1,
+    `the session holds one frame per picture, near-duplicates dropped (${session.frame_count} frames)`,
+  );
+
+  // 5. The stored frames went through the full vision pipeline (OCR + object detection).
+  const reply = await (
+    await fetch(`${API}/api/search/time?session_id=${sessionId}&limit=100`)
+  ).json();
+  const frames = frameSchema.array().parse(reply.results);
+  const allText = frames.map((f) => f.ocr_text.toUpperCase()).join(' ');
+  check(/EXIT|OPEN/.test(allText), 'OCR read the English sign from the stream (EXIT/OPEN)');
+  check(
+    /SORTIE|SECOURS/.test(allText),
+    'OCR read the French sign from the stream (SORTIE/SECOURS)',
+  );
+  check(
+    frames.some((f) => f.objects.some((o) => o.label === 'bus')),
+    'object detection found the bus in a streamed frame',
+  );
+
+  // 6. Clean up: the smoke session is test data.
+  const deleted = await fetch(`${API}/api/sessions/${sessionId}`, { method: 'DELETE' });
+  check(deleted.status === 204, `smoke session deleted (${deleted.status})`);
+}
+
+const SECTIONS = {
+  mediamtx: sectionMediamtx,
+  publisher: sectionPublisher,
+  sampler: sectionSampler,
+};
 
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 for (const name of wanted) {

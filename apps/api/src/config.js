@@ -14,6 +14,10 @@ const envSchema = z.object({
   // Semantic search drops frames whose CLIP similarity to the query is below this (D-032; calibrated:
   // right matches scored 0.261–0.296 on the fixtures, wrong ones at most 0.218).
   SEMANTIC_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.24),
+  // Live stream (P3-T03, D-037): where MediaMTX re-serves the phone's video, and how many frames per
+  // second the sampler takes from it. Vision needs up to ~1 s per kept frame, so more than a few is waste.
+  MEDIAMTX_RTSP_URL: z.string().startsWith('rtsp://').default('rtsp://mediamtx:8554'),
+  SAMPLE_FPS: z.coerce.number().positive().max(5).default(1),
 });
 
 /** @typedef {z.infer<typeof envSchema>} Config */

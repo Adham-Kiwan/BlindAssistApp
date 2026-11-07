@@ -1,6 +1,6 @@
 # Streaming (MediaMTX + live pipeline)
 
-> Phase 3. Built task by task: P3-T01 (MediaMTX) and P3-T02 (browser publisher page) are filled in; the ffmpeg sampler (P3-T03/T04), WebSocket events (P3-T05) and measurements (P3-T06) are added as they are built.
+> Phase 3. Built task by task: P3-T01 (MediaMTX), P3-T02 (browser publisher page) and P3-T03 (ffmpeg sampler) are filled in; resilience (P3-T04), WebSocket events (P3-T05) and measurements (P3-T06) are added as they are built.
 
 ## What it does (2–3 sentences)
 
@@ -12,7 +12,7 @@ The phone (or a browser test page) sends live camera video to **MediaMTX**, a re
 flowchart LR
   P[iPhone app / browser test page] -- "WebRTC (WHIP)<br/>POST /live/whip + password" --> M[MediaMTX<br/>Docker, path 'live']
   M -- "WebRTC (WHEP)<br/>POST /live/whep" --> D[Web dashboard<br/>live view]
-  M -- "RTSP<br/>rtsp://mediamtx:8554/live" --> S[API: ffmpeg sampler<br/>~1 fps, P3-T03]
+  M -- "RTSP<br/>rtsp://mediamtx:8554/live" --> S[API: ffmpeg sampler<br/>~1 fps JPEG]
   S --> I[ingestFrame → vision → Postgres]
 ```
 
@@ -59,17 +59,71 @@ sequenceDiagram
   B->>M: DELETE Location, stream gone
 ```
 
+### The frame sampler (P3-T03)
+
+The API runs **ffmpeg** as a child process (D-037). ffmpeg reads the `live` stream over RTSP, keeps `SAMPLE_FPS` frames per second (default 1) and writes them to its stdout as JPEGs, one right after another. The API cuts that byte stream back into single JPEGs and sends each one through `ingestFrame()`, the same path as an uploaded frame (vision → dedupe → files + row). When nobody publishes, ffmpeg cannot open the stream and exits at once; the API tries again every 2 s. One ffmpeg run that delivers frames = one **session** (`source = 'webrtc'`, D-041).
+
+```mermaid
+sequenceDiagram
+  participant M as MediaMTX
+  participant F as ffmpeg (child process)
+  participant S as sampler.js
+  participant J as jpegSplitter.js
+  participant I as ingestFrame()
+  participant DB as Postgres + frames volume
+  S->>F: spawn ffmpeg -rtsp_transport tcp -i rtsp://mediamtx:8554/live -vf fps=1 -f image2pipe -c:v mjpeg pipe:1
+  F->>M: RTSP DESCRIBE / PLAY
+  alt nobody publishes
+    M-->>F: 404 Not Found
+    F-->>S: exits → state offline, retry in 2 s
+  else stream is live
+    loop about once per second
+      M-->>F: H264 video
+      F-->>J: JPEG bytes on stdout (chunks of any size)
+      J-->>S: one complete JPEG (FF D8 … FF D9)
+      alt previous frame still in ingest
+        S->>S: skip it (count dropped_busy)
+      else
+        S->>DB: first frame only: INSERT session (source 'webrtc')
+        S->>I: ingestFrame(session, now, jpeg)
+        I->>DB: stored / dropped / already_stored
+      end
+    end
+    Note over M,F: publisher stops → RTSP stream ends (or 5 s without data)
+    F-->>S: exits
+    S->>DB: UPDATE sessions SET ended_at = now()
+    S->>S: state offline, retry in 2 s
+  end
+```
+
+The sampler's state, as `GET /api/stream` reports it:
+
+```mermaid
+stateDiagram-v2
+  [*] --> connecting: API starts → spawn ffmpeg
+  connecting --> live: first JPEG arrives (session opened)
+  connecting --> offline: ffmpeg exits (nobody publishes)
+  live --> offline: ffmpeg exits (session ended)
+  offline --> connecting: after 2 s, spawn ffmpeg again
+```
+
 ## File-by-file walkthrough
 
-| File                               | Job                                                                                       | Key idea                                                                                                                                                                                 |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `infra/mediamtx/mediamtx.yml`      | MediaMTX settings: which protocols are on, which ports, who may publish/read, the paths   | Only RTSP + WebRTC are on; one path `live`; user #0 = anyone may read, user #1 = the publisher, user #2 = control API from inside the container only. No secret is written in this file. |
-| `docker-compose.yml`               | Runs MediaMTX `1.21.2`, opens its ports, passes secrets from `.env`                       | `MTX_AUTHINTERNALUSERS_1_USER/_PASS` replace the placeholder publisher of the yml; `MTX_WEBRTCADDITIONALHOSTS` = `LAN_IP`.                                                               |
-| `scripts/lan-ip.sh`                | Prints the Mac's Wi-Fi address                                                            | The value to put in `.env` as `LAN_IP`; it changes when you change network.                                                                                                              |
-| `apps/api/public/dev/publish.html` | Browser publisher page: WHIP URL, user, password fields, Start/Stop, preview, status line | No secret in the file: the developer types the password (D-040). Status line is `aria-live` so a screen reader announces changes.                                                        |
-| `apps/api/public/dev/publish.js`   | Camera → `RTCPeerConnection` → SDP offer → WHIP POST → answer; Stop sends `DELETE`        | Non-trickle ICE (one POST), H264 preferred so the sampler sees the same codec as from the phone, 401 → "wrong password" message.                                                         |
-| `apps/api/src/index.js` (one line) | Serves `public/dev` at `/dev` with `express.static`                                       | `extensions: ['html']` makes `/dev/publish` find `publish.html`.                                                                                                                         |
-| `scripts/smoke/phase3.js`          | Scripted checks (`mediamtx`, `publisher` sections)                                        | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors.                                |
+| File                                             | Job                                                                                       | Key idea                                                                                                                                                                                                                                 |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra/mediamtx/mediamtx.yml`                    | MediaMTX settings: which protocols are on, which ports, who may publish/read, the paths   | Only RTSP + WebRTC are on; one path `live`; user #0 = anyone may read, user #1 = the publisher, user #2 = control API from inside the container only. No secret is written in this file.                                                 |
+| `docker-compose.yml`                             | Runs MediaMTX `1.21.2`, opens its ports, passes secrets from `.env`                       | `MTX_AUTHINTERNALUSERS_1_USER/_PASS` replace the placeholder publisher of the yml; `MTX_WEBRTCADDITIONALHOSTS` = `LAN_IP`.                                                                                                               |
+| `scripts/lan-ip.sh`                              | Prints the Mac's Wi-Fi address                                                            | The value to put in `.env` as `LAN_IP`; it changes when you change network.                                                                                                                                                              |
+| `apps/api/public/dev/publish.html`               | Browser publisher page: WHIP URL, user, password fields, Start/Stop, preview, status line | No secret in the file: the developer types the password (D-040). Status line is `aria-live` so a screen reader announces changes.                                                                                                        |
+| `apps/api/public/dev/publish.js`                 | Camera → `RTCPeerConnection` → SDP offer → WHIP POST → answer; Stop sends `DELETE`        | Non-trickle ICE (one POST), H264 preferred so the sampler sees the same codec as from the phone, 401 → "wrong password" message.                                                                                                         |
+| `apps/api/src/index.js` (one line)               | Serves `public/dev` at `/dev` with `express.static`                                       | `extensions: ['html']` makes `/dev/publish` find `publish.html`.                                                                                                                                                                         |
+| `apps/api/Dockerfile` (one `RUN`)                | Installs Debian's ffmpeg (5.1) in the API image                                           | Installed before the npm step so the slow download stays cached.                                                                                                                                                                         |
+| `apps/api/src/stream/ffmpegArgs.js`              | The ffmpeg command line, one commented flag per line                                      | TCP transport, 5 s socket timeout (= "offline" signal), `fps` filter, JPEG to stdout, no audio.                                                                                                                                          |
+| `apps/api/src/stream/jpegSplitter.js`            | Cuts ffmpeg's stdout into single JPEGs                                                    | Search for start marker `FF D8`, then end marker `FF D9`; keep an unfinished image until the next chunk.                                                                                                                                 |
+| `apps/api/src/stream/sampler.js`                 | Spawns ffmpeg, counts frames, opens/ends sessions, calls `ingestFrame()`, retries         | One frame in ingest at a time (others counted `dropped_busy`); session created on the first frame; FK error (session deleted while streaming) → new session on the next frame.                                                           |
+| `apps/api/src/routes/stream.js`                  | `GET /api/stream` → sampler status                                                        | Validated with `streamStatusSchema` from `packages/shared/src/stream.js`.                                                                                                                                                                |
+| `apps/api/src/db/sessionsRepo.js` (`endSession`) | Sets `ended_at` when a stream connection ends                                             | `WHERE ended_at IS NULL`: only the first end counts.                                                                                                                                                                                     |
+| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler` sections)                             | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
 
 ## Algorithms explained simply
 
@@ -81,19 +135,34 @@ WebRTC peers exchange a list of addresses where they can be reached ("ICE candid
 
 `authInternalUsers` is a list of users; each has a name, a password, allowed IPs and allowed actions on paths. A request is allowed if at least one user in the list matches it. `user: any` means "no password needed". So reading `live` matches user #0 for everyone, while publishing only matches user #1, whose name and password come from `.env`. A wrong password → `401 Unauthorized` (RTSP and WHIP alike).
 
+### How one JPEG is cut out of ffmpeg's output (jpegSplitter)
+
+ffmpeg writes JPEG after JPEG into one pipe with no separator, and the pipe delivers the bytes in chunks of arbitrary size (half an image, or the end of one image plus the start of the next). Every JPEG begins with the two bytes `FF D8` and ends with `FF D9`. The splitter appends each chunk to a buffer, looks for `FF D8`, then for the next `FF D9` after it: everything in between (markers included) is one image. Whatever is left (an unfinished image) waits for the next chunk. This is safe because inside the compressed picture data a real `FF` byte is always written as `FF 00` ("byte stuffing"), so `FF D9` cannot appear by accident in the middle; and ffmpeg's encoder never embeds a thumbnail (which would contain a second `FF D9`).
+
+### Why "ffmpeg exited" means "the stream is offline"
+
+ffmpeg exits in exactly the cases we care about: it cannot open `live` (nobody publishes → MediaMTX answers 404), the publisher stops (the RTSP stream ends), or no data comes for 5 s (`-timeout`, a frozen connection). So no separate health-check service is needed: the sampler waits 2 s and starts ffmpeg again. The session is created only when the **first frame** arrives, so the retry every 2 s while nobody publishes leaves no empty sessions behind.
+
+### What happens when vision is slower than the camera
+
+At 1 fps vision needs up to ~1 s for a frame it keeps (OCR dominates). The sampler lets only one frame be in `ingestFrame()` at a time; a frame that arrives while the previous one is still being analysed is skipped and counted as `dropped_busy`, so nothing piles up. (P3-T04 refines this into a "latest frame" slot, D-038.) Frames of a scene that does not change come out of ffmpeg as **byte-identical** JPEGs, so ingest answers `already_stored` from the hash without calling vision; near-identical ones are dropped by vision's perceptual-hash dedupe.
+
 ## Inputs, outputs, config
 
-| What                                   | Where                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| WHIP publish (phone, browser page)     | `POST http://<LAN_IP>:8889/live/whip`, body = SDP offer, `Authorization: Basic` publish creds     |
-| WHEP play (dashboard)                  | `POST http://<LAN_IP>:8889/live/whep`, body = SDP offer, no password                              |
-| Browser publisher page (dev tool)      | `http://localhost:3000/dev/publish` (on the Mac only: the camera needs localhost or HTTPS)        |
-| Built-in player page (manual tests)    | `http://localhost:8889/live/`                                                                     |
-| RTSP read (sampler, ffprobe)           | `rtsp://mediamtx:8554/live` inside Docker, `rtsp://localhost:8554/live` from the Mac              |
-| WebRTC media                           | port 8189, UDP and TCP                                                                            |
-| Control API                            | port 9997, only from inside the container (401 from the Mac is expected)                          |
-| `.env`: `LAN_IP`                       | the Mac's Wi-Fi address (`scripts/lan-ip.sh`); after changing it: `docker compose up -d mediamtx` |
-| `.env`: `PUBLISH_USER`, `PUBLISH_PASS` | the publish password; change `PUBLISH_PASS` from the default                                      |
+| What                                   | Where                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| WHIP publish (phone, browser page)     | `POST http://<LAN_IP>:8889/live/whip`, body = SDP offer, `Authorization: Basic` publish creds                                  |
+| WHEP play (dashboard)                  | `POST http://<LAN_IP>:8889/live/whep`, body = SDP offer, no password                                                           |
+| Browser publisher page (dev tool)      | `http://localhost:3000/dev/publish` (on the Mac only: the camera needs localhost or HTTPS)                                     |
+| Built-in player page (manual tests)    | `http://localhost:8889/live/`                                                                                                  |
+| RTSP read (sampler, ffprobe)           | `rtsp://mediamtx:8554/live` inside Docker, `rtsp://localhost:8554/live` from the Mac                                           |
+| WebRTC media                           | port 8189, UDP and TCP                                                                                                         |
+| Control API                            | port 9997, only from inside the container (401 from the Mac is expected)                                                       |
+| `.env`: `LAN_IP`                       | the Mac's Wi-Fi address (`scripts/lan-ip.sh`); after changing it: `docker compose up -d mediamtx`                              |
+| `.env`: `PUBLISH_USER`, `PUBLISH_PASS` | the publish password; change `PUBLISH_PASS` from the default                                                                   |
+| Sampler status                         | `GET http://localhost:3000/api/stream` → `{ state, session_id, fps, connected_at, last_frame_at, counts, last_error }` (D-041) |
+| `.env`: `SAMPLE_FPS`                   | frames per second the sampler takes (default 1, max 5); restart the API after changing it                                      |
+| API env: `MEDIAMTX_RTSP_URL`           | `rtsp://mediamtx:8554` (set in `docker-compose.yml`); the sampler appends `/live`                                              |
 
 ## How to run and check it
 
@@ -102,6 +171,8 @@ scripts/lan-ip.sh                       # put the result in .env as LAN_IP
 docker compose up -d mediamtx           # (re)start with the new settings
 node scripts/smoke/phase3.js mediamtx   # 14 checks; needs ffmpeg on the Mac (brew install ffmpeg)
 node scripts/smoke/phase3.js publisher  # 7 checks: page served, no secret inside, WHIP CORS preflight allowed
+node scripts/smoke/phase3.js sampler    # 14 checks: fixture slideshow → session, OCR/objects in the DB, offline after stop
+curl localhost:3000/api/stream          # sampler status (offline / connecting / live + counters)
 make verify PHASE=3                     # everything, phases 0–3
 ```
 
@@ -130,6 +201,8 @@ Done on 2026-11-07 with headless Brave and Chromium's fake camera (`--use-fake-d
 - The publish password travels in plain HTTP on the local network (no TLS). Same reason: local demo network only.
 - The publisher page only works from `http://localhost` on the Mac: browsers allow the camera only in a "secure context" (localhost or HTTPS). Phones use the native app (Phase 4), not this page.
 - The page asks for H264, but a browser without H264 would fall back to VP8; MediaMTX and ffmpeg handle VP8 too, the sampler would just decode a different codec.
+- Sampler (until P3-T04): retry is a fixed 2 s, and frames arriving while ingest is busy are skipped rather than replaced by the newest one.
+- `capturedAt` is the time the API received the JPEG, not the time the camera took it: off by the stream delay (well under a second on the LAN, measured in P3-T06).
 - `LAN_IP` must be updated by hand when the Mac joins another network; `make verify PHASE=3` warns when it no longer matches.
 
 ## Likely instructor questions

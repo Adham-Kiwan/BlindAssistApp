@@ -75,3 +75,11 @@ export async function deleteAllData() {
     client.release();
   }
 }
+
+/**
+ * Mark a session as finished (the live stream it belonged to ended, D-041). Only the first call counts.
+ * @param {number} id
+ */
+export async function endSession(id) {
+  await pool.query('UPDATE sessions SET ended_at = now() WHERE id = $1 AND ended_at IS NULL', [id]);
+}

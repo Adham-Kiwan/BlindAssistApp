@@ -222,6 +222,13 @@ verify_phase_3() {
   else
     fail "smoke: browser publisher page (see FAIL lines above)"
   fi
+
+  # P3-T03: the API's ffmpeg sampler turns a published fixture slideshow into stored frames (D-037, D-041).
+  if node scripts/smoke/phase3.js sampler; then
+    pass "smoke: stream sampler (RTSP → JPEG → ingest → DB)"
+  else
+    fail "smoke: stream sampler (see FAIL lines above)"
+  fi
 }
 
 case "$PHASE" in

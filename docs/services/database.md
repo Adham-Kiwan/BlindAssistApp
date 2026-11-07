@@ -111,7 +111,7 @@ Indexes, and the question each one answers fast:
 
 ## Main flow (sequence diagram)
 
-Ingest of one frame (`apps/api/src/ingest/ingestFrame.js`), called by `POST /api/frames` now and by the Phase 3 sampler later:
+Ingest of one frame (`apps/api/src/ingest/ingestFrame.js`), called by `POST /api/frames` and by the live stream sampler (`apps/api/src/stream/sampler.js`, P3-T03):
 
 ```mermaid
 sequenceDiagram
