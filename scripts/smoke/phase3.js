@@ -1,10 +1,10 @@
 // Phase 3 smoke check, run on the host against the running containers:
-//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler)
+//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher, sampler, resilience)
 // Needs ffmpeg + ffprobe on the host (brew install ffmpeg): they play the role of the phone by
 // publishing a test video to MediaMTX over RTSP. The real browser/phone path (WebRTC/WHIP) is
 // checked by hand once (see docs/services/streaming.md → "How to test it by hand").
 // Exit code 1 = at least one check failed.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { frameSchema, sessionSchema, streamStatusSchema } from '@blindassist/shared';
 
 // Publisher credentials live in .env (D-036). Node ≥ 20.12 can load a .env file by itself.
@@ -275,34 +275,38 @@ async function sectionSampler() {
     `GET /api/stream before publishing → schema-valid, not live (${before.state})`,
   );
 
-  // 2. Publish the slideshow. Each picture is a still image looped for 5 s at 15 fps, scaled and
-  //    padded to the phone's 640×480, then the four are joined one after another (concat).
-  const input = [];
-  const filters = [];
+  // 2. Publish the slideshow. It starts with 12 s of plain grey: after an idle period the sampler's
+  //    retry wait has grown to 10 s (D-042), so the pictures must not start before it has connected.
+  //    Vision rejects the grey frames (no contrast), so they do not change the stored frames. Then
+  //    each picture is a still image looped for 5 s at 15 fps, scaled and padded to the phone's
+  //    640×480; all inputs are joined one after another (concat).
+  const input = ['-re', '-f', 'lavfi', '-t', '12', '-i', 'color=c=gray:s=640x480:r=15'];
+  const filters = ['[0:v]setsar=1[v0]'];
   fixtures.forEach((name, i) => {
     input.push('-re', '-loop', '1', '-framerate', '15', '-t', '5', '-i', `${dir}${name}.jpg`);
     filters.push(
-      `[${i}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
-        `pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i}]`,
+      `[${i + 1}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
+        `pad=640:480:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i + 1}]`,
     );
   });
-  const join = `${fixtures.map((_, i) => `[v${i}]`).join('')}concat=n=${fixtures.length}:v=1[out]`;
+  const parts = fixtures.length + 1;
+  const join = `${filters.map((_, i) => `[v${i}]`).join('')}concat=n=${parts}:v=1[out]`;
   input.push('-filter_complex', [...filters, join].join(';'), '-map', '[out]');
   const startCounts = before.counts;
   const publisher = startPublisher(rtspUrl('live'), input);
 
   let sessionId = null;
   try {
-    // 3. The sampler connects within its 2 s retry and frames start being stored.
+    // 3. The sampler connects within its retry wait (≤ 10 s) and frames start being stored.
     const live = await waitStatus(
       (s) => s.state === 'live' && s.counts.stored - startCounts.stored >= 2,
-      30,
+      40,
     );
     sessionId = live.session_id;
     check(live.state === 'live', `sampler goes live while publishing (${live.state})`);
     check(sessionId !== null, `a session is opened for the connection (id ${sessionId})`);
 
-    // Let the slideshow finish so every picture had its turn (20 s in total).
+    // Let the slideshow finish so every picture had its turn (12 s grey + 20 s of pictures).
     await Promise.race([publisher.done, sleep(25000)]);
   } finally {
     await stopPublisher(publisher);
@@ -366,10 +370,230 @@ async function sectionSampler() {
   check(deleted.status === 204, `smoke session deleted (${deleted.status})`);
 }
 
+/** POST /api/stream/settings; returns { status, body }. */
+async function postSettings(body) {
+  const response = await fetch(`${API}/api/stream/settings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+/** Frames that are neither finished nor thrown away: one in ingest + one in the slot at most. */
+const outstanding = (s) =>
+  s.counts.received -
+  s.counts.dropped_busy -
+  s.counts.stored -
+  s.counts.dropped -
+  s.counts.already_stored -
+  s.counts.errors;
+
+/** Offline and every received frame has an outcome (the last ingest may finish after ffmpeg ends). */
+const offlineAndSettled = (s) => s.state === 'offline' && outstanding(s) === 0;
+
+/** A rotating sign: every frame looks new to dedupe and has text, so vision runs OCR on each one. */
+function rotatingSignInput(seconds) {
+  const dir = new URL('../../services/vision/fixtures/', import.meta.url).pathname;
+  // prettier-ignore
+  return [
+    '-re', '-loop', '1', '-framerate', '15', '-t', String(seconds), '-i', `${dir}sharp_text_en.jpg`,
+    '-vf', 'scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2,' +
+      'rotate=t*0.8:fillcolor=white',
+  ];
+}
+
+/**
+ * P3-T04: sampler resilience (D-038, D-042) — the stream is killed and restarted, MediaMTX itself is
+ * restarted, vision is overloaded, eco mode is switched on and off. The sampler must recover on its
+ * own every time, never queue frames, and keep its counters balanced.
+ */
+async function sectionResilience() {
+  console.log('== resilience ==');
+  const defaultFps = Number(process.env.SAMPLE_FPS ?? 1);
+  const sessionIds = new Set();
+  const remember = (s) => s.session_id !== null && sessionIds.add(s.session_id);
+  let publisher = null;
+
+  // 1. Bad settings bodies are refused (Zod, strict) and change nothing.
+  for (const body of [{}, { fps: 0 }, { fps: 10 }, { eco: 'yes' }, { ecco: true }]) {
+    const reply = await postSettings(body);
+    check(
+      reply.status === 400,
+      `POST /api/stream/settings ${JSON.stringify(body)} → 400 (${reply.status})`,
+    );
+  }
+  const start = await waitStatus((s) => s.state !== 'live', 15);
+  check(
+    start.eco === false && start.fps === defaultFps,
+    `settings unchanged by refused bodies (fps ${start.fps}, eco ${start.eco})`,
+  );
+
+  try {
+    // 2. Stream up → live, the backoff is back at its 2 s minimum.
+    publisher = startPublisher(rtspUrl('live'));
+    const live1 = await waitStatus((s) => s.state === 'live' && s.session_id !== null, 25);
+    remember(live1);
+    check(
+      live1.state === 'live',
+      `sampler goes live (${live1.state}, session ${live1.session_id})`,
+    );
+    check(live1.retry_delay_ms === 2000, `retry delay is 2 s while live (${live1.retry_delay_ms})`);
+
+    // 3. Kill the publisher hard (like a phone losing Wi-Fi) → offline, session closed.
+    publisher.child.kill('SIGKILL');
+    await publisher.done;
+    publisher = null;
+    const off1 = await waitStatus(offlineAndSettled, 15);
+    check(off1.state === 'offline', `publisher killed → offline (${off1.state})`);
+    if (live1.session_id !== null) {
+      const s1 = sessionSchema.parse(
+        await (await fetch(`${API}/api/sessions/${live1.session_id}`)).json(),
+      );
+      check(s1.ended_at !== null, `session ${s1.id} ended after the kill`);
+    }
+
+    // 4. Nobody publishes → the wait between retries grows 2 → 4 → 8 → 10 s and stops there.
+    const delays = [];
+    for (let i = 0; i < 26; i++) {
+      delays.push((await streamStatus()).retry_delay_ms);
+      await sleep(1000);
+    }
+    const steps = [...new Set(delays)];
+    check(
+      steps.includes(4000) && steps.includes(8000) && steps.at(-1) === 10000,
+      `backoff grows while nobody publishes (${steps.join(' → ')} ms)`,
+    );
+    check(Math.max(...delays) <= 10000, `backoff never above 10 s (max ${Math.max(...delays)} ms)`);
+    check(
+      delays.every((d, i) => i === 0 || d >= delays[i - 1]),
+      'backoff never shrinks while nobody publishes',
+    );
+
+    // 5. Stream comes back → picked up within the 10 s wait, in a NEW session, backoff reset.
+    publisher = startPublisher(rtspUrl('live'));
+    const live2 = await waitStatus(
+      (s) => s.state === 'live' && s.session_id !== null && s.session_id !== live1.session_id,
+      20,
+    );
+    remember(live2);
+    check(live2.state === 'live', `stream restarted → live again within ~12 s (${live2.state})`);
+    check(
+      live2.session_id !== null && live2.session_id !== live1.session_id,
+      `a new session for the new connection (${live1.session_id} → ${live2.session_id})`,
+    );
+    check(live2.retry_delay_ms === 2000, `backoff reset to 2 s (${live2.retry_delay_ms})`);
+
+    // 6. Eco mode on → ffmpeg restarts at 0.33 fps, same session (D-042), ~1 frame every 3 s.
+    const ecoReply = await postSettings({ eco: true });
+    check(
+      ecoReply.status === 200 && ecoReply.body.eco === true && ecoReply.body.fps === 0.33,
+      `POST {eco: true} → eco on, fps 0.33 (${ecoReply.status}, fps ${ecoReply.body.fps})`,
+    );
+    const ecoLive = await waitStatus(
+      (s) => s.state === 'live' && s.counts.received > ecoReply.body.counts.received,
+      15,
+    );
+    check(
+      ecoLive.session_id === live2.session_id,
+      `eco restart keeps the session (${live2.session_id} → ${ecoLive.session_id})`,
+    );
+    const ecoStart = ecoLive.counts.received;
+    await sleep(15000);
+    const ecoCount = (await streamStatus()).counts.received - ecoStart;
+    check(ecoCount >= 3 && ecoCount <= 7, `eco mode: ${ecoCount} frames in 15 s (expected ~5)`);
+    const ecoOff = await postSettings({ eco: false });
+    check(
+      ecoOff.status === 200 && ecoOff.body.eco === false && ecoOff.body.fps === defaultFps,
+      `POST {eco: false} → back to ${defaultFps} fps (${ecoOff.body.fps})`,
+    );
+    await stopPublisher(publisher);
+    publisher = null;
+    await waitStatus(offlineAndSettled, 15);
+
+    // 7. Vision overloaded: 5 fps of a rotating sign (OCR on every frame, ~0.4 s each). The slot
+    //    must throw away old frames (dropped_busy) instead of queueing: never more than 2 outstanding.
+    const fastReply = await postSettings({ fps: 5 });
+    check(fastReply.body.fps === 5, `POST {fps: 5} accepted (${fastReply.body.fps})`);
+    publisher = startPublisher(rtspUrl('live'), rotatingSignInput(60));
+    const busyLive = await waitStatus((s) => s.state === 'live' && s.session_id !== null, 20);
+    remember(busyLive);
+    let maxOutstanding = 0;
+    for (let i = 0; i < 15; i++) {
+      maxOutstanding = Math.max(maxOutstanding, outstanding(await streamStatus()));
+      await sleep(1000);
+    }
+    await stopPublisher(publisher);
+    publisher = null;
+    const busyEnd = await waitStatus(offlineAndSettled, 15);
+    const busyDelta = (key) => busyEnd.counts[key] - busyLive.counts[key];
+    check(
+      busyDelta('dropped_busy') > 0,
+      `old frames replaced while vision is busy (dropped_busy +${busyDelta('dropped_busy')})`,
+    );
+    check(
+      maxOutstanding <= 2,
+      `no queue: at most 2 frames outstanding at any poll (max ${maxOutstanding})`,
+    );
+    check(
+      offlineAndSettled(busyEnd),
+      `every frame accounted for after stop (outstanding ${outstanding(busyEnd)})`,
+    );
+    check(
+      busyDelta('errors') === 0,
+      `no ingest errors under load (${busyEnd.last_error ?? 'none'})`,
+    );
+    await postSettings({ fps: defaultFps });
+
+    // 8. MediaMTX itself restarts (server side drop) → the sampler recovers without help.
+    publisher = startPublisher(rtspUrl('live'));
+    const live3 = await waitStatus((s) => s.state === 'live' && s.session_id !== null, 20);
+    remember(live3);
+    spawnSync('docker', ['compose', 'restart', 'mediamtx'], { stdio: 'ignore' });
+    await Promise.race([publisher.done, sleep(5000)]);
+    publisher.child.kill('SIGKILL');
+    publisher = null;
+    const off3 = await waitStatus((s) => s.state !== 'live', 15);
+    check(off3.state !== 'live', `MediaMTX restarted → sampler sees the drop (${off3.state})`);
+    // MediaMTX may need a few seconds before it accepts a publisher again.
+    for (let attempt = 0; attempt < 10 && !publisher; attempt++) {
+      const candidate = startPublisher(rtspUrl('live'));
+      const exited = await Promise.race([
+        candidate.done.then(() => true),
+        sleep(3000).then(() => false),
+      ]);
+      if (exited) await sleep(2000);
+      else publisher = candidate;
+    }
+    const live4 = await waitStatus(
+      (s) => s.state === 'live' && s.session_id !== null && s.session_id !== live3.session_id,
+      25,
+    );
+    remember(live4);
+    check(
+      live4.state === 'live',
+      `after the MediaMTX restart the sampler is live again (${live4.state})`,
+    );
+  } finally {
+    if (publisher) await stopPublisher(publisher);
+    await postSettings({ fps: defaultFps, eco: false }); // leave the API as we found it
+  }
+
+  // 9. Clean up: the smoke sessions are test data.
+  await waitStatus(offlineAndSettled, 15);
+  let deleted = 0;
+  for (const id of sessionIds) {
+    const reply = await fetch(`${API}/api/sessions/${id}`, { method: 'DELETE' });
+    if (reply.status === 204) deleted += 1;
+  }
+  check(deleted === sessionIds.size, `smoke sessions deleted (${deleted}/${sessionIds.size})`);
+}
+
 const SECTIONS = {
   mediamtx: sectionMediamtx,
   publisher: sectionPublisher,
   sampler: sectionSampler,
+  resilience: sectionResilience,
 };
 
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);

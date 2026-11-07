@@ -5,15 +5,21 @@ import { ingestFrame } from '../ingest/ingestFrame.js';
 import { ffmpegArgs } from './ffmpegArgs.js';
 import { createJpegSplitter } from './jpegSplitter.js';
 
-// P3-T03 (D-037, D-041): the live stream sampler. It runs ffmpeg against MediaMTX's RTSP output,
-// cuts ffmpeg's stdout into JPEGs and sends each one through ingestFrame() — the same path an
-// uploaded frame takes. See docs/services/streaming.md → "The frame sampler" for the diagrams.
+// P3-T03/P3-T04 (D-037, D-038, D-041, D-042): the live stream sampler. It runs ffmpeg against
+// MediaMTX's RTSP output, cuts ffmpeg's stdout into JPEGs and sends each one through ingestFrame() —
+// the same path an uploaded frame takes. See docs/services/streaming.md → "The frame sampler".
 //
 // One ffmpeg run = one "connection". ffmpeg exiting means the stream is offline (nobody publishes,
-// or the publisher went away); we then wait RETRY_MS and start ffmpeg again, forever.
+// or the publisher went away); we then wait (2 s, 4 s, 8 s, then 10 s max) and start ffmpeg again,
+// forever. Changing the settings (fps / eco) restarts ffmpeg at once and keeps the same session.
 
 const STREAM_URL = `${config.MEDIAMTX_RTSP_URL}/live`; // the only path MediaMTX serves (D-035)
-const RETRY_MS = 2000; // fixed for now; P3-T04 turns this into a 2 s → 10 s backoff (D-037)
+const ECO_FPS = 0.33; // eco mode: one frame every ~3 s instead of every second (D-038)
+const RETRY_MIN_MS = 2000; // first wait after a failed or dropped connection
+const RETRY_MAX_MS = 10000; // the wait never grows past this, so a returning phone is seen within ~10 s
+
+/** Runtime settings (POST /api/stream/settings). In memory only: an API restart goes back to .env. */
+const settings = { fps: config.SAMPLE_FPS, eco: false };
 
 /** Counters since the API started, plus the state of the current connection. */
 const status = {
@@ -24,11 +30,25 @@ const status = {
   lastError: /** @type {string|null} */ (null),
 };
 
+/** How many ffmpeg runs in a row ended without giving a single frame (drives the backoff). */
+let failedRuns = 0;
+/** The wait before the next ffmpeg start (shown in GET /api/stream as retry_delay_ms). */
+let retryDelay = RETRY_MIN_MS;
+
 /**
- * The connection ffmpeg is serving right now (null between runs).
- * `session` is a promise so two frames arriving together cannot create two sessions.
- * @type {{ session: Promise<number>|null, sessionId: number|null, busy: boolean } | null}
+ * @typedef {{ jpeg: Buffer, capturedAt: Date }} Frame
+ * @typedef {{
+ *   child: import('node:child_process').ChildProcess | null,
+ *   session: Promise<number> | null,   // a promise so two frames arriving together cannot create two sessions
+ *   sessionId: number | null,
+ *   gotFrame: boolean,                 // did this run give at least one JPEG? (resets the backoff)
+ *   inFlight: Promise<void> | null,    // the ingest loop, while a frame is being analysed
+ *   pending: Frame | null,             // the "latest frame" slot: the newest frame waiting for ingest
+ *   restarting: boolean,               // ffmpeg was stopped on purpose to apply new settings
+ * }} Connection
  */
+
+/** The connection ffmpeg is serving right now (null while waiting to retry). @type {Connection|null} */
 let current = null;
 
 /** Start the sampler loop (called once, after the database migrations). */
@@ -36,12 +56,19 @@ export function startSampler() {
   runFfmpeg();
 }
 
+/** Frames per second ffmpeg is asked for: eco mode wins over the normal fps. */
+function effectiveFps() {
+  return settings.eco ? ECO_FPS : settings.fps;
+}
+
 /** What GET /api/stream returns (validated there with streamStatusSchema). */
 export function getStreamStatus() {
   return {
     state: status.state,
     session_id: current?.sessionId ?? null,
-    fps: config.SAMPLE_FPS,
+    fps: effectiveFps(),
+    eco: settings.eco,
+    retry_delay_ms: retryDelay,
     connected_at: status.connectedAt?.toISOString() ?? null,
     last_frame_at: status.lastFrameAt?.toISOString() ?? null,
     counts: { ...status.counts },
@@ -49,15 +76,47 @@ export function getStreamStatus() {
   };
 }
 
-function runFfmpeg() {
-  const connection = { session: null, sessionId: null, busy: false };
+/**
+ * Apply new settings (already validated with streamSettingsSchema). ffmpeg's fps is fixed on its
+ * command line, so a running ffmpeg is stopped and started again with the new value. While we are
+ * waiting to retry there is no ffmpeg: the next start simply uses the new value.
+ * @param {{ fps?: number, eco?: boolean }} next
+ */
+export function updateSettings(next) {
+  if (next.fps !== undefined) settings.fps = next.fps;
+  if (next.eco !== undefined) settings.eco = next.eco;
+  if (current?.child && !current.restarting) {
+    current.restarting = true;
+    current.child.kill('SIGTERM');
+    console.log(`stream: restarting ffmpeg at ${effectiveFps()} fps${settings.eco ? ' (eco)' : ''}`);
+  }
+  return getStreamStatus();
+}
+
+/**
+ * Start one ffmpeg run. After a settings restart, `previous` is the connection that was just stopped:
+ * the new run continues its session, so changing eco mode does not split a walk in two.
+ * @param {Connection|null} previous
+ */
+function runFfmpeg(previous = null) {
+  /** @type {Connection} */
+  const connection = {
+    child: null,
+    session: previous?.session ?? null,
+    sessionId: previous?.sessionId ?? null,
+    gotFrame: false,
+    inFlight: null,
+    pending: null,
+    restarting: false,
+  };
   current = connection;
   status.state = 'connecting';
   status.connectedAt = null;
 
-  const child = spawn('ffmpeg', ffmpegArgs(STREAM_URL, config.SAMPLE_FPS), {
+  const child = spawn('ffmpeg', ffmpegArgs(STREAM_URL, effectiveFps()), {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  connection.child = child;
   let stderrTail = ''; // last few hundred characters, enough to explain why ffmpeg stopped
   child.stderr.on('data', (chunk) => (stderrTail = (stderrTail + chunk).slice(-500)));
   child.stdout.on(
@@ -78,31 +137,62 @@ function runFfmpeg() {
 }
 
 /**
- * One JPEG from ffmpeg. Only one frame is in ingest at a time: vision can need ~1 s per frame, so a
- * frame that arrives while the previous one is still being analysed is skipped (P3-T04 replaces this
- * with a "latest frame" slot, D-038).
+ * One JPEG from ffmpeg. Back-pressure with a "latest frame" slot (D-038): if a frame is already in
+ * ingest, this one waits in the slot; if the slot was already taken, the older waiting frame is thrown
+ * away (counted as dropped_busy). So at most two frames exist at once — one analysed, one waiting —
+ * and the next frame analysed is always the newest one, never an old one from a queue.
+ * @param {Connection} connection
+ * @param {Buffer} jpeg
  */
-async function onJpeg(connection, jpeg) {
-  const now = new Date();
+function onJpeg(connection, jpeg) {
+  const frame = { jpeg, capturedAt: new Date() };
   status.counts.received += 1;
-  status.lastFrameAt = now;
+  status.lastFrameAt = frame.capturedAt;
+  connection.gotFrame = true;
+  failedRuns = 0; // the stream works: the next retry (if it drops) starts again at 2 s
+  retryDelay = RETRY_MIN_MS;
   if (status.state !== 'live') {
     status.state = 'live';
-    status.connectedAt = now;
+    status.connectedAt = frame.capturedAt;
     console.log('stream: live');
   }
-  if (connection.busy) {
-    status.counts.dropped_busy += 1;
+
+  if (connection.inFlight) {
+    if (connection.pending) status.counts.dropped_busy += 1; // replaced by a newer frame
+    connection.pending = frame;
     return;
   }
+  connection.inFlight = ingestLoop(connection, frame);
+}
 
-  connection.busy = true;
+/**
+ * Analyse `first`, then whatever frame is waiting in the slot, until the slot is empty.
+ * @param {Connection} connection
+ * @param {Frame} first
+ */
+async function ingestLoop(connection, first) {
+  let frame = /** @type {Frame|null} */ (first);
+  while (frame) {
+    await ingestOne(connection, frame);
+    frame = connection.pending;
+    connection.pending = null;
+  }
+  connection.inFlight = null;
+}
+
+/**
+ * Send one frame through ingest and count the outcome. Never throws: an error is counted and shown in
+ * GET /api/stream, and the sampler keeps going with the next frame.
+ * @param {Connection} connection
+ * @param {Frame} frame
+ */
+async function ingestOne(connection, frame) {
   try {
     const sessionId = await sessionFor(connection);
     const result = await ingestFrame({
       sessionId,
-      capturedAt: now,
-      image: jpeg,
+      capturedAt: frame.capturedAt,
+      image: frame.jpeg,
       mimeType: 'image/jpeg',
     });
     status.counts[result.status] += 1; // 'stored' | 'dropped' | 'already_stored'
@@ -115,12 +205,13 @@ async function onJpeg(connection, jpeg) {
       connection.session = null;
       connection.sessionId = null;
     }
-  } finally {
-    connection.busy = false;
   }
 }
 
-/** The session of this connection, created on its first frame (so failed retries leave no empty sessions). */
+/**
+ * The session of this connection, created on its first frame (so failed retries leave no empty sessions).
+ * @param {Connection} connection
+ */
 function sessionFor(connection) {
   if (!connection.session) {
     connection.session = createSession({ label: 'live stream', source: 'webrtc' }).then(
@@ -138,15 +229,35 @@ function sessionFor(connection) {
   return connection.session;
 }
 
-/** ffmpeg stopped: close the session (if one was opened), go offline, try again soon. */
+/**
+ * ffmpeg stopped. A frame still waiting in the slot is stale now (the stream is gone), so it is thrown
+ * away; the frame already in ingest is allowed to finish first, so no frame is stored after its
+ * session has ended.
+ * - Stopped for new settings → start again right away, same session.
+ * - Otherwise → close the session, go offline, retry after the backoff wait.
+ * @param {Connection} connection
+ * @param {string} reason
+ */
 async function onConnectionEnd(connection, reason) {
+  if (connection.pending) {
+    status.counts.dropped_busy += 1;
+    connection.pending = null;
+  }
+
+  if (connection.restarting) {
+    await connection.inFlight;
+    runFfmpeg(connection);
+    return;
+  }
+
   const wasLive = status.state === 'live';
   current = null;
   status.state = 'offline';
   status.connectedAt = null;
-  // "Not found" every 2 s just means nobody is publishing; only log a stream that really dropped.
+  // "Not found" on every retry just means nobody is publishing; only log a stream that really dropped.
   if (wasLive) console.log(`stream: offline${reason ? ` (${reason})` : ''}`);
 
+  await connection.inFlight;
   if (connection.session) {
     try {
       const id = await connection.session;
@@ -156,5 +267,10 @@ async function onConnectionEnd(connection, reason) {
       status.lastError = `could not end session: ${error.message}`;
     }
   }
-  setTimeout(runFfmpeg, RETRY_MS);
+
+  // Backoff: 2 s after a live stream drops; each retry that gets no frame doubles the wait
+  // (4 s, 8 s), capped at 10 s.
+  if (!connection.gotFrame) failedRuns += 1;
+  retryDelay = Math.min(RETRY_MIN_MS * 2 ** failedRuns, RETRY_MAX_MS);
+  setTimeout(runFfmpeg, retryDelay);
 }

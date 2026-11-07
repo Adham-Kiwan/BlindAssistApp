@@ -229,6 +229,13 @@ verify_phase_3() {
   else
     fail "smoke: stream sampler (see FAIL lines above)"
   fi
+
+  # P3-T04: kill/restart the stream, restart MediaMTX, overload vision, eco on/off (D-038, D-042).
+  if node scripts/smoke/phase3.js resilience; then
+    pass "smoke: sampler resilience (backoff, latest-frame slot, eco, settings)"
+  else
+    fail "smoke: sampler resilience (see FAIL lines above)"
+  fi
 }
 
 case "$PHASE" in

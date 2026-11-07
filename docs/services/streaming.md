@@ -59,9 +59,9 @@ sequenceDiagram
   B->>M: DELETE Location, stream gone
 ```
 
-### The frame sampler (P3-T03)
+### The frame sampler (P3-T03, P3-T04)
 
-The API runs **ffmpeg** as a child process (D-037). ffmpeg reads the `live` stream over RTSP, keeps `SAMPLE_FPS` frames per second (default 1) and writes them to its stdout as JPEGs, one right after another. The API cuts that byte stream back into single JPEGs and sends each one through `ingestFrame()`, the same path as an uploaded frame (vision → dedupe → files + row). When nobody publishes, ffmpeg cannot open the stream and exits at once; the API tries again every 2 s. One ffmpeg run that delivers frames = one **session** (`source = 'webrtc'`, D-041).
+The API runs **ffmpeg** as a child process (D-037). ffmpeg reads the `live` stream over RTSP, keeps `SAMPLE_FPS` frames per second (default 1) and writes them to its stdout as JPEGs, one right after another. The API cuts that byte stream back into single JPEGs and sends each one through `ingestFrame()`, the same path as an uploaded frame (vision → dedupe → files + row). When nobody publishes, ffmpeg cannot open the stream and exits at once; the API tries again after a wait that grows 2 → 4 → 8 → 10 s (D-042). One ffmpeg run that delivers frames = one **session** (`source = 'webrtc'`, D-041). When vision is slower than the camera, only the newest frame waits ("latest-frame slot", D-038). Eco mode and the fps can be changed at runtime with `POST /api/stream/settings`; that restarts ffmpeg but keeps the session.
 
 ```mermaid
 sequenceDiagram
@@ -75,22 +75,24 @@ sequenceDiagram
   F->>M: RTSP DESCRIBE / PLAY
   alt nobody publishes
     M-->>F: 404 Not Found
-    F-->>S: exits → state offline, retry in 2 s
+    F-->>S: exits → state offline, retry after 2/4/8/10 s
   else stream is live
     loop about once per second
       M-->>F: H264 video
       F-->>J: JPEG bytes on stdout (chunks of any size)
       J-->>S: one complete JPEG (FF D8 … FF D9)
-      alt previous frame still in ingest
-        S->>S: skip it (count dropped_busy)
+      alt a frame is still in ingest
+        S->>S: put it in the slot (an older waiting frame is replaced → dropped_busy)
       else
         S->>DB: first frame only: INSERT session (source 'webrtc')
         S->>I: ingestFrame(session, now, jpeg)
         I->>DB: stored / dropped / already_stored
+        S->>I: then the frame waiting in the slot, if any
       end
     end
     Note over M,F: publisher stops → RTSP stream ends (or 5 s without data)
     F-->>S: exits
+    S->>S: throw away the frame in the slot, wait for the one in ingest
     S->>DB: UPDATE sessions SET ended_at = now()
     S->>S: state offline, retry in 2 s
   end
@@ -104,7 +106,8 @@ stateDiagram-v2
   connecting --> live: first JPEG arrives (session opened)
   connecting --> offline: ffmpeg exits (nobody publishes)
   live --> offline: ffmpeg exits (session ended)
-  offline --> connecting: after 2 s, spawn ffmpeg again
+  live --> connecting: POST /api/stream/settings (ffmpeg restarted, same session)
+  offline --> connecting: after the backoff wait (2 s, 4 s, 8 s, then 10 s)
 ```
 
 ## File-by-file walkthrough
@@ -120,10 +123,10 @@ stateDiagram-v2
 | `apps/api/Dockerfile` (one `RUN`)                | Installs Debian's ffmpeg (5.1) in the API image                                           | Installed before the npm step so the slow download stays cached.                                                                                                                                                                         |
 | `apps/api/src/stream/ffmpegArgs.js`              | The ffmpeg command line, one commented flag per line                                      | TCP transport, 5 s socket timeout (= "offline" signal), `fps` filter, JPEG to stdout, no audio.                                                                                                                                          |
 | `apps/api/src/stream/jpegSplitter.js`            | Cuts ffmpeg's stdout into single JPEGs                                                    | Search for start marker `FF D8`, then end marker `FF D9`; keep an unfinished image until the next chunk.                                                                                                                                 |
-| `apps/api/src/stream/sampler.js`                 | Spawns ffmpeg, counts frames, opens/ends sessions, calls `ingestFrame()`, retries         | One frame in ingest at a time (others counted `dropped_busy`); session created on the first frame; FK error (session deleted while streaming) → new session on the next frame.                                                           |
-| `apps/api/src/routes/stream.js`                  | `GET /api/stream` → sampler status                                                        | Validated with `streamStatusSchema` from `packages/shared/src/stream.js`.                                                                                                                                                                |
+| `apps/api/src/stream/sampler.js`                 | Spawns ffmpeg, counts frames, opens/ends sessions, calls `ingestFrame()`, retries         | Latest-frame slot (one in ingest + one waiting, older waiting frame → `dropped_busy`); backoff 2→4→8→10 s; eco/fps settings restart ffmpeg and keep the session; session created on the first frame; FK error → new session next frame.  |
+| `apps/api/src/routes/stream.js`                  | `GET /api/stream` → status; `POST /api/stream/settings` → change fps/eco                  | Validated with `streamStatusSchema` / `streamSettingsSchema` (strict, at least one key) from `packages/shared/src/stream.js`.                                                                                                            |
 | `apps/api/src/db/sessionsRepo.js` (`endSession`) | Sets `ended_at` when a stream connection ends                                             | `WHERE ended_at IS NULL`: only the first end counts.                                                                                                                                                                                     |
-| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler` sections)                             | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
+| `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler`, `resilience` sections)               | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
 
 ## Algorithms explained simply
 
@@ -141,28 +144,37 @@ ffmpeg writes JPEG after JPEG into one pipe with no separator, and the pipe deli
 
 ### Why "ffmpeg exited" means "the stream is offline"
 
-ffmpeg exits in exactly the cases we care about: it cannot open `live` (nobody publishes → MediaMTX answers 404), the publisher stops (the RTSP stream ends), or no data comes for 5 s (`-timeout`, a frozen connection). So no separate health-check service is needed: the sampler waits 2 s and starts ffmpeg again. The session is created only when the **first frame** arrives, so the retry every 2 s while nobody publishes leaves no empty sessions behind.
+ffmpeg exits in exactly the cases we care about: it cannot open `live` (nobody publishes → MediaMTX answers 404), the publisher stops (the RTSP stream ends), or no data comes for 5 s (`-timeout`, a frozen connection). So no separate health-check service is needed: the sampler waits and starts ffmpeg again. The session is created only when the **first frame** arrives, so retries while nobody publishes leave no empty sessions behind.
+
+### How long the sampler waits before trying again (backoff)
+
+After a live stream drops, the first wait is 2 s (the phone may just have had a Wi-Fi hiccup). Each try that gets no frame doubles the wait: 4 s, 8 s, then it stays at 10 s. As soon as one frame arrives, the wait goes back to 2 s. Why: trying every 2 s forever while nobody streams is wasted work (and log noise), but the wait must stay short, because when the user picks the phone up again the stream should be seen within ~10 s. In code: `wait = min(2 s × 2^failedRuns, 10 s)`, where `failedRuns` counts ffmpeg runs in a row with no frame. `GET /api/stream` shows the current wait as `retry_delay_ms`.
+
+### Eco mode and changing the settings
+
+`POST /api/stream/settings` with `{ "eco": true }` makes the sampler take 0.33 frames per second (one every ~3 s) instead of `SAMPLE_FPS`; `{ "fps": 2 }` changes the normal rate (max 5). The fps is a flag on ffmpeg's command line, so the sampler stops ffmpeg (`SIGTERM`) and starts it again at once — no backoff wait, no "offline", and the new run **continues the same session** (D-042), so switching eco on in the middle of a walk does not cut the walk in two. Settings are kept in memory only: restarting the API goes back to `.env`. Eco mode means fewer vision runs, so the Mac stays cooler and the phone's stream is analysed less often.
 
 ### What happens when vision is slower than the camera
 
-At 1 fps vision needs up to ~1 s for a frame it keeps (OCR dominates). The sampler lets only one frame be in `ingestFrame()` at a time; a frame that arrives while the previous one is still being analysed is skipped and counted as `dropped_busy`, so nothing piles up. (P3-T04 refines this into a "latest frame" slot, D-038.) Frames of a scene that does not change come out of ffmpeg as **byte-identical** JPEGs, so ingest answers `already_stored` from the hash without calling vision; near-identical ones are dropped by vision's perceptual-hash dedupe.
+Vision needs up to ~1 s for a frame it keeps (OCR dominates), so at 2–5 fps — or on a slow Mac — frames can arrive faster than they are analysed. A queue would grow without end and every answer would be about the past. Instead the sampler has **one "latest frame" slot** (D-038): one frame is in `ingestFrame()`; a frame that arrives meanwhile waits in the slot; if another frame arrives before the slot is emptied, it **replaces** the waiting one (counted as `dropped_busy`). When ingest finishes, it takes whatever is in the slot. So at most two frames exist at once, and the next frame analysed is always the newest. When ffmpeg exits, the waiting frame is thrown away (the stream is gone, it is stale) and the session is ended only after the frame in ingest is done, so no frame lands in a session that already has its end time. Measured in the `resilience` smoke: at 5 fps with OCR on every frame, about half the frames are replaced and never more than 2 are outstanding. Frames of a scene that does not change come out of ffmpeg as **byte-identical** JPEGs, so ingest answers `already_stored` from the hash without calling vision; near-identical ones are dropped by vision's perceptual-hash dedupe.
 
 ## Inputs, outputs, config
 
-| What                                   | Where                                                                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| WHIP publish (phone, browser page)     | `POST http://<LAN_IP>:8889/live/whip`, body = SDP offer, `Authorization: Basic` publish creds                                  |
-| WHEP play (dashboard)                  | `POST http://<LAN_IP>:8889/live/whep`, body = SDP offer, no password                                                           |
-| Browser publisher page (dev tool)      | `http://localhost:3000/dev/publish` (on the Mac only: the camera needs localhost or HTTPS)                                     |
-| Built-in player page (manual tests)    | `http://localhost:8889/live/`                                                                                                  |
-| RTSP read (sampler, ffprobe)           | `rtsp://mediamtx:8554/live` inside Docker, `rtsp://localhost:8554/live` from the Mac                                           |
-| WebRTC media                           | port 8189, UDP and TCP                                                                                                         |
-| Control API                            | port 9997, only from inside the container (401 from the Mac is expected)                                                       |
-| `.env`: `LAN_IP`                       | the Mac's Wi-Fi address (`scripts/lan-ip.sh`); after changing it: `docker compose up -d mediamtx`                              |
-| `.env`: `PUBLISH_USER`, `PUBLISH_PASS` | the publish password; change `PUBLISH_PASS` from the default                                                                   |
-| Sampler status                         | `GET http://localhost:3000/api/stream` → `{ state, session_id, fps, connected_at, last_frame_at, counts, last_error }` (D-041) |
-| `.env`: `SAMPLE_FPS`                   | frames per second the sampler takes (default 1, max 5); restart the API after changing it                                      |
-| API env: `MEDIAMTX_RTSP_URL`           | `rtsp://mediamtx:8554` (set in `docker-compose.yml`); the sampler appends `/live`                                              |
+| What                                   | Where                                                                                                                                                      |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WHIP publish (phone, browser page)     | `POST http://<LAN_IP>:8889/live/whip`, body = SDP offer, `Authorization: Basic` publish creds                                                              |
+| WHEP play (dashboard)                  | `POST http://<LAN_IP>:8889/live/whep`, body = SDP offer, no password                                                                                       |
+| Browser publisher page (dev tool)      | `http://localhost:3000/dev/publish` (on the Mac only: the camera needs localhost or HTTPS)                                                                 |
+| Built-in player page (manual tests)    | `http://localhost:8889/live/`                                                                                                                              |
+| RTSP read (sampler, ffprobe)           | `rtsp://mediamtx:8554/live` inside Docker, `rtsp://localhost:8554/live` from the Mac                                                                       |
+| WebRTC media                           | port 8189, UDP and TCP                                                                                                                                     |
+| Control API                            | port 9997, only from inside the container (401 from the Mac is expected)                                                                                   |
+| `.env`: `LAN_IP`                       | the Mac's Wi-Fi address (`scripts/lan-ip.sh`); after changing it: `docker compose up -d mediamtx`                                                          |
+| `.env`: `PUBLISH_USER`, `PUBLISH_PASS` | the publish password; change `PUBLISH_PASS` from the default                                                                                               |
+| Sampler status                         | `GET http://localhost:3000/api/stream` → `{ state, session_id, fps, eco, retry_delay_ms, connected_at, last_frame_at, counts, last_error }` (D-041, D-042) |
+| Sampler settings                       | `POST http://localhost:3000/api/stream/settings` body `{ "fps"?: 0 < n ≤ 5, "eco"?: true/false }` → the status; bad body → 400                             |
+| `.env`: `SAMPLE_FPS`                   | starting frames per second (default 1, max 5); change it at runtime with `POST /api/stream/settings` (back to this on restart)                             |
+| API env: `MEDIAMTX_RTSP_URL`           | `rtsp://mediamtx:8554` (set in `docker-compose.yml`); the sampler appends `/live`                                                                          |
 
 ## How to run and check it
 
@@ -172,7 +184,9 @@ docker compose up -d mediamtx           # (re)start with the new settings
 node scripts/smoke/phase3.js mediamtx   # 14 checks; needs ffmpeg on the Mac (brew install ffmpeg)
 node scripts/smoke/phase3.js publisher  # 7 checks: page served, no secret inside, WHIP CORS preflight allowed
 node scripts/smoke/phase3.js sampler    # 14 checks: fixture slideshow → session, OCR/objects in the DB, offline after stop
+node scripts/smoke/phase3.js resilience # 28 checks (~100 s): kill/restart stream, backoff, MediaMTX restart, 5 fps overload, eco
 curl localhost:3000/api/stream          # sampler status (offline / connecting / live + counters)
+curl -X POST -H 'content-type: application/json' -d '{"eco":true}' localhost:3000/api/stream/settings
 make verify PHASE=3                     # everything, phases 0–3
 ```
 
@@ -201,7 +215,8 @@ Done on 2026-11-07 with headless Brave and Chromium's fake camera (`--use-fake-d
 - The publish password travels in plain HTTP on the local network (no TLS). Same reason: local demo network only.
 - The publisher page only works from `http://localhost` on the Mac: browsers allow the camera only in a "secure context" (localhost or HTTPS). Phones use the native app (Phase 4), not this page.
 - The page asks for H264, but a browser without H264 would fall back to VP8; MediaMTX and ffmpeg handle VP8 too, the sampler would just decode a different codec.
-- Sampler (until P3-T04): retry is a fixed 2 s, and frames arriving while ingest is busy are skipped rather than replaced by the newest one.
+- Sampler settings live in memory: an API restart goes back to `SAMPLE_FPS` from `.env` with eco off.
+- After the stream returns, the sampler may need up to 10 s (the longest backoff wait) to notice it.
 - `capturedAt` is the time the API received the JPEG, not the time the camera took it: off by the stream delay (well under a second on the LAN, measured in P3-T06).
 - `LAN_IP` must be updated by hand when the Mac joins another network; `make verify PHASE=3` warns when it no longer matches.
 

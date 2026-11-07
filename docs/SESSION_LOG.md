@@ -80,3 +80,15 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: streaming.md (sampler sequence + state diagrams, 6 file rows, 3 algorithm sections, config rows, 2 known limits), +6 Streaming DEFENSE answers, database.md caller note.
 - `make verify PHASE=3`: 304 PASS, 0 FAIL/SKIP (includes the phase-2 smoke with delete-all while the sampler runs).
 - Next: P3-T04 resilience (latest-frame slot, backoff, eco mode, settings endpoint).
+
+## 2026-11-07 — Session 7: P3-T04 sampler resilience
+
+- Planned P3-T04 (plan approved). Logged D-042: backoff doubles per run with no frame (2 → 4 → 8 → 10 s, reset by any frame); latest-frame slot discards the waiting frame when ffmpeg ends and ends the session only after the in-flight ingest; `POST /api/stream/settings { fps?, eco? }` (strict, in memory) restarts ffmpeg at once and keeps the session; status gains `eco` + `retry_delay_ms`.
+- `sampler.js`: slot (`pending`) + `ingestLoop`/`ingestOne`, `updateSettings()`, effective fps (eco 0.33), backoff. `routes/stream.js`: `POST /settings`. `streamSettingsSchema` in `packages/shared/src/stream.js`.
+- Found: plain `testsrc` at 5 fps does not overload vision (near-duplicates rejected fast) → the smoke uses a rotating sign so OCR runs on every frame. First backoff formula gave 2, 2, 4 s after a drop → fixed to `2 s × 2^failedRuns`.
+- New smoke section `resilience` (28/28, ~100 s, restarts the mediamtx container once); added to `verify_phase_3`.
+- Regression caught by verify: the `sampler` smoke started its slideshow while the sampler was waiting its 10 s backoff and missed both signs → added 12 s of grey lead-in (vision rejects it). Also: leftover frames from manual experiments made the phase-2 semantic/hybrid checks fail until the DB was empty again — always delete test sessions after manual stream tests.
+- Network changed: `LAN_IP` in `.env` updated to 192.168.10.179, mediamtx restarted.
+- Docs: streaming.md (sequence + state diagrams, slot/backoff/eco sections, settings endpoint, config, known limits), +4 Streaming DEFENSE answers (2 updated).
+- `make verify PHASE=3`: 333 PASS, 0 FAIL/SKIP.
+- Next: P3-T05 WebSocket events.
