@@ -113,3 +113,15 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: streaming.md "Latency and CPU under load" (method + clock diagram, 3 result tables, interpretation, caps), 4 walkthrough rows, run commands, known-limit line; +6 Streaming DEFENSE answers.
 - `make verify PHASE=3`: 376 PASS, 0 FAIL/SKIP.
 - Next: P3-T07 docs pass, then tag `phase-3`.
+
+## 2026-11-07 — Session 10: P3-T07 docs pass, Phase 3 closed
+
+- Planned P3-T07 (plan approved): audit + finishing pass, done the same way as P2-T09.
+- Audited `docs/services/streaming.md` against `ffmpegArgs.js`, `sampler.js`, `events/*`, `packages/shared/src/{stream,events}.js`, `mediamtx.yml`, `docker-compose.yml`. 3 drifts fixed: the sampler diagram's ffmpeg line was shortened (now has `-timeout`, `-an`, `-q:v 3`), "133 ms" → 134 ms, and the `index.js` row said "(one line)" but that file also starts the sampler, mounts `/api/stream` and attaches `/ws`. No code changes.
+- Added "Streaming at a glance" (ports/protocols/passwords), "One picture's journey" (one end-to-end diagram with the measured delays), "Decisions" (D-035…D-044, one line each); refreshed the header; load smoke count in run commands.
+- DEFENSE: +6 Streaming answers (one picture end to end, why stream instead of photos, why ~1 fps, Wi-Fi drop mid-walk, testing without a phone, many users).
+- verify: doc-sync check in `verify_phase_3` (11 required items, every `apps|packages|scripts|services|infra|docs/` path exists, DEFENSE block). Negative test: a fake path in the doc → reported missing.
+- Not checked by a tool: Mermaid rendering (no `mmdc`). The new diagram uses plain `sequenceDiagram` syntax; glance at the VS Code/GitHub preview.
+- `make verify PHASE=3`: 389 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Phase 3 committed, tagged `phase-3`, pushed.
+- Next: plan Phase 4 with the user; P4-T01 needs the user (Xcode + iPhone).

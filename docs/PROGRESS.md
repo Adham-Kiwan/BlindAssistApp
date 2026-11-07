@@ -9,7 +9,7 @@
 | 0     | Foundation & tracking                               | ✅     |
 | 1     | Vision core (offline)                               | ✅     |
 | 2     | Multimedia database & search                        | ✅     |
-| 3     | Streaming server & live pipeline (webcam-tested)    | 🟨     |
+| 3     | Streaming server & live pipeline (webcam-tested)    | ✅     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
 | 5     | Web dashboard                                       | ⬜     |
 | 6     | AI assistant backend                                | ⬜     |
@@ -20,11 +20,12 @@
 
 ## Current focus
 
-Phase 3 (streaming & live pipeline) is in progress; the plan was agreed with the user on 2026-11-07 (decisions D-035…D-040; full task breakdown in `docs/PLAN.md` Phase 3 + the task list below). P3-T01 done (MediaMTX 1.21.2, path `live`, publish creds, UDP+TCP 8189, `LAN_IP`). P3-T02 done: browser webcam publisher at `http://localhost:3000/dev/publish` (WHIP, password typed by the developer, H264 preferred, D-040). P3-T03 done: ffmpeg sampler in the API (`apps/api/src/stream/`, `GET /api/stream`, stream sessions `source = 'webrtc'`, D-041). P3-T04 done: latest-frame slot, backoff 2→4→8→10 s, eco mode, `POST /api/stream/settings` (D-042). P3-T05 done: WebSocket events at `ws://…:3000/ws` (`stream_status`, `frame_stored`, D-043). P3-T06 done: load measured (stream delay p50 134 ms, pipeline p95 ≤ 1.2 s, vision peak 2.5 CPUs), sampler now decodes low-delay (−0.5 s), caps on api + mediamtx (D-044). `make verify PHASE=3`: 376 PASS, 0 FAIL/SKIP.
+Phase 3 (streaming & live pipeline) is **done** and tagged `phase-3` (2026-11-07). Phone → WHIP → MediaMTX 1.21.2 → RTSP → ffmpeg sampler in the API (latest-frame slot, backoff 2→10 s, eco) → ingest → `/ws` events; stream delay p50 134 ms, pipeline p95 ≤ 1.2 s; decisions D-035…D-044; everything explained in `docs/services/streaming.md` (now with "Streaming at a glance", "One picture's journey", "Decisions"). `make verify PHASE=3`: 389 PASS, 0 FAIL/SKIP. Next is **Phase 4** (iPhone dev build + WebRTC publish): plan it with the user first; P4-T01 needs the user at the Mac with the iPhone.
 
 ## Next up (in order)
 
-1. P3-T07 Docs pass: `docs/services/streaming.md`, DEFENSE Q&A. Then end of Phase 3: commit, tag `phase-3`, push `main` + tag.
+1. Plan Phase 4 with the user (task breakdown in `docs/PLAN.md` Phase 4; log decisions before coding).
+2. P4-T01 One-time Xcode/iPhone setup (needs the user: Xcode installed, iPhone plugged in, Developer Mode on).
 
 ## Blockers / needs user
 
@@ -105,7 +106,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P3-T04 Resilience (latest-frame slot, backoff 2→4→8→10 s, eco 0.33 fps, `POST /api/stream/settings`, D-042) — verify: smoke `resilience` 28/28 (publisher SIGKILL → offline + session ended, backoff climbs to 10 s and never shrinks, restart → live in a new session with backoff reset, MediaMTX container restart → recovers, 5 fps rotating sign → dropped_busy > 0 with ≤ 2 frames outstanding, eco → 0.33 fps same session ~5 frames/15 s, bad bodies → 400) + `make verify PHASE=3` (333 PASS)
 - [x] P3-T05 WebSocket events (`ws` at `/ws`, `{type, at, data}`, `stream_status` snapshot + every change, `frame_stored` from ingest, heartbeat, D-043) — verify: smoke `events` 14/14 (wrong path refused, snapshot on connect, 2 clients get live → frame_stored → offline, event matches `GET /api/frames/:id` + thumb served, upload announced, same events on both clients, 0 schema failures) + `make verify PHASE=3` (351 PASS)
 - [x] P3-T06 Latency + CPU measured under load (D-044) — verify: numbers in `docs/services/streaming.md` → "Latency and CPU under load" + `streaming-load.json` (stream delay 134/142 ms p50/p95 low-delay vs 659 default; pipeline p95 942–1171 ms in all 5 scenarios; caps api 1.5 CPU/256m, mediamtx 0.5/128m, every container under its cap), smoke `load` 15/15 + `make verify PHASE=3` (376 PASS)
-- [ ] P3-T07 Docs: `docs/services/streaming.md`, DEFENSE Q&A
+- [x] P3-T07 Docs: `docs/services/streaming.md` (audited against the code: 3 drifts fixed; + "Streaming at a glance", "One picture's journey", "Decisions"), DEFENSE +6 big-picture answers, doc-sync check in verify — verify: doc checks 14/14 (sections, endpoints, every named path exists; negative test with a fake path fails) + `make verify PHASE=3` (389 PASS)
 
 ## Phase 4 — Mobile: iPhone dev build + WebRTC publish
 

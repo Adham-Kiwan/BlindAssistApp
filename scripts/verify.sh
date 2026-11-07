@@ -191,6 +191,21 @@ verify_phase_3() {
   node -e "const r=require('./docs/services/streaming-load.json'); process.exit(r.scenarios.length>=5 && r.stream_delay_ms.low_delay_decoder.n>0 ? 0 : 1)" 2>/dev/null \
     && pass "streaming-load.json has 5+ scenarios and a stream delay" \
     || fail "docs/services/streaming-load.json missing or incomplete (run: node scripts/measure/stream-load.js)"
+
+  # P3-T07: the streaming doc has its required parts and every path it names still exists
+  # (same idea as the P2-T09 database check, plus infra/ and docs/ paths).
+  doc=docs/services/streaming.md
+  for needle in '## Streaming at a glance' "## One picture's journey" '## Decisions' '## Known limits' \
+    'sequenceDiagram' 'stateDiagram-v2' '/live/whip' '/live/whep' '/api/stream' '/api/stream/settings' '/ws'; do
+    grep -qF -- "$needle" "$doc" && pass "streaming.md mentions '$needle'" || fail "streaming.md is missing '$needle'"
+  done
+  missing=""
+  for p in $(grep -oE '`(apps|packages|scripts|services|infra|docs)/[^` ]+`' "$doc" | tr -d '`' | sort -u); do
+    [ -e "$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] && pass "every path named in streaming.md exists" || fail "streaming.md names missing paths:$missing"
+  grep -qF -- '- Streaming (details' docs/DEFENSE.md && pass "DEFENSE.md has a Streaming block" \
+    || fail "DEFENSE.md has no Streaming block"
   for svc in api mediamtx vision; do
     docker compose config --format json 2>/dev/null \
       | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s).services['$svc']?.deploy?.resources?.limits;process.exit(l?.cpus&&l?.memory?0:1)})" \
