@@ -1,6 +1,6 @@
 # Database & search (multimedia memory)
 
-> Phase 2. Plain-language explanation of how frames are stored and found again. Decisions: D-006, D-021…D-024, D-026…D-028, D-030…D-033 in `docs/DECISIONS.md`.
+> Phase 2. Plain-language explanation of how frames are stored and found again. Decisions: D-006, D-021…D-024, D-026…D-028, D-030…D-034 in `docs/DECISIONS.md`.
 
 ## What it does (2–3 sentences)
 
@@ -39,12 +39,18 @@ erDiagram
     bigint id PK
     bigint session_id FK
     timestamptz captured_at "search + retention"
+    timestamptz ingested_at "when the API stored it"
     char64 content_sha256 UK "idempotent ingest"
     text image_path
     text thumb_path
+    integer width
+    integer height
+    integer bytes
     char16 phash "dedupe"
+    smallint nearest_distance "NULL = no history"
     real sharpness
     real brightness
+    real contrast
     boolean enhanced
     text ocr_text
     real ocr_conf
@@ -55,10 +61,13 @@ erDiagram
   qa_log {
     bigint id PK
     bigint session_id FK
+    timestamptz asked_at
     text language "en | fr"
     text question "text only, no audio"
     text answer
-    bigint_array evidence_frame_ids
+    real confidence
+    bigint_array evidence_frame_ids "no FK on purpose"
+    text provider "gemini | claude | openai | mock"
     jsonb latency_ms
     smallint feedback "-1 | 1"
   }
@@ -66,10 +75,14 @@ erDiagram
     bigint id PK
     bigint session_id FK
     bigint frame_id FK "SET NULL if frame expires"
+    timestamptz created_at
     text kind
-    text message
+    text message "hedged, never safe"
+    real confidence
   }
 ```
+
+The diagram shows the key columns. Every `frames` column is in the mapping table below and in `apps/api/migrations/002_frames.sql`. `qa_log` is filled in Phase 6 and `alerts` in Phase 8; their tables already exist so the schema is complete from the start.
 
 How `/analyze` fields map to `frames` columns (full list in `apps/api/migrations/002_frames.sql`):
 
@@ -163,6 +176,19 @@ sequenceDiagram
 | `apps/api/src/routes/retention.js`                 | `GET /api/retention`, `POST /api/retention/run`             | Status for the dashboard; "run now" for the smoke check.                   |
 | `apps/api/src/routes/data.js`                      | `DELETE /api/data` ("delete all now")                       | One transaction for the rows, then empty the frames folder.                |
 | `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                       | Expected keep/drop per fixture, written down before running.               |
+
+## Search at a glance
+
+Four ways to find a frame again. Each one uses its own index on the same `frames` table.
+
+| Search   | Example question                          | Endpoint               | Index used                                          | Order                                          | Can return nothing?                         |
+| -------- | ----------------------------------------- | ---------------------- | --------------------------------------------------- | ---------------------------------------------- | ------------------------------------------- |
+| Time     | "What did I see between 10:01 and 10:03?" | `/api/search/time`     | B-tree `frames_session_time` / `frames_captured_at` | newest first                                   | yes, if the window is empty                 |
+| Text     | "Where did I see the word _sortie_?"      | `/api/search/text`     | GIN `frames_tsv` (inverted word index)              | `ts_rank`, then newest                         | yes, if no frame has all the words          |
+| Semantic | "When did I see a flower / une fleur?"    | `/api/search/semantic` | HNSW `frames_embedding_hnsw` (cosine)               | most similar first                             | yes, below the 0.24 similarity cutoff       |
+| Hybrid   | "Il y avait un panneau sortie ?"          | `/api/search/hybrid`   | GIN + HNSW (both lists), then fusion in JavaScript  | RRF score `Σ 1/(60+rank)`, recency breaks ties | yes, if neither list finds anything (D-033) |
+
+**Which one the assistant uses (Phase 6), and why:** hybrid. A spoken question can be about words on a sign (text finds them even when CLIP does not) or about a scene with no text (CLIP finds it). Hybrid runs both and merges them by rank. It keeps the right to say "I'm not sure": the picture list keeps its cutoff and recency never adds a frame, so a question about something never seen still returns `[]`. Time search narrows the window when the question says "two minutes ago".
 
 ## Algorithms explained simply
 
@@ -378,6 +404,19 @@ sequenceDiagram
 - **Delete all now (`DELETE /api/data`):** one transaction deletes every session (cascade: frames, questions, alerts) and the questions/alerts with no session, then every file and folder inside `/data/frames` (the folder itself is the volume's mount point and stays). User decision: "delete all" really means all. The smoke check calls it, so `make verify PHASE=2` empties the dev database.
 - **Checked by:** `node scripts/smoke/phase2.js retention` checks the timer ran within the last interval, uploads 2 frames captured 90 min ago and 2 captured 1 min ago, runs retention, then expects the old frames' row/image/thumb → 404 and the new ones → 200; then delete-all → no sessions left, a second delete-all → 0/0. The verify orphan-file check confirms the files really left the disk.
 
+## Known limits
+
+Collected from the sections above, with what deals with each one:
+
+- **Thresholds come from synthetic fixtures.** The 0.24 similarity cutoff and the vision thresholds were set on a handful of generated images. Phase 9 recalibrates them on real phone footage.
+- **Accents matter in text search.** `securite` does not find `SÉCURITÉ`: `unaccent` cannot be used in a generated column (D-021). Semantic and hybrid search cover some of this.
+- **Words OCR misread cannot be found by text.** Semantic search covers the scene, not the exact word.
+- **Semantic search misses some French phrases** (`un panneau sortie` scores ~0.21). Hybrid search falls back on the OCR word `sortie`.
+- **HNSW returns about 40 candidates per query** (`hnsw.ef_search` = 40). Enough for "the best few"; raise `ef_search` if a page of 100 is ever needed.
+- **Two uploads to the same session at the same moment** cannot see each other's hash, so both could be kept. The Phase 3 sampler sends one frame at a time.
+- **No paging.** `limit` is at most 100. A long timeline would page by time ("frames before X", keyset), not with `OFFSET`.
+- **One Postgres, one disk.** Fine for one user and an hour of frames (~3,600 rows at 1 fps at most, far fewer after dedupe). Many users would need more storage and possibly IVFFlat or partitioning; not needed here.
+
 ## Inputs, outputs, config
 
 All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
@@ -405,7 +444,7 @@ All bodies are validated with the Zod schemas in `packages/shared/src/`; errors 
 
 ```bash
 make up
-make verify PHASE=2        # migration checks + storage + ingest + search + retention smoke (wipes the dev DB)
+make verify PHASE=2        # doc checks + migration checks + storage + ingest + search + retention smoke (wipes the dev DB)
 docker compose exec -T api node apps/api/scripts/check-storage.js   # storage check alone
 node scripts/smoke/phase2.js ingest   # upload the fixtures through the API, compare with phase2-expected.json
 node scripts/smoke/phase2.js time     # seed frames at known times, check the time-range search
@@ -421,6 +460,8 @@ node scripts/smoke/phase2.js retention  # old frames deleted, new kept, then DEL
 curl localhost:3000/api/retention     # settings + last run
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```
+
+`make verify PHASE=2` also checks this document (no Docker needed for that part): the required sections and endpoints are present, and every apps/, packages/, scripts/ or services/ path written here in backticks exists, so a renamed file fails verify until the doc is fixed.
 
 ## Likely instructor questions
 

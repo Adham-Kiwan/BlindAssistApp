@@ -40,3 +40,14 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Ingest timing: kept frame ~880 ms total (vision ~860 ms, store ~20 ms).
 - `make verify PHASE=2`: all checks passed (135 PASS, no SKIP).
 - Next: P2-T04 time-range search (see `docs/PROGRESS.md` → Next up).
+
+## 2026-11-07 — Session 3 (continued): Phase 2 finished (P2-T04..T09)
+
+- Logged D-030 (search under `/api/search/*`, inclusive time bounds), D-031 (`websearch_to_tsquery('simple')` text search), D-032 (semantic search, similarity cutoff 0.24 calibrated on fixtures), D-033 (hybrid = RRF of text-any-word + vector lists; recency only re-orders frames already found, so "nothing found" survives), D-034 (retention timer inside the API, `DELETE /api/data` erases everything).
+- P2-T04 time search: smoke 17/17. P2-T05 OCR text search: smoke 20/20. P2-T06 semantic search (EN + FR): smoke 22/22. P2-T07 hybrid search: smoke 23/23 (`un panneau sortie` → FR sign via OCR; `an elephant` / `a door` → []). P2-T08 retention + delete-all: smoke 24/24 + no orphan files.
+- Found while building hybrid: OCR leaves stray letters on pictures (bus reads `a.`), so `a door` matched the bus → words under 3 characters (without a digit) are ignored in any-word mode.
+- P2-T09 docs pass: audited `docs/services/database.md` against the code (no drift), completed the ER diagram, added "Search at a glance" and "Known limits", 5 big-picture DEFENSE answers, and a doc-sync check in `make verify PHASE=2` (fails if the doc names a file that no longer exists).
+- `make verify PHASE=2`: 260 PASS, 0 FAIL/SKIP. Note: verify ends with delete-all and wipes the dev DB.
+- Not checked by a tool: Mermaid rendering (no `mmdc` installed). Only attribute lines were added to the existing ER diagram; glance at the VS Code preview or GitHub.
+- Phase 2 committed, tagged `phase-2`, pushed.
+- Next: Phase 3, P3-T01 (plan Phase 3 with the user first).

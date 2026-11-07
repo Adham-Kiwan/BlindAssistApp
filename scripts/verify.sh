@@ -98,6 +98,20 @@ verify_phase_2() {
     apps/api/src/retention/retention.js apps/api/src/routes/retention.js apps/api/src/routes/data.js \
     scripts/smoke/phase2.js scripts/smoke/phase2-expected.json docs/services/database.md; do check_file "$f"; done
 
+  # P2-T09: the database doc has its required parts and every code path it names still exists.
+  doc=docs/services/database.md
+  for needle in 'erDiagram' '## Search at a glance' '## Known limits' '/api/search/time' '/api/search/text' \
+    '/api/search/semantic' '/api/search/hybrid' '/api/retention' '/api/data'; do
+    grep -qF -- "$needle" "$doc" && pass "database.md mentions '$needle'" || fail "database.md is missing '$needle'"
+  done
+  missing=""
+  for p in $(grep -oE '`(apps|packages|scripts|services)/[^` ]+`' "$doc" | tr -d '`' | sort -u); do
+    [ -e "$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] && pass "every path named in database.md exists" || fail "database.md names missing paths:$missing"
+  grep -qF -- '- Database & search' docs/DEFENSE.md && pass "DEFENSE.md has a Database & search block" \
+    || fail "DEFENSE.md has no Database & search block"
+
   if ! docker info >/dev/null 2>&1 || [ -z "$(docker compose ps -q api 2>/dev/null)" ]; then
     skip "api container not running (run: make up) — database checks not executed"
     return

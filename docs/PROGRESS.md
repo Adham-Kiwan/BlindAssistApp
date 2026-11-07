@@ -8,7 +8,7 @@
 | ----- | --------------------------------------------------- | ------ |
 | 0     | Foundation & tracking                               | ✅     |
 | 1     | Vision core (offline)                               | ✅     |
-| 2     | Multimedia database & search                        | 🟨     |
+| 2     | Multimedia database & search                        | ✅     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
 | 5     | Web dashboard                                       | ⬜     |
@@ -20,11 +20,12 @@
 
 ## Current focus
 
-Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), ingest through `POST /api/frames` (P2-T03) time-range search `GET /api/search/time` (P2-T04), OCR full-text search `GET /api/search/text` (P2-T05) semantic search `GET /api/search/semantic` (P2-T06, cutoff 0.24) hybrid search `GET /api/search/hybrid` (P2-T07, RRF, D-033) and retention + delete-all (P2-T08, D-034) are done and verified. Next: the database doc pass (P2-T09), then tag `phase-2`.
+Phase 2 is done and tagged `phase-2`: schema + migrations, frame storage, idempotent ingest, time / OCR text / semantic / hybrid search, retention + delete-all, and the database doc (`docs/services/database.md`, incl. "Search at a glance" and "Known limits"). `make verify PHASE=2`: 260 PASS, 0 FAIL/SKIP. Next: Phase 3 (streaming server & live pipeline).
 
 ## Next up (in order)
 
-1. P2-T09 Docs pass on `docs/services/database.md` (ER diagram, search explained) + DEFENSE Q&A, then end of Phase 2 (tag `phase-2`, push).
+1. P3-T01 MediaMTX config (WHIP/WHEP, RTSP out, LAN IP, UDP+TCP 8189, publish credentials) and pin the MediaMTX image tag (currently `latest` = v1.21.2, D-017). Start the session by planning Phase 3 with the user (see `docs/PLAN.md` Phase 3).
+2. P3-T02 Browser webcam publisher page.
 
 ## Blockers / needs user
 
@@ -85,7 +86,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P2-T06 Semantic search (`GET /api/search/semantic`, D-032) — verify: smoke `semantic` 22/22 (EN+FR flower/temple/bus, cutoff drops unrelated) + `make verify PHASE=2` (197 PASS)
 - [x] P2-T07 Hybrid search (`GET /api/search/hybrid`, RRF text-any-word + vector + recency-among-matches, D-033) — verify: smoke `hybrid` 23/23 (incl. `un panneau sortie` → FR sign, `an elephant`/`a door` → []) + `make verify PHASE=2` (221 PASS)
 - [x] P2-T08 Retention job + delete-all (timer in API, `GET/POST /api/retention`, `DELETE /api/data`, D-034) — verify: smoke `retention` 24/24 (old rows/images/thumbs → 404, new kept, delete-all → 0 sessions) + no-orphan-files + `make verify PHASE=2` (249 PASS)
-- [ ] P2-T09 Docs: `docs/services/database.md` (ER diagram, search explained), DEFENSE Q&A
+- [x] P2-T09 Docs: `docs/services/database.md` (ER diagram completed, "Search at a glance", "Known limits"), DEFENSE Q&A (+5 big-picture answers), doc-sync check in verify — verify: doc checks 11/11 (sections, endpoints, every named path exists; negative test with a fake path fails) + `make verify PHASE=2` (260 PASS)
 
 ## Phase 3 — Streaming server & live pipeline
 
