@@ -132,6 +132,12 @@ verify_phase_2() {
   else
     fail "smoke: time-range search (see FAIL lines above)"
   fi
+  # P2-T05: OCR full-text search finds the sign frames (EN + FR), best match first; bad queries → 400/404.
+  if node scripts/smoke/phase2.js text; then
+    pass "smoke: OCR text search"
+  else
+    fail "smoke: OCR text search (see FAIL lines above)"
+  fi
   # Every stored frame has exactly 2 files (image + thumbnail); deleted sessions leave none behind.
   rows="$(sql "SELECT count(*) * 2 FROM frames")"
   files="$(docker compose exec -T api sh -c 'find /data/frames -type f | wc -l' | tr -d ' ')"

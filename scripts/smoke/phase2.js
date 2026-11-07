@@ -1,5 +1,5 @@
 // Phase 2 smoke check, run on the host against the running API:
-//   node scripts/smoke/phase2.js [section]      (sections: ingest, time; more are added by P2-T05..T08)
+//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text; more are added by P2-T06..T08)
 // Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
 // Exit code 1 = at least one check failed. It cleans up the sessions it creates.
 import { readFile } from 'node:fs/promises';
@@ -242,7 +242,52 @@ async function sectionTime(baseTime) {
   }
 }
 
-const SECTIONS = { ingest: sectionIngest, time: sectionTime };
+async function sectionText(baseTime) {
+  console.log('== text ==');
+  const plan = expected.text;
+  const { sessionIds, frameIds } = await seed(plan, baseTime);
+  const ours = new Set(Object.values(frameIds));
+  const fileOf = Object.fromEntries(Object.entries(frameIds).map(([file, id]) => [id, file]));
+
+  try {
+    for (const q of plan.queries) {
+      const params = new URLSearchParams({ q: q.q });
+      if (q.session) params.set('session_id', String(sessionIds[q.session]));
+      const reply = await api('GET', `/api/search/text?${params}`);
+      const { results } = searchResultSchema.parse(await reply.json());
+      // Frames from other (real) sessions may contain the same words: compare only ours.
+      const got = results.filter((f) => ours.has(f.id)).map((f) => fileOf[f.id]);
+      check(
+        JSON.stringify(got) === JSON.stringify(q.expect),
+        `${q.name} ("${q.q}"): [${got.join(', ')}] (expected [${q.expect.join(', ')}])`,
+      );
+    }
+
+    // Boundary checks: Zod refuses bad queries (400), unknown session → 404,
+    // and text with no searchable word is a normal empty answer, not an error.
+    const bad = [
+      ['', 400, 'q missing'],
+      ['q=%20%20%20', 400, 'q only spaces'],
+      [`q=${'a'.repeat(201)}`, 400, 'q of 201 characters'],
+      ['q=exit&limit=0', 400, 'limit=0'],
+      ['q=exit&session_id=999999999', 404, 'unknown session'],
+    ];
+    for (const [query, status, name] of bad) {
+      const reply = await api('GET', `/api/search/text?${query}`);
+      check(reply.status === status, `${name} → ${reply.status} (expected ${status})`);
+    }
+    const reply = await api('GET', '/api/search/text?q=!!!');
+    const body = reply.status === 200 ? searchResultSchema.parse(await reply.json()) : null;
+    check(
+      body?.results.length === 0,
+      `q with no searchable word → ${reply.status} with ${body?.results.length ?? '?'} results (expected 200, 0)`,
+    );
+  } finally {
+    await unseed(sessionIds);
+  }
+}
+
+const SECTIONS = { ingest: sectionIngest, time: sectionTime, text: sectionText };
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 if (!wanted.every((name) => name in SECTIONS)) {
   console.error(`unknown section; choose from: ${Object.keys(SECTIONS).join(', ')}`);

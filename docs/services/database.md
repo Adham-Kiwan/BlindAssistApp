@@ -154,7 +154,7 @@ sequenceDiagram
 | `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                  | Delete = rows first, then the folder.                                      |
 | `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)       | The public frame never includes file paths or the embedding.               |
 | `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply         | `from > to` is refused by a `refine`; query text is coerced to numbers.    |
-| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range now)                          | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
+| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range, OCR text)                    | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
 | `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                    | One mapping for `GET /api/frames/:id` and every search hit.                |
 | `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                          | Zod query → session exists? → repo → Zod reply.                            |
 | `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                      | Expected keep/drop per fixture, written down before running.               |
@@ -229,6 +229,43 @@ LIMIT $4
 - **Indexes:** `frames_session_time (session_id, captured_at DESC)` serves one session, `frames_captured_at` serves all sessions. Check with `EXPLAIN` in psql; on a table with a handful of rows Postgres rightly prefers a plain scan, the index pays off once thousands of frames exist.
 - **Checked by:** `node scripts/smoke/phase2.js time` seeds 6 frames at known offsets in two sessions and compares six windows (cut on both sides, inclusive bounds, all sessions vs one, latest N, empty) plus the 400/404 boundary cases.
 
+### Search by OCR text (P2-T05, D-031)
+
+`GET /api/search/text?q=…&session_id=…&limit=…` answers "where did I see the word _sortie_?". It reads the text the vision service found on each frame (Tesseract, P1-T04). It feeds the dashboard search box and the full-text list of hybrid search (P2-T07).
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant R as routes/search.js
+  participant Z as Zod (textSearchQuerySchema)
+  participant DB as searchRepo.js → PostgreSQL
+  C->>R: GET /api/search/text?q&session_id&limit
+  R->>Z: parse query (q trimmed, 1–200 chars; 1 ≤ limit ≤ 100)
+  Z-->>R: ok, or ZodError → 400
+  R->>DB: session exists? (only if session_id given) → else 404
+  R->>DB: framesMatchingText(q, sessionId, limit)
+  DB-->>R: rows, best match first
+  R-->>C: 200 {results: Frame[]} (each row → toApiFrame, checked by searchResultSchema)
+```
+
+The SQL, line by line:
+
+```sql
+SELECT <FRAME_COLUMNS>
+FROM frames, websearch_to_tsquery('simple', $1) AS query   -- turn the user's text into a search query, once
+WHERE tsv @@ query                                         -- "does this frame's word list match?" (GIN index)
+  AND ($2::bigint IS NULL OR session_id = $2)              -- no session → every session
+ORDER BY ts_rank(tsv, query) DESC, captured_at DESC, id DESC  -- best match, then newest, then id
+LIMIT $3
+```
+
+- **Two sides, same rules:** when a frame is stored, Postgres fills `tsv = to_tsvector('simple', ocr_text)` by itself: `"EXIT OPEN"` becomes `'exit':1 'open':2` (lower-cased words with their positions). The query goes through the same `simple` config, so `EXIT`, `Exit` and `exit` all find it (D-021).
+- **`websearch_to_tsquery`** reads text the way a search engine does: `exit sortie` → `'exit' & 'sortie'` (both words), `exit or sortie` → either, `exit -open` → `'exit' & !'open'`, `"sortie de secours"` → the words next to each other. Unlike `to_tsquery` it never fails on odd input, so any text a user types is safe. Text with no word at all (`!!!`) becomes an empty query that matches nothing (Postgres logs a harmless NOTICE) → `{results: []}`.
+- **`@@` + GIN index:** `frames_tsv` is an inverted index — for each word, the list of rows containing it — like the index at the back of a book. Postgres looks the words up instead of reading every frame's text.
+- **`ts_rank`** gives a score: higher when more of the query's words appear, and more often. On equal scores (common for short signs: `exit or sortie` scores 0.0304 on both sign frames) the newest frame wins, then the id, so the order is always the same.
+- **Limits:** accents still matter (`sécurité` does not find `SECURITE`; `unaccent` is postponed, D-021), and words that OCR misread cannot be found by text — semantic search (P2-T06) covers that.
+- **Checked by:** `node scripts/smoke/phase2.js text` seeds the EN sign, the FR sign and the flower in one session and the bus in another, then checks 10 queries (EN word, upper case, FR word, AND, AND across frames, `or` with the tie-break order, `-word`, a word that is not there, session filter both ways) plus the 400/404 cases and `q=!!!` → 200 with no results.
+
 ## Inputs, outputs, config
 
 All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
@@ -242,6 +279,7 @@ All bodies are validated with the Zod schemas in `packages/shared/src/`; errors 
 | `GET /api/frames/:id`                        | —                                                                                                                 | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                  |
 | `GET /api/frames/:id/image`, `/thumb`        | —                                                                                                                 | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                               |
 | `GET /api/search/time`                       | query: `from?`, `to?` (ISO-8601, inclusive), `session_id?` (missing = all sessions), `limit?` (1–100, default 20) | 200 `{results: Frame[]}` newest first · 400 bad date / `from > to` / bad limit · 404 unknown session                                                                                                                       |
+| `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `limit?` (1–100, default 20)     | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                |
 
 - Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `PORT`.
 - Migrations: `npm run migrate -w apps/api` (needs `DATABASE_URL`); the API also runs them at startup.
@@ -255,6 +293,8 @@ docker compose exec -T api node apps/api/scripts/check-storage.js   # storage ch
 node scripts/smoke/phase2.js ingest   # upload the fixtures through the API, compare with phase2-expected.json
 node scripts/smoke/phase2.js time     # seed frames at known times, check the time-range search
 curl 'localhost:3000/api/search/time?limit=5'   # latest 5 frames, all sessions
+node scripts/smoke/phase2.js text     # seed the sign frames, check the OCR full-text search
+curl 'localhost:3000/api/search/text?q=sortie'  # frames whose OCR text contains "sortie"
 curl -F image=@services/vision/fixtures/bus.jpg -F session_id=<id> localhost:3000/api/frames   # one frame by hand
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```

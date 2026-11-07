@@ -167,5 +167,98 @@
         "expect": []
       }
     ]
+  },
+  "text": {
+    "_note": "P2-T05. Seed uploads (all expected stored), then each query lists the expected files in order (best match, then newest). session = label, or null for all sessions.",
+    "sessions": [
+      {
+        "label": "smoke-X-A",
+        "uploads": [
+          {
+            "file": "sharp_text_en.jpg",
+            "offset_s": 0
+          },
+          {
+            "file": "sharp_text_fr.jpg",
+            "offset_s": 30
+          },
+          {
+            "file": "flower.jpg",
+            "offset_s": 60
+          }
+        ]
+      },
+      {
+        "label": "smoke-X-B",
+        "uploads": [
+          {
+            "file": "bus.jpg",
+            "offset_s": 45
+          }
+        ]
+      }
+    ],
+    "queries": [
+      {
+        "name": "English sign word",
+        "q": "exit",
+        "session": null,
+        "expect": ["sharp_text_en.jpg"]
+      },
+      {
+        "name": "upper case finds the same frame",
+        "q": "EXIT",
+        "session": null,
+        "expect": ["sharp_text_en.jpg"]
+      },
+      {
+        "name": "French sign word",
+        "q": "sortie",
+        "session": null,
+        "expect": ["sharp_text_fr.jpg"]
+      },
+      {
+        "name": "two words are ANDed",
+        "q": "sortie secours",
+        "session": null,
+        "expect": ["sharp_text_fr.jpg"]
+      },
+      {
+        "name": "AND with words on different frames",
+        "q": "exit sortie",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "or = either word, ties → newest first",
+        "q": "exit or sortie",
+        "session": null,
+        "expect": ["sharp_text_fr.jpg", "sharp_text_en.jpg"]
+      },
+      {
+        "name": "minus excludes a word",
+        "q": "exit -open",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "no OCR text on the flower",
+        "q": "fleur",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "session filter",
+        "q": "exit",
+        "session": "smoke-X-B",
+        "expect": []
+      },
+      {
+        "name": "session filter keeps own frames",
+        "q": "sortie",
+        "session": "smoke-X-A",
+        "expect": ["sharp_text_fr.jpg"]
+      }
+    ]
   }
 }

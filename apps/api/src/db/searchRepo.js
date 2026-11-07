@@ -23,3 +23,24 @@ export async function framesInTimeRange({ from, to, sessionId, limit }) {
   );
   return result.rows;
 }
+
+/**
+ * Frames whose OCR text matches the words of `q`, best match first (P2-T05, D-031).
+ * websearch_to_tsquery turns free text into a tsquery ("exit sortie" → 'exit' & 'sortie') and never
+ * throws on odd input; 'simple' is the same config that built the tsv column (D-021), so both sides
+ * are lower-cased the same way. `tsv @@ query` is answered by the GIN index frames_tsv.
+ * ts_rank scores how well a row matches (more matching words, more often → higher).
+ * @param {{ q: string, sessionId?: number, limit: number }} q
+ */
+export async function framesMatchingText({ q, sessionId, limit }) {
+  const result = await pool.query(
+    `SELECT ${FRAME_COLUMNS}
+     FROM frames, websearch_to_tsquery('simple', $1) AS query
+     WHERE tsv @@ query
+       AND ($2::bigint IS NULL OR session_id = $2)
+     ORDER BY ts_rank(tsv, query) DESC, captured_at DESC, id DESC  -- best match, then newest, then id
+     LIMIT $3`,
+    [q, sessionId ?? null, limit],
+  );
+  return result.rows;
+}
