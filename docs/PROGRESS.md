@@ -20,12 +20,12 @@
 
 ## Current focus
 
-Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), ingest through `POST /api/frames` (P2-T03) time-range search `GET /api/search/time` (P2-T04) and OCR full-text search `GET /api/search/text` (P2-T05) are done and verified. Next: semantic and hybrid search (P2-T06..T07), then retention (P2-T08).
+Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), ingest through `POST /api/frames` (P2-T03) time-range search `GET /api/search/time` (P2-T04), OCR full-text search `GET /api/search/text` (P2-T05) and semantic search `GET /api/search/semantic` (P2-T06, cutoff 0.24) are done and verified. Next: hybrid search (P2-T07), then retention (P2-T08).
 
 ## Next up (in order)
 
-1. P2-T06 Semantic search: vision `/embed-text` → `ORDER BY embedding <=> $1` with a similarity cutoff, plus a smoke section `semantic` ("une fleur" → flower). Same pattern as `/text`: Zod schema in `packages/shared/src/search.js`, SQL in `searchRepo.js`, route in `routes/search.js`, `sectionX` + `seed()`/`unseed()` in `scripts/smoke/phase2.js`, a verify block, and a D-0xx entry.
-2. P2-T07 Hybrid search (RRF, D-023) over the time/text/vector lists, plus a smoke section `hybrid`.
+1. P2-T07 Hybrid search (RRF, D-023) over the time/text/vector lists, plus a smoke section `hybrid`. Same pattern as `/semantic`: reuse `framesInTimeRange` / `framesMatchingText` / `framesSimilarTo` (the vector list keeps its 0.24 cutoff so weak matches add nothing), fuse by rank in JS (score = Σ 1/(60+rank)), Zod schema in `search.js`, a D-0xx entry. A good smoke case: `un panneau sortie` misses semantically but `sortie` hits OCR → hybrid still finds the FR sign.
+2. P2-T08 Retention job + delete-all.
 
 ## Blockers / needs user
 
@@ -81,7 +81,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P2-T03 Ingest service (frame → vision → keep/drop → store, idempotent) — verify: fixtures ingested, duplicates dropped
 - [x] P2-T04 Search by time range (`GET /api/search/time`, D-030) — verify: smoke `time` 17/17 + `make verify PHASE=2`
 - [x] P2-T05 Search by OCR text (`GET /api/search/text`, D-031) — verify: smoke `text` 20/20 + `make verify PHASE=2`
-- [ ] P2-T06 Semantic search (vector) — verify: EN/FR query → expected frame
+- [x] P2-T06 Semantic search (`GET /api/search/semantic`, D-032) — verify: smoke `semantic` 22/22 (EN+FR flower/temple/bus, cutoff drops unrelated) + `make verify PHASE=2` (197 PASS)
 - [ ] P2-T07 Hybrid search (reciprocal-rank fusion) + Zod-validated API — verify: smoke script
 - [ ] P2-T08 Retention job + delete-all — verify: old rows and files removed
 - [ ] P2-T09 Docs: `docs/services/database.md` (ER diagram, search explained), DEFENSE Q&A

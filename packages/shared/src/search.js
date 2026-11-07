@@ -25,11 +25,27 @@ export const textSearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/** GET /api/search/semantic — frames that look like the words in `q`, any language (D-032). */
+export const semanticSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200),
+  session_id: idParamSchema.optional(), // missing = search every session
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  // Missing = the server default (config SEMANTIC_MIN_SIMILARITY). Cosine similarity is between -1 and 1.
+  min_similarity: z.coerce.number().min(-1).max(1).optional(),
+});
+
 /** Reply of every search endpoint: matching frames, best first (time: newest; text: best match). */
 export const searchResultSchema = z.object({
   results: frameSchema.array(),
 });
 
+/** Reply of /api/search/semantic: same frames, plus how close each one is to the query (1 = identical). */
+export const semanticSearchResultSchema = z.object({
+  results: frameSchema.extend({ similarity: z.number().min(-1).max(1) }).array(),
+});
+
 /** @typedef {z.infer<typeof timeSearchQuerySchema>} TimeSearchQuery */
 /** @typedef {z.infer<typeof textSearchQuerySchema>} TextSearchQuery */
+/** @typedef {z.infer<typeof semanticSearchQuerySchema>} SemanticSearchQuery */
 /** @typedef {z.infer<typeof searchResultSchema>} SearchResult */
+/** @typedef {z.infer<typeof semanticSearchResultSchema>} SemanticSearchResult */

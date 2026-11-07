@@ -1,5 +1,5 @@
 // Phase 2 smoke check, run on the host against the running API:
-//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text; more are added by P2-T06..T08)
+//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text, semantic; more are added by P2-T07..T08)
 // Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
 // Exit code 1 = at least one check failed. It cleans up the sessions it creates.
 import { readFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import {
   ingestResultSchema,
   frameSchema,
   searchResultSchema,
+  semanticSearchResultSchema,
   sessionSchema,
 } from '@blindassist/shared';
 
@@ -287,7 +288,64 @@ async function sectionText(baseTime) {
   }
 }
 
-const SECTIONS = { ingest: sectionIngest, time: sectionTime, text: sectionText };
+async function sectionSemantic(baseTime) {
+  console.log('== semantic ==');
+  const plan = expected.semantic;
+  const { sessionIds, frameIds } = await seed(plan, baseTime);
+  const ours = new Set(Object.values(frameIds));
+  const fileOf = Object.fromEntries(Object.entries(frameIds).map(([file, id]) => [id, file]));
+
+  try {
+    for (const q of plan.queries) {
+      const params = new URLSearchParams({ q: q.q });
+      if (q.session) params.set('session_id', String(sessionIds[q.session]));
+      const reply = await api('GET', `/api/search/semantic?${params}`);
+      const { results } = semanticSearchResultSchema.parse(await reply.json());
+      // Frames from other (real) sessions may look alike: compare only ours.
+      const mine = results.filter((f) => ours.has(f.id));
+      const got = mine.map((f) => fileOf[f.id]);
+      const scores = mine.map((f) => f.similarity.toFixed(3)).join(', ');
+      check(
+        JSON.stringify(got) === JSON.stringify(q.expect),
+        `${q.name} ("${q.q}"): [${got.join(', ')}] (expected [${q.expect.join(', ')}]) scores [${scores}]`,
+      );
+    }
+
+    // min_similarity=-1 switches the cutoff off: every seeded frame comes back, most similar first.
+    const params = new URLSearchParams({ q: 'une fleur', min_similarity: '-1' });
+    const reply = await api('GET', `/api/search/semantic?${params}`);
+    const { results } = semanticSearchResultSchema.parse(await reply.json());
+    const mine = results.filter((f) => ours.has(f.id));
+    const sorted = results.every((f, i) => i === 0 || results[i - 1].similarity >= f.similarity);
+    check(
+      mine.length === ours.size && fileOf[mine[0]?.id] === 'flower.jpg' && sorted,
+      `no cutoff: ${mine.length}/${ours.size} seeded frames, first ${fileOf[mine[0]?.id]}, sorted ${sorted}`,
+    );
+
+    // Boundary checks: Zod refuses bad queries (400), unknown session → 404.
+    const bad = [
+      ['', 400, 'q missing'],
+      ['q=%20%20%20', 400, 'q only spaces'],
+      [`q=${'a'.repeat(201)}`, 400, 'q of 201 characters'],
+      ['q=bus&limit=0', 400, 'limit=0'],
+      ['q=bus&min_similarity=2', 400, 'min_similarity=2'],
+      ['q=bus&session_id=999999999', 404, 'unknown session'],
+    ];
+    for (const [query, status, name] of bad) {
+      const r = await api('GET', `/api/search/semantic?${query}`);
+      check(r.status === status, `${name} → ${r.status} (expected ${status})`);
+    }
+  } finally {
+    await unseed(sessionIds);
+  }
+}
+
+const SECTIONS = {
+  ingest: sectionIngest,
+  time: sectionTime,
+  text: sectionText,
+  semantic: sectionSemantic,
+};
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 if (!wanted.every((name) => name in SECTIONS)) {
   console.error(`unknown section; choose from: ${Object.keys(SECTIONS).join(', ')}`);

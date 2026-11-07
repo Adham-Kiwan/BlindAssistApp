@@ -1,4 +1,4 @@
-import { analyzeResponseSchema } from '@blindassist/shared';
+import { analyzeResponseSchema, embedTextResponseSchema } from '@blindassist/shared';
 import { config } from '../config.js';
 import { HttpError } from '../http/errors.js';
 
@@ -40,4 +40,35 @@ export async function analyzeFrame(image, mimeType, recentHashes) {
   }
   // Zod check at the boundary: a shape change on the Python side fails here, loudly.
   return analyzeResponseSchema.parse(await response.json());
+}
+
+// Turning a short text into a vector takes ~50 ms; a search should fail fast if vision is stuck.
+const EMBED_TIMEOUT_MS = 10_000;
+
+/**
+ * Turn a search text (English or French) into a CLIP vector with POST /embed-text.
+ * The vector lives in the same space as the frame embeddings, so it can be compared with them.
+ * @param {string} text
+ * @returns {Promise<number[]>} 512 numbers, length 1
+ */
+export async function embedText(text) {
+  let response;
+  try {
+    response = await fetch(`${config.VISION_URL}/embed-text`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new HttpError(502, `vision service unreachable: ${error.message}`);
+  }
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new HttpError(
+      response.status < 500 ? 400 : 502,
+      `vision /embed-text ${response.status}: ${detail}`,
+    );
+  }
+  return embedTextResponseSchema.parse(await response.json()).embedding;
 }

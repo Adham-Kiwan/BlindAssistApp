@@ -138,6 +138,12 @@ verify_phase_2() {
   else
     fail "smoke: OCR text search (see FAIL lines above)"
   fi
+  # P2-T06: semantic search finds the right picture from EN and FR words, drops weak matches.
+  if node scripts/smoke/phase2.js semantic; then
+    pass "smoke: semantic search"
+  else
+    fail "smoke: semantic search (see FAIL lines above)"
+  fi
   # Every stored frame has exactly 2 files (image + thumbnail); deleted sessions leave none behind.
   rows="$(sql "SELECT count(*) * 2 FROM frames")"
   files="$(docker compose exec -T api sh -c 'find /data/frames -type f | wc -l' | tr -d ' ')"

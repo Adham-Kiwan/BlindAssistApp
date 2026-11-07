@@ -55,3 +55,10 @@ export const analyzeResponseSchema = z.object({
 });
 
 /** @typedef {z.infer<typeof analyzeResponseSchema>} AnalyzeResponse */
+
+/** The vision service's POST /embed-text reply: the query text as a normalised 512-d CLIP vector. */
+export const embedTextResponseSchema = z.object({
+  embedding: z.array(z.number()).length(512),
+});
+
+/** @typedef {z.infer<typeof embedTextResponseSchema>} EmbedTextResponse */

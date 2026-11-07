@@ -51,6 +51,12 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why `ORDER BY captured_at DESC, id DESC`?** Two frames can have the same time; the id makes the order deterministic.
   - **Why no `OFFSET` paging?** Not needed yet: the limit is at most 100 and a user asks about a short window. For a long timeline, the next page would be "frames before the last time you saw" (keyset), which stays fast, unlike a large `OFFSET`.
   - **What if `from` is after `to`?** Zod refuses the query with 400 before any SQL runs; an unknown session gives 404; an empty window is a normal empty list.
+  - **How can a French question find a picture?** CLIP puts pictures and sentences in one 512-number space where "a photo of a flower" and a flower picture point the same way. We use a multilingual text model trained so that `une fleur` lands next to `a flower`, so one image vector per frame serves both languages.
+  - **What is cosine similarity, and why is it just a dot product here?** It measures the angle between two vectors (1 = same direction, 0 = unrelated). Cosine = dot product ÷ (length × length); our vectors are normalised to length 1, so it is just the dot product. pgvector's `<=>` gives the cosine _distance_ = 1 − similarity.
+  - **Why a similarity cutoff?** Vector search always returns a "nearest" frame, even for something never seen ("an elephant" would return the flower). Below 0.24 we return nothing, so the assistant can say "I'm not sure" instead of inventing (product rule). The value was calibrated: right matches scored 0.261–0.296 on the fixtures, wrong ones at most 0.218; Phase 9 recalibrates on real footage.
+  - **Why are CLIP scores so low (0.3 = good)?** Image and text vectors come from different encoders and never align perfectly; what matters is the _ranking_ and the gap between right and wrong matches, not the absolute number.
+  - **Why HNSW and not checking every row?** A full scan is exact but grows with the number of frames. HNSW hops through a graph of near neighbours and visits only a few hundred vectors; it is approximate, needs no training step, and the cutoff then filters its candidates.
+  - **What does semantic search miss?** Fine text: `un panneau sortie` does not reach the cutoff on the sign picture. That is why we also have OCR text search, and why hybrid search (P2-T07) merges both lists.
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_

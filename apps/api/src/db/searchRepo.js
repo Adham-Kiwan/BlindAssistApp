@@ -44,3 +44,25 @@ export async function framesMatchingText({ q, sessionId, limit }) {
   );
   return result.rows;
 }
+
+/**
+ * Frames whose picture is closest to a query vector, most similar first (P2-T06, D-032).
+ * `<=>` is pgvector's cosine distance (0 = same direction, 2 = opposite); similarity = 1 - distance.
+ * Both vectors have length 1, so this similarity is just their dot product.
+ * ORDER BY the distance lets Postgres use the HNSW index frames_embedding_hnsw. That index looks at
+ * hnsw.ef_search (default 40) candidates, so at most ~40 rows come back per query: fine here.
+ * Rows under `minSimilarity` are dropped: a weak match is not evidence (the "I'm not sure" rule).
+ * @param {{ vector: number[], sessionId?: number, minSimilarity: number, limit: number }} q
+ */
+export async function framesSimilarTo({ vector, sessionId, minSimilarity, limit }) {
+  const result = await pool.query(
+    `SELECT ${FRAME_COLUMNS}, 1 - (embedding <=> $1::vector) AS similarity
+     FROM frames
+     WHERE ($2::bigint IS NULL OR session_id = $2)
+       AND 1 - (embedding <=> $1::vector) >= $3
+     ORDER BY embedding <=> $1::vector, captured_at DESC, id DESC  -- closest, then newest, then id
+     LIMIT $4`,
+    [JSON.stringify(vector), sessionId ?? null, minSimilarity, limit], // '[0.1, ...]' is pgvector's text form
+  );
+  return result.rows;
+}

@@ -260,5 +260,104 @@
         "expect": ["sharp_text_fr.jpg"]
       }
     ]
+  },
+  "semantic": {
+    "_note": "P2-T06. Seed uploads (all expected stored), then each query lists the expected files in order (most similar first) under the default cutoff (D-032, 0.24). session = label, or null for all sessions.",
+    "sessions": [
+      {
+        "label": "smoke-S-A",
+        "uploads": [
+          {
+            "file": "flower.jpg",
+            "offset_s": 0
+          },
+          {
+            "file": "china.jpg",
+            "offset_s": 30
+          },
+          {
+            "file": "sharp_text_en.jpg",
+            "offset_s": 60
+          }
+        ]
+      },
+      {
+        "label": "smoke-S-B",
+        "uploads": [
+          {
+            "file": "bus.jpg",
+            "offset_s": 45
+          }
+        ]
+      }
+    ],
+    "queries": [
+      {
+        "name": "English: flower",
+        "q": "a flower",
+        "session": null,
+        "expect": ["flower.jpg"]
+      },
+      {
+        "name": "French: flower",
+        "q": "une fleur",
+        "session": null,
+        "expect": ["flower.jpg"]
+      },
+      {
+        "name": "English: temple",
+        "q": "a temple",
+        "session": null,
+        "expect": ["china.jpg"]
+      },
+      {
+        "name": "French: temple",
+        "q": "un temple",
+        "session": null,
+        "expect": ["china.jpg"]
+      },
+      {
+        "name": "English: bus",
+        "q": "a bus",
+        "session": null,
+        "expect": ["bus.jpg"]
+      },
+      {
+        "name": "French: bus",
+        "q": "un bus",
+        "session": null,
+        "expect": ["bus.jpg"]
+      },
+      {
+        "name": "English: exit sign (no OCR needed)",
+        "q": "an exit sign",
+        "session": null,
+        "expect": ["sharp_text_en.jpg"]
+      },
+      {
+        "name": "nothing like it: elephant",
+        "q": "an elephant",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "nothing like it: piano (FR)",
+        "q": "un piano",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "session filter hides the flower",
+        "q": "une fleur",
+        "session": "smoke-S-B",
+        "expect": []
+      },
+      {
+        "name": "session filter keeps own frames",
+        "q": "a bus",
+        "session": "smoke-S-B",
+        "expect": ["bus.jpg"]
+      }
+    ]
   }
 }

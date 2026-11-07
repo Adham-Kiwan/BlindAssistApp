@@ -9,6 +9,9 @@ const envSchema = z.object({
   VISION_URL: z.url().default('http://vision:8000'),
   FRAMES_DIR: z.string().min(1).default('/data/frames'),
   RETENTION_MINUTES: z.coerce.number().int().positive().default(60),
+  // Semantic search drops frames whose CLIP similarity to the query is below this (D-032; calibrated:
+  // right matches scored 0.261–0.296 on the fixtures, wrong ones at most 0.218).
+  SEMANTIC_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.24),
 });
 
 /** @typedef {z.infer<typeof envSchema>} Config */

@@ -130,34 +130,34 @@ sequenceDiagram
 
 ## File-by-file walkthrough
 
-| File                                               | Job                                                        | Key idea                                                                   |
-| -------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `apps/api/migrations/001_sessions.sql`             | `sessions` table                                           | Everything belongs to a session; deleting it cascades.                     |
-| `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                             | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.  |
-| `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                           | Stores the question _text_, never audio.                                   |
-| `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                           | `frame_id` becomes NULL when retention deletes the frame.                  |
-| `apps/api/src/config.js`                           | Reads and checks env variables with Zod                    | Bad config stops the API at startup with a clear message.                  |
-| `apps/api/src/db/pool.js`                          | The one `pg` connection pool                               | Reuses a few connections instead of reconnecting per query.                |
-| `apps/api/src/db/migrate.js`                       | Migration runner                                           | Runs each `.sql` file once, in order, in a transaction, under a lock.      |
-| `apps/api/src/index.js`                            | Starts the API                                             | Runs migrations **before** listening, so requests always see the schema.   |
-| `apps/api/src/storage/thumbnail.js`                | Image size/format + 320 px JPEG thumbnail (`sharp`)        | Reads only the header for the size; thumbnails keep the aspect ratio.      |
-| `apps/api/src/storage/frameFiles.js`               | Write / read / delete frame files                          | Paths come only from the session id + sha256; tmp file + rename = atomic.  |
-| `apps/api/scripts/check-storage.js`                | Storage smoke check (runs in the api container)            | Write → read back → thumbnail size → path escape refused → delete.         |
-| `packages/shared/src/vision.js`                    | Zod copy of the vision `/analyze` reply                    | A shape change on the Python side fails loudly at the API boundary.        |
-| `packages/shared/src/frames.js`                    | Zod: upload fields, ingest result, public frame            | Ingest result = one of `stored` / `already_stored` / `dropped`.            |
-| `packages/shared/src/sessions.js`                  | Zod: create-session body, session reply                    | `source` is `upload`, `webrtc` or `smoke`.                                 |
-| `apps/api/src/db/sessionsRepo.js`                  | SQL for `sessions`                                         | Deleting a session cascades to frames, questions, alerts.                  |
-| `apps/api/src/db/framesRepo.js`                    | SQL for `frames` (find by sha, recent hashes, insert, get) | The vector is sent as text `'[...]'` and cast with `::vector`.             |
-| `apps/api/src/vision/visionClient.js`              | Calls `POST /analyze` with built-in `fetch` + `FormData`   | 30 s timeout; vision down → 502; bad image → 400.                          |
-| `apps/api/src/ingest/ingestFrame.js`               | The ingest decision (diagram above)                        | sha first (skip vision), files before row, undo files if the insert fails. |
-| `apps/api/src/http/errors.js`                      | Turns errors into JSON replies                             | Zod → 400, too big → 413, `HttpError` → its status, else 500.              |
-| `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                  | Delete = rows first, then the folder.                                      |
-| `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)       | The public frame never includes file paths or the embedding.               |
-| `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply         | `from > to` is refused by a `refine`; query text is coerced to numbers.    |
-| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range, OCR text)                    | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
-| `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                    | One mapping for `GET /api/frames/:id` and every search hit.                |
-| `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                          | Zod query → session exists? → repo → Zod reply.                            |
-| `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                      | Expected keep/drop per fixture, written down before running.               |
+| File                                               | Job                                                         | Key idea                                                                   |
+| -------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `apps/api/migrations/001_sessions.sql`             | `sessions` table                                            | Everything belongs to a session; deleting it cascades.                     |
+| `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                              | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.  |
+| `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                            | Stores the question _text_, never audio.                                   |
+| `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                            | `frame_id` becomes NULL when retention deletes the frame.                  |
+| `apps/api/src/config.js`                           | Reads and checks env variables with Zod                     | Bad config stops the API at startup with a clear message.                  |
+| `apps/api/src/db/pool.js`                          | The one `pg` connection pool                                | Reuses a few connections instead of reconnecting per query.                |
+| `apps/api/src/db/migrate.js`                       | Migration runner                                            | Runs each `.sql` file once, in order, in a transaction, under a lock.      |
+| `apps/api/src/index.js`                            | Starts the API                                              | Runs migrations **before** listening, so requests always see the schema.   |
+| `apps/api/src/storage/thumbnail.js`                | Image size/format + 320 px JPEG thumbnail (`sharp`)         | Reads only the header for the size; thumbnails keep the aspect ratio.      |
+| `apps/api/src/storage/frameFiles.js`               | Write / read / delete frame files                           | Paths come only from the session id + sha256; tmp file + rename = atomic.  |
+| `apps/api/scripts/check-storage.js`                | Storage smoke check (runs in the api container)             | Write → read back → thumbnail size → path escape refused → delete.         |
+| `packages/shared/src/vision.js`                    | Zod copy of the vision `/analyze` and `/embed-text` replies | A shape change on the Python side fails loudly at the API boundary.        |
+| `packages/shared/src/frames.js`                    | Zod: upload fields, ingest result, public frame             | Ingest result = one of `stored` / `already_stored` / `dropped`.            |
+| `packages/shared/src/sessions.js`                  | Zod: create-session body, session reply                     | `source` is `upload`, `webrtc` or `smoke`.                                 |
+| `apps/api/src/db/sessionsRepo.js`                  | SQL for `sessions`                                          | Deleting a session cascades to frames, questions, alerts.                  |
+| `apps/api/src/db/framesRepo.js`                    | SQL for `frames` (find by sha, recent hashes, insert, get)  | The vector is sent as text `'[...]'` and cast with `::vector`.             |
+| `apps/api/src/vision/visionClient.js`              | Calls `POST /analyze` and `POST /embed-text` with `fetch`   | 30 s / 10 s timeouts; vision down → 502; bad input → 400.                  |
+| `apps/api/src/ingest/ingestFrame.js`               | The ingest decision (diagram above)                         | sha first (skip vision), files before row, undo files if the insert fails. |
+| `apps/api/src/http/errors.js`                      | Turns errors into JSON replies                              | Zod → 400, too big → 413, `HttpError` → its status, else 500.              |
+| `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                   | Delete = rows first, then the folder.                                      |
+| `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)        | The public frame never includes file paths or the embedding.               |
+| `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply          | `from > to` is refused by a `refine`; query text is coerced to numbers.    |
+| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range, OCR text, vector)             | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
+| `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                     | One mapping for `GET /api/frames/:id` and every search hit.                |
+| `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                           | Zod query → session exists? → repo → Zod reply.                            |
+| `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                       | Expected keep/drop per fixture, written down before running.               |
 
 ## Algorithms explained simply
 
@@ -266,6 +266,56 @@ LIMIT $3
 - **Limits:** accents still matter (`sécurité` does not find `SECURITE`; `unaccent` is postponed, D-021), and words that OCR misread cannot be found by text — semantic search (P2-T06) covers that.
 - **Checked by:** `node scripts/smoke/phase2.js text` seeds the EN sign, the FR sign and the flower in one session and the bus in another, then checks 10 queries (EN word, upper case, FR word, AND, AND across frames, `or` with the tie-break order, `-word`, a word that is not there, session filter both ways) plus the 400/404 cases and `q=!!!` → 200 with no results.
 
+### Semantic search (P2-T06, D-032)
+
+`GET /api/search/semantic?q=…&session_id=…&limit=…&min_similarity=…` answers "when did I see a flower?" — in English **or French** — even when the frame has no text on it. It feeds the dashboard search box and the vector list of hybrid search (P2-T07).
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant R as routes/search.js
+  participant V as vision /embed-text (CLIP text model)
+  participant DB as searchRepo.js → PostgreSQL (HNSW)
+  C->>R: GET /api/search/semantic?q=une fleur
+  R->>R: Zod: q 1–200 chars, 1 ≤ limit ≤ 100, -1 ≤ min_similarity ≤ 1 (else 400)
+  R->>DB: session exists? (only if session_id given) → else 404
+  R->>V: POST {text: "une fleur"}
+  V-->>R: {embedding: 512 numbers, length 1}
+  R->>DB: framesSimilarTo(vector, sessionId, cutoff, limit)
+  DB-->>R: rows + similarity, most similar first
+  R-->>C: 200 {results: [Frame + similarity]}
+```
+
+The SQL, line by line:
+
+```sql
+SELECT <FRAME_COLUMNS>, 1 - (embedding <=> $1::vector) AS similarity  -- cosine similarity, 1 = same direction
+FROM frames
+WHERE ($2::bigint IS NULL OR session_id = $2)                         -- no session → every session
+  AND 1 - (embedding <=> $1::vector) >= $3                            -- weak matches are not evidence
+ORDER BY embedding <=> $1::vector, captured_at DESC, id DESC          -- closest picture first (HNSW index)
+LIMIT $4
+```
+
+- **One space for pictures and words:** when a frame is stored, CLIP turns the picture into 512 numbers. At search time the multilingual CLIP _text_ model turns `une fleur` into 512 numbers in the same space, close to the English `a flower` (P1-T06). So one image vector serves both languages.
+- **Cosine:** `<=>` is pgvector's cosine distance; `1 - distance` is the cosine similarity. Both vectors have length 1, so it is just the dot product. The API returns it as `similarity`, so the dashboard and the assistant (P6) can show and threshold it.
+- **The cutoff (`SEMANTIC_MIN_SIMILARITY`, default 0.24):** vector search always has a "nearest" frame, even for a question about something never seen. Without a cutoff, "an elephant" would return the flower. Below the cutoff → no result → the assistant says "I'm not sure". `min_similarity=-1` switches it off (used by the smoke check).
+- **How 0.24 was chosen** (fixtures, all EN/FR queries against flower, temple, both signs, bus):
+
+  | Query                                                                               | Right frame (score)  | Best wrong frame (score) |
+  | ----------------------------------------------------------------------------------- | -------------------- | ------------------------ |
+  | a flower / une fleur                                                                | flower 0.296 / 0.288 | bus 0.193 / 0.203        |
+  | a temple / un temple                                                                | temple 0.264 / 0.261 | flower 0.216 / 0.218     |
+  | a bus / un bus                                                                      | bus 0.277 / 0.274    | FR sign 0.199 / 0.201    |
+  | an exit sign                                                                        | EN sign 0.288        | FR sign 0.216            |
+  | an elephant, un piano, a swimming pool, a cat, une voiture rouge… (nothing like it) | —                    | at most 0.216            |
+
+  Right matches score 0.261–0.296, wrong ones at most 0.218: 0.24 sits in the middle of that gap. CLIP scores are small numbers (0.3 is a strong match), so the gap is narrow; Phase 9 recalibrates on real phone footage.
+
+- **Known weakness:** `un panneau sortie` scores ~0.21 against everything (the French text model does not place that phrase near the sign picture), so it returns nothing. OCR text search finds `sortie` directly; hybrid search (P2-T07) combines both lists.
+- **HNSW limit:** the index examines `hnsw.ef_search` (default 40) candidates, so at most ~40 frames come back per query, and the cutoff can only remove from those. Enough for "show me the best few"; raise `ef_search` if a page of 100 is ever needed.
+- **Checked by:** `node scripts/smoke/phase2.js semantic` seeds flower, temple and EN sign in one session and the bus in another, then checks 11 queries (EN + FR for flower/temple/bus, an exit sign, two "nothing like it" queries, session filter both ways), that `min_similarity=-1` returns all 4 frames sorted with the flower first, and the 400/404 cases.
+
 ## Inputs, outputs, config
 
 All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
@@ -280,8 +330,9 @@ All bodies are validated with the Zod schemas in `packages/shared/src/`; errors 
 | `GET /api/frames/:id/image`, `/thumb`        | —                                                                                                                 | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                               |
 | `GET /api/search/time`                       | query: `from?`, `to?` (ISO-8601, inclusive), `session_id?` (missing = all sessions), `limit?` (1–100, default 20) | 200 `{results: Frame[]}` newest first · 400 bad date / `from > to` / bad limit · 404 unknown session                                                                                                                       |
 | `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `limit?` (1–100, default 20)     | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                |
+| `GET /api/search/semantic`                   | query: `q` (1–200 chars, EN or FR), `session_id?`, `limit?` (1–100, default 20), `min_similarity?` (-1–1)         | 200 `{results: (Frame & {similarity})[]}` most similar first, only ≥ cutoff · 400 bad `q`/limit/cutoff · 404 unknown session · 502 vision unreachable                                                                      |
 
-- Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `PORT`.
+- Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `SEMANTIC_MIN_SIMILARITY` (default 0.24, D-032), `PORT`.
 - Migrations: `npm run migrate -w apps/api` (needs `DATABASE_URL`); the API also runs them at startup.
 
 ## How to run and check it
@@ -295,6 +346,8 @@ node scripts/smoke/phase2.js time     # seed frames at known times, check the ti
 curl 'localhost:3000/api/search/time?limit=5'   # latest 5 frames, all sessions
 node scripts/smoke/phase2.js text     # seed the sign frames, check the OCR full-text search
 curl 'localhost:3000/api/search/text?q=sortie'  # frames whose OCR text contains "sortie"
+node scripts/smoke/phase2.js semantic # seed flower/temple/sign/bus, check EN + FR semantic search
+curl 'localhost:3000/api/search/semantic?q=une%20fleur'  # frames that look like a flower, with similarity
 curl -F image=@services/vision/fixtures/bus.jpg -F session_id=<id> localhost:3000/api/frames   # one frame by hand
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```
