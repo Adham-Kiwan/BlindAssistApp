@@ -73,7 +73,13 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why does retention run inside the API and not as a cron job or a separate container?** It is one SQL statement plus a few file deletes every minute; the API already has the database pool and the frames volume. A guard makes sure two runs never overlap.
   - **Why does "delete all" also delete questions and sessions?** Privacy: a question's text can say what the user saw ("read the letter from my doctor"). "Delete all" must mean all; the user chose that (D-034).
   - **Does retention delete the Q&A history?** No, only frames. `qa_log.evidence_frame_ids` has no foreign key on purpose, and alerts keep their text with `frame_id` set to NULL.
-- Streaming: _(Phase 3)_
+- Streaming (details: `docs/services/streaming.md`):
+  - **What are WHIP, WHEP and RTSP, and why all three?** WHIP and WHEP are tiny HTTP conventions for starting WebRTC: the client POSTs its SDP offer (what it can send/receive) and gets the server's answer back. WHIP = "I want to publish", WHEP = "I want to watch". Phones and browsers speak WebRTC natively with sub-second delay. RTSP is an older streaming protocol that ffmpeg reads very reliably, so the API's sampler uses it. MediaMTX converts between them, so we write no streaming code ourselves.
+  - **Why MediaMTX and not your own WebRTC server?** WebRTC needs signalling, ICE, DTLS encryption and RTP handling: weeks of work and easy to get wrong. MediaMTX is a single, widely used open-source binary that does all of it and is configured with one YAML file.
+  - **Who can send or watch video?** Publishing needs `PUBLISH_USER`/`PUBLISH_PASS` from `.env` (wrong password → 401, checked by `make verify`). Watching is open to anyone on the same Wi-Fi: a deliberate trade-off for a demo on our own hotspot, written down as a known limit. The password is not in the repo: Docker passes it to MediaMTX as an environment variable.
+  - **Why do you need the Mac's LAN IP?** MediaMTX runs inside Docker and only sees Docker-internal addresses. WebRTC tells the phone where to send packets, so MediaMTX must also announce the Mac's Wi-Fi address; Docker forwards port 8189 to the container.
+  - **Why UDP and TCP on port 8189?** Video is sent over UDP because a late packet is useless and should not hold up the next ones. Some networks block UDP; then WebRTC falls back to TCP on the same port.
+  - **Why pin the MediaMTX version?** `latest` can change under us between two work sessions and break the setup without any change in our code. `1.21.2` is the version everything was tested with.
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_
 - Assistant: _(Phase 6)_

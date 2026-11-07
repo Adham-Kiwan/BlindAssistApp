@@ -51,3 +51,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Not checked by a tool: Mermaid rendering (no `mmdc` installed). Only attribute lines were added to the existing ER diagram; glance at the VS Code preview or GitHub.
 - Phase 2 committed, tagged `phase-2`, pushed.
 - Next: Phase 3, P3-T01 (plan Phase 3 with the user first).
+
+## 2026-11-07 — Session 4: Phase 3 planned, P3-T01 done
+
+- Planned Phase 3 with the user. User choices: publisher page = static HTML served by the API (`/dev/publish`); stream read open on the LAN, publish needs credentials; WebRTC verified by scripted RTSP checks + one manual browser check (no Playwright). Logged D-035 (MediaMTX 1.21.2, single path `live`), D-036 (auth + `MTX_…` env overrides, UDP+TCP 8189, `LAN_IP`), D-037 (ffmpeg sampler in the API), D-038 (latest-frame slot, eco 0.33 fps), D-039 (`ws` at `/ws`). Agreed details also added to `docs/PLAN.md` Phase 3.
+- P3-T01: rewrote `infra/mediamtx/mediamtx.yml` (RTSP + WebRTC only, RTMP/HLS/SRT/MoQ off, `authInternalUsers`, path `live`), pinned the image, added TCP 8189, passed creds + `LAN_IP` as env overrides (confirmed working; empty `LAN_IP` still starts). Set `LAN_IP=192.168.29.134` in the local `.env`.
+- New `scripts/smoke/phase3.js` (`mediamtx` section, 14/14) and `verify_phase_3` (pinned-image check, LAN_IP-matches-network check, smoke). Started `docs/services/streaming.md` and the Streaming block in `docs/DEFENSE.md`.
+- Surprise: a fake SDP with correct WHIP creds returns 406 ("no valid tracks") or 400 depending on line endings; the check is now "any 4xx except 401".
+- `make verify PHASE=3`: 279 PASS, 0 FAIL/SKIP.
+- Next: P3-T02 browser webcam publisher page (manual WHEP check needs the user's webcam).

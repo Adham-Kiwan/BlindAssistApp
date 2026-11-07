@@ -1,9 +1,62 @@
-# Minimal MediaMTX config for Phase 0 (just enough to start and answer on its control API).
-# Phase 3 adds: WHIP/WHEP settings, the LAN IP for WebRTC, UDP+TCP 8189 and publish credentials.
+# MediaMTX config (P3-T01). MediaMTX is the streaming server: the phone (or the browser test page)
+# PUBLISHES video to it with WebRTC (WHIP), the dashboard PLAYS it with WebRTC (WHEP), and the API's
+# ffmpeg sampler READS it over RTSP. See docs/services/streaming.md and decisions D-035 / D-036.
+#
+# Secrets and the LAN IP are NOT written here: docker-compose.yml passes them as MTX_… environment
+# variables from .env, and MediaMTX lets an MTX_<KEY> variable override the matching key below.
 logLevel: info
 
+# Control API (stream list, stats). Only answers requests from inside the container (see auth below).
 api: yes
 apiAddress: :9997
 
+# RTSP: read by the API's ffmpeg sampler (rtsp://mediamtx:8554/live) and by the smoke checks.
+rtsp: yes
+rtspAddress: :8554
+
+# Protocols we do not use are switched off: fewer open ports, less to explain.
+rtmp: no
+hls: no
+srt: no
+moq: no
+
+# WebRTC: WHIP publish = POST http://<mac>:8889/live/whip, WHEP play = POST http://<mac>:8889/live/whep.
+webrtc: yes
+webrtcAddress: :8889
+# Video packets travel on port 8189: UDP first, TCP as a fallback when UDP is blocked.
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+# MediaMTX runs inside Docker, so the addresses it sees are Docker-internal and useless to the phone.
+# It must also announce the Mac's Wi-Fi address (LAN_IP in .env, set via MTX_WEBRTCADDITIONALHOSTS).
+webrtcAdditionalHosts: []
+
+# Who may do what (D-036). Order matters only for the env overrides: user #1 is the publisher.
+authMethod: internal
+authInternalUsers:
+  # 0: anyone on the network may WATCH the stream (dashboard via WHEP, sampler via RTSP).
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: read
+        path: live
+  # 1: only the phone / test page may SEND video. Real values come from PUBLISH_USER / PUBLISH_PASS
+  #    via MTX_AUTHINTERNALUSERS_1_USER / _PASS; these placeholders never work on their own.
+  - user: placeholder-user
+    pass: placeholder-pass-overridden-by-env
+    ips: []
+    permissions:
+      - action: publish
+        path: live
+  # 2: the control API and metrics only from inside the container itself.
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: api
+      - action: metrics
+      - action: pprof
+
+# The only stream path (D-035). Any other path name is refused.
 paths:
-  all_others:
+  live:

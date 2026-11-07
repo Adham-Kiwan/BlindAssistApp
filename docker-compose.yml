@@ -22,13 +22,19 @@ services:
       retries: 10
 
   mediamtx:
-    # Pin a specific version in Phase 3 (see docs/DECISIONS.md D-017).
-    image: bluenviron/mediamtx:latest
+    # Pinned version (D-035): a moving `latest` tag could change behaviour between sessions.
+    image: bluenviron/mediamtx:1.21.2
     volumes:
       - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    # MTX_<KEY> overrides the matching key of mediamtx.yml (D-036): secrets and the LAN IP stay in .env.
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: ${LAN_IP:-}
+      MTX_AUTHINTERNALUSERS_1_USER: ${PUBLISH_USER:-phone}
+      MTX_AUTHINTERNALUSERS_1_PASS: ${PUBLISH_PASS:-change-me}
     ports:
       - '8889:8889' # WebRTC signalling (WHIP publish / WHEP play)
       - '8189:8189/udp' # WebRTC media
+      - '8189:8189/tcp' # WebRTC media, fallback when UDP is blocked
       - '8554:8554' # RTSP (read by the API's ffmpeg sampler)
       - '9997:9997' # control API
 

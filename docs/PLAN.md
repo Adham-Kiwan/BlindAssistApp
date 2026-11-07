@@ -100,6 +100,7 @@ Accept: seeded fixtures ingested through the API; time/text/semantic/hybrid quer
 
 Tasks: MediaMTX config (WHIP ingest, WHEP playback, RTSP out, `webrtcAdditionalHosts` = LAN IP, UDP+TCP 8189, simple publish credentials from env); browser webcam publisher page (dev tool + backup demo source); ffmpeg sampler in API (RTSP → ~1 fps JPEG → ingest; reconnect; drop frames when vision is busy; eco mode); WebSocket events (`stream_status`, `frame_stored`); latency + CPU measurement under load.
 Accept: webcam stream → frames land in DB with OCR/objects; sampler survives stream drop/restart; Docker CPU stays within caps.
+Agreed details (2026-11-07, D-035…D-039): MediaMTX 1.21.2, single path `live`; publish needs `.env` creds, read open on the LAN; publisher page = static HTML served by the API at `/dev/publish`; sampler = ffmpeg child process in the API (stdout JPEGs, ffmpeg exit = offline, backoff 2→10 s, one session per connection); back-pressure = one latest-frame slot (no queue), eco = 0.33 fps; events via `ws` at `/ws` (`stream_status`, `frame_stored`, Zod in `packages/shared`). Verification = scripted RTSP checks with host ffmpeg (`scripts/smoke/phase3.js`) + one manual browser webcam→WHEP check.
 
 ### Phase 4 — Mobile: iPhone dev build + WebRTC publish
 

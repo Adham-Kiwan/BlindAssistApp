@@ -179,10 +179,48 @@ verify_phase_2() {
     || fail "frame files on disk ($files) != 2 x frame rows ($rows)"
 }
 
+verify_phase_3() {
+  verify_phase_2
+  echo "== Phase 3: streaming & live pipeline =="
+  for f in infra/mediamtx/mediamtx.yml scripts/smoke/phase3.js; do check_file "$f"; done
+
+  # P3-T01: MediaMTX version pinned (D-035), not a moving tag.
+  docker compose config --images 2>/dev/null | grep -qx 'bluenviron/mediamtx:1.21.2' \
+    && pass "MediaMTX image pinned to 1.21.2" || fail "MediaMTX image not pinned to 1.21.2 in docker-compose.yml"
+
+  # The phone reaches MediaMTX through the Mac's Wi-Fi address; it changes when the network changes.
+  lan_env="$(grep -E '^LAN_IP=' .env 2>/dev/null | cut -d= -f2)"
+  lan_now="$(scripts/lan-ip.sh 2>/dev/null || true)"
+  if [ -z "$lan_env" ]; then
+    skip "LAN_IP empty in .env (phone streaming needs it: put \$(scripts/lan-ip.sh) there, then: docker compose up -d mediamtx)"
+  elif [ -n "$lan_now" ] && [ "$lan_env" != "$lan_now" ]; then
+    skip "LAN_IP in .env ($lan_env) differs from this network ($lan_now): update .env, then: docker compose up -d mediamtx"
+  else
+    pass "LAN_IP in .env matches this network ($lan_env)"
+  fi
+
+  if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+    skip "ffmpeg/ffprobe not on the host (brew install ffmpeg) — streaming checks not executed"
+    return
+  fi
+  if ! docker info >/dev/null 2>&1 || [ -z "$(docker compose ps -q mediamtx 2>/dev/null)" ]; then
+    skip "mediamtx container not running (run: make up) — streaming checks not executed"
+    return
+  fi
+
+  # P3-T01: publish auth, the single `live` path, open read, WHIP/WHEP endpoints.
+  if node scripts/smoke/phase3.js mediamtx; then
+    pass "smoke: MediaMTX publish/read/auth"
+  else
+    fail "smoke: MediaMTX publish/read/auth (see FAIL lines above)"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
   2) verify_phase_2 ;;
+  3) verify_phase_3 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

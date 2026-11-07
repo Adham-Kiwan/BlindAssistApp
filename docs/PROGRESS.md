@@ -9,7 +9,7 @@
 | 0     | Foundation & tracking                               | ✅     |
 | 1     | Vision core (offline)                               | ✅     |
 | 2     | Multimedia database & search                        | ✅     |
-| 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
+| 3     | Streaming server & live pipeline (webcam-tested)    | 🟨     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
 | 5     | Web dashboard                                       | ⬜     |
 | 6     | AI assistant backend                                | ⬜     |
@@ -20,12 +20,13 @@
 
 ## Current focus
 
-Phase 2 is done and tagged `phase-2`: schema + migrations, frame storage, idempotent ingest, time / OCR text / semantic / hybrid search, retention + delete-all, and the database doc (`docs/services/database.md`, incl. "Search at a glance" and "Known limits"). `make verify PHASE=2`: 260 PASS, 0 FAIL/SKIP. Next: Phase 3 (streaming server & live pipeline).
+Phase 3 (streaming & live pipeline) is in progress; the plan was agreed with the user on 2026-11-07 (decisions D-035…D-039; full task breakdown in `docs/PLAN.md` Phase 3 + the task list below). P3-T01 done: MediaMTX pinned to 1.21.2, single path `live`, publish needs `.env` credentials, read open on the LAN, WebRTC UDP+TCP 8189, `LAN_IP` announced. `make verify PHASE=3`: 279 PASS, 0 FAIL/SKIP.
 
 ## Next up (in order)
 
-1. P3-T01 MediaMTX config (WHIP/WHEP, RTSP out, LAN IP, UDP+TCP 8189, publish credentials) and pin the MediaMTX image tag (currently `latest` = v1.21.2, D-017). Start the session by planning Phase 3 with the user (see `docs/PLAN.md` Phase 3).
-2. P3-T02 Browser webcam publisher page.
+1. P3-T02 Browser webcam publisher page: static `apps/api/public/dev/publish.{html,js}` served by Express at `/dev/publish` (WHIP, 640×480/15 fps, no audio). Verify by hand: webcam visible at `http://localhost:8889/live/`; record it in SESSION_LOG.
+2. P3-T03 ffmpeg sampler in the API (D-037): ffmpeg in the API image, `apps/api/src/stream/`, `GET /api/stream`, smoke section `sampler` (fixture slideshow published with host ffmpeg).
+3. P3-T04 Resilience (D-038: latest-frame slot, backoff, eco mode, `POST /api/stream/settings`).
 
 ## Blockers / needs user
 
@@ -43,7 +44,10 @@ Phase 2 is done and tagged `phase-2`: schema + migrations, frame storage, idempo
 - Thresholds were calibrated on synthetic fixtures; Phase 9 recalibrates with real phone footage.
 - Docker Desktop VM has 7.7 GB RAM total; the vision container idles at ~0.6 GB (cap 6 GB).
 - Rebuild only what changed: `docker compose build api && docker compose up -d --no-deps api`. `docker compose up --build api` also rebuilds vision (D-029). Vision base image is now pinned by digest.
-- MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead. MediaMTX in use: v1.21.2 (image `latest`); pin the tag in Phase 3.
+- MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead. MediaMTX pinned to 1.21.2 (D-035).
+- Phase 3 smoke checks need **ffmpeg/ffprobe on the Mac** (`brew install ffmpeg`, already installed). They publish over RTSP with the `.env` credentials (`PUBLISH_USER`/`PUBLISH_PASS`, read with `process.loadEnvFile`).
+- MediaMTX env overrides (`MTX_AUTHINTERNALUSERS_1_USER/_PASS`, `MTX_WEBRTCADDITIONALHOSTS`) are confirmed working on 1.21.2; an empty `LAN_IP` still starts fine.
+- Fake SDP probes: refused auth is always 401; with auth passed MediaMTX answers 400 or 406 depending on how far it parses the fake SDP — the smoke treats "4xx but not 401" as "past auth".
 
 ## Last session
 
@@ -90,7 +94,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 3 — Streaming server & live pipeline
 
-- [ ] P3-T01 MediaMTX config (WHIP/WHEP, RTSP out, LAN IP, UDP+TCP 8189, publish credentials) — verify: publish test stream, read via WHEP
+- [x] P3-T01 MediaMTX config (pinned 1.21.2, path `live`, publish creds via `MTX_…` env, open read, UDP+TCP 8189, `LAN_IP`, D-035/D-036) — verify: smoke `mediamtx` 14/14 (bad/missing/placeholder creds → 401, other path refused, `.env` creds → ffprobe reads h264 640×480 without creds, WHIP 401 vs past-auth, WHEP open, player page) + `make verify PHASE=3` (279 PASS)
 - [ ] P3-T02 Browser webcam publisher page (dev tool/backup demo) — verify: stream visible
 - [ ] P3-T03 ffmpeg sampler in API (RTSP → ~1 fps JPEG → ingest) — verify: frames appear in DB
 - [ ] P3-T04 Resilience: reconnect, drop frames when vision busy, eco mode — verify: kill/restart stream

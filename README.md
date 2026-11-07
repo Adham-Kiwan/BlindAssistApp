@@ -20,12 +20,14 @@ make down      # stop everything
 make verify PHASE=0   # lint + smoke checks for a phase
 ```
 
-| Service       | URL                                                                              |
-| ------------- | -------------------------------------------------------------------------------- |
-| Web dashboard | http://localhost:5173                                                            |
-| API health    | http://localhost:3000/health                                                     |
-| Vision health | http://localhost:8000/health                                                     |
-| MediaMTX      | http://localhost:8889 (404 is normal; the control API on 9997 is localhost-only) |
+For live streaming, put the Mac's Wi-Fi address in `.env` (`LAN_IP=$(scripts/lan-ip.sh)`) and change `PUBLISH_PASS`, then `docker compose up -d mediamtx`. Phase 3 checks need ffmpeg on the Mac (`brew install ffmpeg`).
+
+| Service       | URL                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Web dashboard | http://localhost:5173                                                                                 |
+| API health    | http://localhost:3000/health                                                                          |
+| Vision health | http://localhost:8000/health                                                                          |
+| MediaMTX      | http://localhost:8889/live/ (built-in player for the `live` stream; see `docs/services/streaming.md`) |
 
 ## Mobile app (iPhone)
 
