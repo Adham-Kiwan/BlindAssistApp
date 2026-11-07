@@ -1,5 +1,6 @@
 // Phase 2 smoke check, run on the host against the running API:
-//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text, semantic, hybrid; retention is added by P2-T08)
+//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text, semantic, hybrid, retention)
+// WARNING: `retention` ends with DELETE /api/data, which erases EVERY session and frame (D-034).
 // Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
 // Exit code 1 = at least one check failed. It cleans up the sessions it creates.
 import { readFile } from 'node:fs/promises';
@@ -10,6 +11,9 @@ import {
   semanticSearchResultSchema,
   hybridSearchResultSchema,
   sessionSchema,
+  retentionStatusSchema,
+  retentionRunSchema,
+  deleteAllResultSchema,
 } from '@blindassist/shared';
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
@@ -407,12 +411,86 @@ async function sectionHybrid(baseTime) {
   }
 }
 
+async function sectionRetention() {
+  console.log('== retention ==');
+  const plan = expected.retention;
+  const minute = 60 * 1000;
+
+  // 1. The timer is alive: it ran at startup and then every interval_seconds.
+  const status = retentionStatusSchema.parse(await (await api('GET', '/api/retention')).json());
+  const lastRunAge = status.last_run ? Date.now() - Date.parse(status.last_run.at) : Infinity;
+  check(
+    lastRunAge <= (status.interval_seconds + 30) * 1000,
+    `timer ran ${Math.round(lastRunAge / 1000)} s ago (interval ${status.interval_seconds} s, retention ${status.retention_minutes} min)`,
+  );
+
+  // 2. Seed old and new frames (captured_at decides their age, D-024).
+  const capturedAt = {
+    old: new Date(Date.now() - (status.retention_minutes + 30) * minute),
+    new: new Date(Date.now() - minute),
+  };
+  const response = await api('POST', '/api/sessions', { label: plan.label, source: 'smoke' });
+  const sessionId = sessionSchema.parse(await response.json()).id;
+  const ids = { old: [], new: [] };
+  for (const u of plan.uploads) {
+    const reply = await upload(sessionId, u.file, capturedAt[u.age]);
+    const result = ingestResultSchema.parse(await reply.json());
+    check(result.status === 'stored', `seed ${u.age} ${u.file} → ${result.status}`);
+    if (result.frame_id) ids[u.age].push(result.frame_id);
+  }
+
+  // 3. Run retention now. The timer may have deleted some old frames between upload and this call,
+  //    so `deleted` can be smaller; the 404 checks below are the real proof.
+  const run = retentionRunSchema.parse(await (await api('POST', '/api/retention/run')).json());
+  const cutoffOk =
+    Math.abs(Date.parse(run.cutoff) - (Date.now() - status.retention_minutes * minute)) < minute;
+  check(
+    run.deleted <= ids.old.length && cutoffOk,
+    `run: deleted ${run.deleted}, cutoff ${run.cutoff}`,
+  );
+
+  // 4. Old frames: row and both files gone. New frames: row and both files still there.
+  for (const id of ids.old)
+    for (const path of ['', '/image', '/thumb']) {
+      const r = await api('GET', `/api/frames/${id}${path}`);
+      check(r.status === 404, `old frame ${id}${path} → ${r.status} (expected 404)`);
+    }
+  for (const id of ids.new)
+    for (const path of ['', '/image', '/thumb']) {
+      const r = await api('GET', `/api/frames/${id}${path}`);
+      check(r.status === 200, `new frame ${id}${path} → ${r.status} (expected 200)`);
+    }
+  const session = sessionSchema.parse(
+    await (await api('GET', `/api/sessions/${sessionId}`)).json(),
+  );
+  check(
+    session.frame_count === ids.new.length,
+    `session keeps ${session.frame_count} frame(s) (expected ${ids.new.length})`,
+  );
+
+  // 5. Delete all now: every session and frame disappears.
+  const all = deleteAllResultSchema.parse(await (await api('DELETE', '/api/data')).json());
+  check(
+    all.sessions >= 1 && all.frames >= ids.new.length,
+    `delete all: ${all.sessions} session(s), ${all.frames} frame(s)`,
+  );
+  const left = sessionSchema.array().parse(await (await api('GET', '/api/sessions')).json());
+  check(left.length === 0, `sessions after delete all: ${left.length} (expected 0)`);
+  for (const id of ids.new) {
+    const r = await api('GET', `/api/frames/${id}/image`);
+    check(r.status === 404, `frame ${id} image after delete all → ${r.status} (expected 404)`);
+  }
+  const twice = deleteAllResultSchema.parse(await (await api('DELETE', '/api/data')).json());
+  check(twice.sessions === 0 && twice.frames === 0, 'delete all on an empty database → 0 / 0');
+}
+
 const SECTIONS = {
   ingest: sectionIngest,
   time: sectionTime,
   text: sectionText,
   semantic: sectionSemantic,
   hybrid: sectionHybrid,
+  retention: sectionRetention,
 };
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 if (!wanted.every((name) => name in SECTIONS)) {

@@ -2,8 +2,11 @@ import express from 'express';
 import { healthSchema } from '@blindassist/shared';
 import { config } from './config.js';
 import { migrate } from './db/migrate.js';
+import { startRetentionTimer } from './retention/retention.js';
 import { errorHandler } from './http/errors.js';
+import { dataRouter } from './routes/data.js';
 import { framesRouter } from './routes/frames.js';
+import { retentionRouter } from './routes/retention.js';
 import { searchRouter } from './routes/search.js';
 import { sessionsRouter } from './routes/sessions.js';
 
@@ -18,6 +21,8 @@ app.get('/health', (_req, res) => {
 app.use('/api/sessions', sessionsRouter);
 app.use('/api/frames', framesRouter);
 app.use('/api/search', searchRouter);
+app.use('/api/retention', retentionRouter);
+app.use('/api/data', dataRouter);
 app.use(errorHandler); // last: catches errors from every route above
 
 // The schema must be current before any request touches the database (D-027).
@@ -25,6 +30,8 @@ const applied = await migrate();
 console.log(
   applied.length ? `migrations applied: ${applied.join(', ')}` : 'database schema up to date',
 );
+// Retention needs the schema too, so it starts after the migrations (D-034).
+startRetentionTimer();
 
 app.listen(config.PORT, '0.0.0.0', () => {
   console.log(`api listening on port ${config.PORT}`);

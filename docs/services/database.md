@@ -158,6 +158,10 @@ sequenceDiagram
 | `apps/api/src/search/fuseRanks.js`                 | Reciprocal-rank fusion for hybrid search (no SQL)           | Score = Σ 1/(60+rank); recency only re-orders frames already found.        |
 | `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                     | One mapping for `GET /api/frames/:id` and every search hit.                |
 | `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                           | Zod query → session exists? → repo → Zod reply.                            |
+| `packages/shared/src/retention.js`                 | Zod: retention status/run reply, delete-all reply           | `last_run` is `null` until the first run finishes.                         |
+| `apps/api/src/retention/retention.js`              | The retention job: run once, run on a timer                 | Rows first, then files; a second call while running waits for the first.   |
+| `apps/api/src/routes/retention.js`                 | `GET /api/retention`, `POST /api/retention/run`             | Status for the dashboard; "run now" for the smoke check.                   |
+| `apps/api/src/routes/data.js`                      | `DELETE /api/data` ("delete all now")                       | One transaction for the rows, then empty the frames folder.                |
 | `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                       | Expected keep/drop per fixture, written down before running.               |
 
 ## Algorithms explained simply
@@ -349,6 +353,31 @@ flowchart LR
 - **Time window:** optional `from`/`to` (inclusive) apply to both lists, so "il y a deux minutes" (Phase 6 parser) narrows the search.
 - **Checked by:** `node scripts/smoke/phase2.js hybrid` seeds both signs, flower and temple in one session and the bus in another, then checks 10 queries: `un panneau sortie` (text alone saves the semantic miss), `exit`, `an exit sign` (both lists), `une fleur` (picture only), `an elephant` and `a door` (nothing, so abstention survives), `exit or sortie` (both signs), a time window, and the session filter both ways. It also checks fused order, `similarity`/`matched_by` consistency with the cutoff off, and the 400/404 cases.
 
+### Retention and "delete all now" (P2-T08, D-024, D-034)
+
+"Keep only what is needed": a frame is deleted once it is older than `RETENTION_MINUTES` (default 60). Old means **captured** long ago (`captured_at`), not uploaded long ago — that is what the user means by "an hour ago".
+
+```mermaid
+sequenceDiagram
+  participant T as Timer (in the API)
+  participant R as retention.js
+  participant DB as Postgres
+  participant FS as /data/frames
+  Note over T: at startup, then every RETENTION_INTERVAL_SECONDS
+  T->>R: runRetention()
+  R->>DB: DELETE FROM frames WHERE captured_at < now() − 60 min RETURNING image_path, thumb_path
+  DB-->>R: cutoff + paths of the deleted rows
+  R->>FS: rm each image + thumbnail
+  R-->>T: { at, cutoff, deleted }
+```
+
+- **One SQL statement:** a CTE computes the cutoff with Postgres' own clock (`now() - make_interval(mins => $1)`), the `DELETE … RETURNING` hands back the file paths, and `json_agg` packs them into one row. The `frames_captured_at` index turns the `WHERE` into a range scan.
+- **Rows first, files second** (same as session delete): if the API crashes in between, only orphan files are left, never a row pointing at a missing image. `make verify` counts files vs. rows and would catch orphans.
+- **What is kept:** sessions, `qa_log` (its `evidence_frame_ids` has no foreign key on purpose) and `alerts` (`frame_id` becomes NULL). Empty session folders are left; they hold no data.
+- **When it runs:** once at startup (catches up after the API was down) and then every `RETENTION_INTERVAL_SECONDS` (60), so a frame lives at most 60 min + 60 s. A run that is already going is reused instead of started twice (timer and "run now" at the same moment).
+- **Delete all now (`DELETE /api/data`):** one transaction deletes every session (cascade: frames, questions, alerts) and the questions/alerts with no session, then every file and folder inside `/data/frames` (the folder itself is the volume's mount point and stays). User decision: "delete all" really means all. The smoke check calls it, so `make verify PHASE=2` empties the dev database.
+- **Checked by:** `node scripts/smoke/phase2.js retention` checks the timer ran within the last interval, uploads 2 frames captured 90 min ago and 2 captured 1 min ago, runs retention, then expects the old frames' row/image/thumb → 404 and the new ones → 200; then delete-all → no sessions left, a second delete-all → 0/0. The verify orphan-file check confirms the files really left the disk.
+
 ## Inputs, outputs, config
 
 All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
@@ -365,15 +394,18 @@ All bodies are validated with the Zod schemas in `packages/shared/src/`; errors 
 | `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `limit?` (1–100, default 20)                                   | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                  |
 | `GET /api/search/semantic`                   | query: `q` (1–200 chars, EN or FR), `session_id?`, `limit?` (1–100, default 20), `min_similarity?` (-1–1)                                       | 200 `{results: (Frame & {similarity})[]}` most similar first, only ≥ cutoff · 400 bad `q`/limit/cutoff · 404 unknown session · 502 vision unreachable                                                                        |
 | `GET /api/search/hybrid`                     | query: `q` (1–200 chars, EN or FR), `session_id?`, `from?`, `to?` (ISO-8601, inclusive), `limit?` (1–100, default 20), `min_similarity?` (-1–1) | 200 `{results: (Frame & {score, similarity\|null, matched_by})[]}` best fused score first; `[]` when neither list finds anything · 400 bad `q`/dates/`from > to`/limit/cutoff · 404 unknown session · 502 vision unreachable |
+| `GET /api/retention`                         | —                                                                                                                                               | 200 `{retention_minutes, interval_seconds, last_run: {at, cutoff, deleted}\|null}`                                                                                                                                           |
+| `POST /api/retention/run`                    | —                                                                                                                                               | 200 `{at, cutoff, deleted}` (frames captured before `cutoff` are gone, rows + files)                                                                                                                                         |
+| `DELETE /api/data`                           | —                                                                                                                                               | 200 `{sessions, frames}`: **everything** deleted (sessions, frames, questions, alerts, files)                                                                                                                                |
 
-- Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `SEMANTIC_MIN_SIMILARITY` (default 0.24, D-032), `PORT`.
+- Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `RETENTION_INTERVAL_SECONDS` (default 60, D-034), `SEMANTIC_MIN_SIMILARITY` (default 0.24, D-032), `PORT`.
 - Migrations: `npm run migrate -w apps/api` (needs `DATABASE_URL`); the API also runs them at startup.
 
 ## How to run and check it
 
 ```bash
 make up
-make verify PHASE=2        # migration checks + storage check + ingest + search smoke
+make verify PHASE=2        # migration checks + storage + ingest + search + retention smoke (wipes the dev DB)
 docker compose exec -T api node apps/api/scripts/check-storage.js   # storage check alone
 node scripts/smoke/phase2.js ingest   # upload the fixtures through the API, compare with phase2-expected.json
 node scripts/smoke/phase2.js time     # seed frames at known times, check the time-range search
@@ -385,6 +417,8 @@ curl 'localhost:3000/api/search/semantic?q=une%20fleur'  # frames that look like
 node scripts/smoke/phase2.js hybrid   # seed signs/flower/temple/bus, check text + picture fusion
 curl 'localhost:3000/api/search/hybrid?q=un%20panneau%20sortie'  # OCR + CLIP fused, with score and matched_by
 curl -F image=@services/vision/fixtures/bus.jpg -F session_id=<id> localhost:3000/api/frames   # one frame by hand
+node scripts/smoke/phase2.js retention  # old frames deleted, new kept, then DELETE ALL (erases everything!)
+curl localhost:3000/api/retention     # settings + last run
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```
 

@@ -93,3 +93,24 @@ export async function getFrame(id) {
   const result = await pool.query(`SELECT ${FRAME_COLUMNS} FROM frames WHERE id = $1`, [id]);
   return result.rows[0] ?? null;
 }
+
+/**
+ * Retention (D-024, D-034): delete every frame captured more than `minutes` ago.
+ * The cutoff is computed by Postgres (`now()`), so the API's clock does not matter.
+ * RETURNING hands back the file paths of the deleted rows so the caller can remove the files.
+ * The `frames_captured_at` index makes the WHERE a quick index range scan.
+ * @param {number} minutes RETENTION_MINUTES
+ * @returns {Promise<{ cutoff: Date, files: { image_path: string, thumb_path: string }[] }>}
+ */
+export async function deleteFramesOlderThan(minutes) {
+  const result = await pool.query(
+    `WITH cutoff AS (SELECT now() - make_interval(mins => $1) AS t),
+          gone AS (DELETE FROM frames WHERE captured_at < (SELECT t FROM cutoff)
+                   RETURNING image_path, thumb_path)
+     SELECT (SELECT t FROM cutoff) AS cutoff,
+            coalesce(json_agg(gone), '[]') AS files
+     FROM gone`,
+    [minutes],
+  );
+  return result.rows[0];
+}

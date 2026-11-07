@@ -50,3 +50,28 @@ export async function deleteSession(id) {
   const result = await pool.query('DELETE FROM sessions WHERE id = $1', [id]);
   return result.rowCount === 1;
 }
+
+/**
+ * "Delete all now" (D-034): every session (ON DELETE CASCADE removes their frames, questions and
+ * alerts) plus questions/alerts that belong to no session. One transaction: all or nothing.
+ * (The caller removes the files afterwards.)
+ * @returns {Promise<{ sessions: number, frames: number }>} how many rows were removed
+ */
+export async function deleteAllData() {
+  const client = await pool.connect(); // a transaction needs one fixed connection
+  try {
+    await client.query('BEGIN');
+    // Count frames before the cascade removes them (DELETE only reports the sessions it deleted).
+    const frames = (await client.query('SELECT count(*) AS n FROM frames')).rows[0].n;
+    const sessions = (await client.query('DELETE FROM sessions')).rowCount;
+    await client.query('DELETE FROM qa_log WHERE session_id IS NULL');
+    await client.query('DELETE FROM alerts WHERE session_id IS NULL');
+    await client.query('COMMIT');
+    return { sessions, frames };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

@@ -20,12 +20,11 @@
 
 ## Current focus
 
-Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), ingest through `POST /api/frames` (P2-T03) time-range search `GET /api/search/time` (P2-T04), OCR full-text search `GET /api/search/text` (P2-T05) semantic search `GET /api/search/semantic` (P2-T06, cutoff 0.24) and hybrid search `GET /api/search/hybrid` (P2-T07, RRF, D-033) are done and verified. Next: retention (P2-T08), then the database doc pass (P2-T09).
+Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), ingest through `POST /api/frames` (P2-T03) time-range search `GET /api/search/time` (P2-T04), OCR full-text search `GET /api/search/text` (P2-T05) semantic search `GET /api/search/semantic` (P2-T06, cutoff 0.24) hybrid search `GET /api/search/hybrid` (P2-T07, RRF, D-033) and retention + delete-all (P2-T08, D-034) are done and verified. Next: the database doc pass (P2-T09), then tag `phase-2`.
 
 ## Next up (in order)
 
-1. P2-T08 Retention job + delete-all (D-024): delete frames older than `RETENTION_MINUTES` by `captured_at` (rows + both files), run on a timer in the API, plus a "delete all now" endpoint; add a smoke section `retention` (seed old + new frames via `captured_at`, check rows and files gone, new ones kept, and the no-orphan-files check).
-2. P2-T09 Docs pass on `docs/services/database.md` (ER diagram, search explained) + DEFENSE Q&A, then end of Phase 2 (tag `phase-2`, push).
+1. P2-T09 Docs pass on `docs/services/database.md` (ER diagram, search explained) + DEFENSE Q&A, then end of Phase 2 (tag `phase-2`, push).
 
 ## Blockers / needs user
 
@@ -34,6 +33,8 @@ Phase 2 in progress: schema + migrations (P2-T01), frame storage (P2-T02), inges
 - [ ] (Phase 4) One-time Xcode/iPhone setup — exact commands in `docs/PLAN.md` Phase 4 and later `docs/MOBILE_SETUP.md`.
 
 ## Notes for the next session
+
+- `make verify PHASE=2` now ends with `DELETE /api/data` (D-034): it **erases every session and frame** in the dev DB. Don't keep data you care about there while running verify.
 
 - Network is slow (~300 KB/s): a **full vision image rebuild takes ~25 min** (torch + deps are now pinned, so only change `requirements.txt` or the Dockerfile's torch line when really needed). Model weights (~0.9 GB CLIP, 6 MB YOLO) are cached in the `models` Docker volume; do not run `docker compose down -v`.
 - Run Python checks inside the container: `docker compose exec -T vision python check_fixtures.py [section]`. App code is baked into the image, so rebuild (`docker compose build vision`, fast when only `app/` changed) or bind-mount `services/vision` with `docker compose run -v` while iterating.
@@ -83,7 +84,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P2-T05 Search by OCR text (`GET /api/search/text`, D-031) — verify: smoke `text` 20/20 + `make verify PHASE=2`
 - [x] P2-T06 Semantic search (`GET /api/search/semantic`, D-032) — verify: smoke `semantic` 22/22 (EN+FR flower/temple/bus, cutoff drops unrelated) + `make verify PHASE=2` (197 PASS)
 - [x] P2-T07 Hybrid search (`GET /api/search/hybrid`, RRF text-any-word + vector + recency-among-matches, D-033) — verify: smoke `hybrid` 23/23 (incl. `un panneau sortie` → FR sign, `an elephant`/`a door` → []) + `make verify PHASE=2` (221 PASS)
-- [ ] P2-T08 Retention job + delete-all — verify: old rows and files removed
+- [x] P2-T08 Retention job + delete-all (timer in API, `GET/POST /api/retention`, `DELETE /api/data`, D-034) — verify: smoke `retention` 24/24 (old rows/images/thumbs → 404, new kept, delete-all → 0 sessions) + no-orphan-files + `make verify PHASE=2` (249 PASS)
 - [ ] P2-T09 Docs: `docs/services/database.md` (ER diagram, search explained), DEFENSE Q&A
 
 ## Phase 3 — Streaming server & live pipeline

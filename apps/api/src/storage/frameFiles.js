@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { imageInfo, makeThumbnail } from './thumbnail.js';
@@ -105,4 +105,16 @@ export async function deleteFiles(relativePaths) {
  */
 export async function deleteSessionDir(sessionId) {
   await rm(absolute(sessionDir(sessionId)), { recursive: true, force: true });
+}
+
+/**
+ * Remove every file and folder inside FRAMES_DIR ("delete all now", D-034).
+ * FRAMES_DIR itself stays: it is the mount point of the Docker volume.
+ */
+export async function deleteAllFrameFiles() {
+  const root = path.resolve(config.FRAMES_DIR);
+  const entries = await readdir(root).catch(() => []); // no folder yet = nothing to delete
+  await Promise.all(
+    entries.map((name) => rm(path.join(root, name), { recursive: true, force: true })),
+  );
 }

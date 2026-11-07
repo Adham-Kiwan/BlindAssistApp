@@ -463,5 +463,27 @@
         "first_matched_by": ["semantic"]
       }
     ]
+  },
+  "retention": {
+    "_note": "P2-T08. One session; 'old' frames are captured RETENTION_MINUTES + 30 min ago, 'new' ones 1 min ago (computed by the script from GET /api/retention). After a retention run old frames must be gone (rows + files), new ones kept. Then DELETE /api/data must remove everything.",
+    "label": "smoke-R",
+    "uploads": [
+      {
+        "file": "flower.jpg",
+        "age": "old"
+      },
+      {
+        "file": "china.jpg",
+        "age": "old"
+      },
+      {
+        "file": "bus.jpg",
+        "age": "new"
+      },
+      {
+        "file": "sharp_text_en.jpg",
+        "age": "new"
+      }
+    ]
   }
 }

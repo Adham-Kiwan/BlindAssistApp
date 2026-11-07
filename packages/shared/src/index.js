@@ -16,3 +16,4 @@ export * from './vision.js';
 export * from './sessions.js';
 export * from './frames.js';
 export * from './search.js';
+export * from './retention.js';

@@ -95,6 +95,7 @@ verify_phase_2() {
     apps/api/migrations/003_qa_log.sql apps/api/migrations/004_alerts.sql \
     apps/api/src/db/migrate.js apps/api/src/storage/frameFiles.js \
     apps/api/src/storage/thumbnail.js apps/api/scripts/check-storage.js apps/api/src/ingest/ingestFrame.js \
+    apps/api/src/retention/retention.js apps/api/src/routes/retention.js apps/api/src/routes/data.js \
     scripts/smoke/phase2.js scripts/smoke/phase2-expected.json docs/services/database.md; do check_file "$f"; done
 
   if ! docker info >/dev/null 2>&1 || [ -z "$(docker compose ps -q api 2>/dev/null)" ]; then
@@ -149,6 +150,13 @@ verify_phase_2() {
     pass "smoke: hybrid search"
   else
     fail "smoke: hybrid search (see FAIL lines above)"
+  fi
+  # P2-T08: retention deletes old frames (rows + files), keeps new ones; delete-all erases everything.
+  # Runs last on purpose: it ends with DELETE /api/data (D-034).
+  if node scripts/smoke/phase2.js retention; then
+    pass "smoke: retention + delete all"
+  else
+    fail "smoke: retention + delete all (see FAIL lines above)"
   fi
   # Every stored frame has exactly 2 files (image + thumbnail); deleted sessions leave none behind.
   rows="$(sql "SELECT count(*) * 2 FROM frames")"

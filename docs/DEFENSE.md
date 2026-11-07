@@ -62,6 +62,12 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why does `/text` AND the words but hybrid ORs them?** A person typing in the search box wants all their words. A spoken question has extra words (`un panneau sortie`) that are not on the sign. In hybrid search one matching word is enough, and `ts_rank` plus fusion put better matches first.
   - **Why are words shorter than 3 letters ignored in hybrid?** OCR leaves stray letters on pictures (the bus fixture reads `a.`), so `a` or `un` would match nearly every question and break "I'm not sure". The smoke check `a door → []` tests this. Words with a digit (`15`) are kept.
   - **What do `score`, `similarity` and `matched_by` tell the assistant?** How strongly and by which evidence each frame was found: e.g. `matched_by: [text]` with `similarity: null` means only the OCR text matched. Phase 6 uses them for its abstain thresholds.
+  - **Why delete by `captured_at` and not by upload time?** "An hour ago" means an hour after the camera saw it. With the live stream the two are almost equal, but an uploaded old frame must expire by when it was taken (D-024).
+  - **What happens to frames that expire while the API is stopped?** Retention runs once at startup before the first interval, so it catches up immediately; then every 60 s. A frame lives at most `RETENTION_MINUTES` + one interval.
+  - **Why delete the rows before the files?** If the API crashes in between, the worst case is orphan files (no row points at them), which `make verify` detects by counting files vs. rows. The other order could leave rows whose image is missing, i.e. broken answers.
+  - **Why does retention run inside the API and not as a cron job or a separate container?** It is one SQL statement plus a few file deletes every minute; the API already has the database pool and the frames volume. A guard makes sure two runs never overlap.
+  - **Why does "delete all" also delete questions and sessions?** Privacy: a question's text can say what the user saw ("read the letter from my doctor"). "Delete all" must mean all; the user chose that (D-034).
+  - **Does retention delete the Q&A history?** No, only frames. `qa_log.evidence_frame_ids` has no foreign key on purpose, and alerts keep their text with `frame_id` set to NULL.
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_
