@@ -1,10 +1,10 @@
 # Database & search (multimedia memory)
 
-> Phase 2. Plain-language explanation of how frames are stored and found again. Decisions: D-006, D-021…D-024, D-026…D-028 in `docs/DECISIONS.md`.
+> Phase 2. Plain-language explanation of how frames are stored and found again. Decisions: D-006, D-021…D-024, D-026…D-028, D-030…D-033 in `docs/DECISIONS.md`.
 
 ## What it does (2–3 sentences)
 
-PostgreSQL (with the pgvector extension) is the system's memory. Every frame the vision service decides to **keep** becomes one row in `frames`: when it was seen, its quality numbers, the text read on it, the objects detected, and a 512-number CLIP vector that describes what it looks like. The image itself and a small thumbnail are files on the `frames` Docker volume, and the row stores their paths. One database answers all three kinds of search: by **time**, by **text** (full-text index on the OCR text), and by **meaning** (vector index on the CLIP embedding).
+PostgreSQL (with the pgvector extension) is the system's memory. Every frame the vision service decides to **keep** becomes one row in `frames`: when it was seen, its quality numbers, the text read on it, the objects detected, and a 512-number CLIP vector that describes what it looks like. The image itself and a small thumbnail are files on the `frames` Docker volume, and the row stores their paths. One database answers all three kinds of search: by **time**, by **text** (full-text index on the OCR text), and by **meaning** (vector index on the CLIP embedding). **Hybrid** search runs text and meaning together and merges them by rank.
 
 ## Where it sits (diagram)
 
@@ -155,6 +155,7 @@ sequenceDiagram
 | `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)        | The public frame never includes file paths or the embedding.               |
 | `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply          | `from > to` is refused by a `refine`; query text is coerced to numbers.    |
 | `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range, OCR text, vector)             | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
+| `apps/api/src/search/fuseRanks.js`                 | Reciprocal-rank fusion for hybrid search (no SQL)           | Score = Σ 1/(60+rank); recency only re-orders frames already found.        |
 | `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                     | One mapping for `GET /api/frames/:id` and every search hit.                |
 | `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                           | Zod query → session exists? → repo → Zod reply.                            |
 | `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                       | Expected keep/drop per fixture, written down before running.               |
@@ -312,25 +313,58 @@ LIMIT $4
 
   Right matches score 0.261–0.296, wrong ones at most 0.218: 0.24 sits in the middle of that gap. CLIP scores are small numbers (0.3 is a strong match), so the gap is narrow; Phase 9 recalibrates on real phone footage.
 
-- **Known weakness:** `un panneau sortie` scores ~0.21 against everything (the French text model does not place that phrase near the sign picture), so it returns nothing. OCR text search finds `sortie` directly; hybrid search (P2-T07) combines both lists.
+- **Known weakness:** `un panneau sortie` scores ~0.21 against everything (the French text model does not place that phrase near the sign picture), so it returns nothing. OCR text search finds `sortie` directly; hybrid search (below) combines both lists.
 - **HNSW limit:** the index examines `hnsw.ef_search` (default 40) candidates, so at most ~40 frames come back per query, and the cutoff can only remove from those. Enough for "show me the best few"; raise `ef_search` if a page of 100 is ever needed.
 - **Checked by:** `node scripts/smoke/phase2.js semantic` seeds flower, temple and EN sign in one session and the bus in another, then checks 11 queries (EN + FR for flower/temple/bus, an exit sign, two "nothing like it" queries, session filter both ways), that `min_similarity=-1` returns all 4 frames sorted with the flower first, and the 400/404 cases.
+
+### Hybrid search (P2-T07, D-023, D-033)
+
+`GET /api/search/hybrid?q=…&session_id=…&from=…&to=…&limit=…&min_similarity=…` is the search the assistant (Phase 6) will use: one question, both kinds of evidence. It runs the **OCR text** list and the **picture** list at the same time, then merges them with **reciprocal-rank fusion (RRF)**.
+
+```mermaid
+flowchart LR
+  Q["q = un panneau sortie"] --> W["words ≥ 3 chars:<br/>panneau, sortie"]
+  W --> T["framesMatchingText(mode any)<br/>'panneau' | 'sortie' → ranked by ts_rank"]
+  Q --> E["vision /embed-text"] --> P["framesSimilarTo<br/>cosine ≥ 0.24 → ranked by similarity"]
+  T --> F["fuseRanks<br/>+ recency over the frames found<br/>score = Σ 1/(60+rank)"]
+  P --> F
+  F --> R["results: Frame + score,<br/>similarity|null, matched_by"]
+```
+
+- **Why ranks, not scores:** `ts_rank` (e.g. 0.06) and cosine similarity (e.g. 0.29) are on different scales, so adding them means nothing. RRF only looks at each frame's position in each list: `score = Σ 1/(60 + rank)`, rank 1 = best. k = 60 is the standard value: rank 1 (1/61) is only slightly ahead of rank 2 (1/62), so being found by **two** lists beats being first in one.
+- **Worked example** (`exit or sortie`, fixtures): both signs are in the text list and in the picture list.
+
+  | Frame   | text rank | picture rank | recency rank | score                       |
+  | ------- | --------- | ------------ | ------------ | --------------------------- |
+  | FR sign | 1         | 2            | 1 (newer)    | 1/61 + 1/62 + 1/61 = 0.0489 |
+  | EN sign | 2         | 1            | 2            | 1/62 + 1/61 + 1/62 = 0.0487 |
+
+  The two lists disagree, so the newer frame wins: recency breaks the tie.
+
+- **Recency only among frames already found (D-033):** D-023 listed recency as a third list. If that list held every recent frame, hybrid would return something for **any** question, and the assistant could never say "I'm not sure". So recency only ranks frames that text or picture search already found: it can move a newer match up, never add a new frame. Nothing found → `[]`.
+- **Any word, not all words:** `/text` ANDs the words (precise for a person typing). Hybrid ORs them, because spoken questions contain extra words (`un panneau sortie`: only `SORTIE` is on the sign). `ts_rank` still puts frames that match more words first.
+- **Short words are ignored in any-word mode:** OCR misreads leave stray letters on frames (the bus fixture reads `cero. =. SRR a.`). Without this rule, `a door` matched the bus through `a`. Words under 3 characters are dropped unless they contain a digit (`15` for a bus number). The words are split on anything that is not a letter or digit, so `-` or quotes cannot become search operators.
+- **Each list's size:** up to 50 rows per list (`HYBRID_POOL`, more if `limit` is bigger). Rank 50+ adds less than 1/110 to a score, and the HNSW index returns about 40 rows anyway.
+- **Reply fields:** `score` (at most 3/61 ≈ 0.049: rank 1 in all three lists), `similarity` (CLIP score, `null` if the picture list did not find the frame), `matched_by` (`text`, `semantic` or both). Phase 6 uses these to decide whether the evidence is strong enough.
+- **Time window:** optional `from`/`to` (inclusive) apply to both lists, so "il y a deux minutes" (Phase 6 parser) narrows the search.
+- **Checked by:** `node scripts/smoke/phase2.js hybrid` seeds both signs, flower and temple in one session and the bus in another, then checks 10 queries: `un panneau sortie` (text alone saves the semantic miss), `exit`, `an exit sign` (both lists), `une fleur` (picture only), `an elephant` and `a door` (nothing, so abstention survives), `exit or sortie` (both signs), a time window, and the session filter both ways. It also checks fused order, `similarity`/`matched_by` consistency with the cutoff off, and the 400/404 cases.
 
 ## Inputs, outputs, config
 
 All bodies are validated with the Zod schemas in `packages/shared/src/`; errors come back as `{ "error": "..." }` (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).
 
-| Endpoint                                     | Input                                                                                                             | Output                                                                                                                                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/sessions`                         | JSON `{label?, source?: upload\|webrtc\|smoke}`                                                                   | 201 session `{id, label, source, started_at, ended_at, frame_count}`                                                                                                                                                       |
-| `GET /api/sessions`, `GET /api/sessions/:id` | —                                                                                                                 | session(s), newest first                                                                                                                                                                                                   |
-| `DELETE /api/sessions/:id`                   | —                                                                                                                 | 204; rows (cascade) then the session's folder are deleted                                                                                                                                                                  |
-| `POST /api/frames`                           | multipart: `image` (JPEG/PNG ≤ 10 MB), `session_id`, `captured_at?` (ISO-8601, default now)                       | 201 `{status: "stored", frame_id, phash, nearest_distance, timings_ms: {vision, store, total}}` · 200 `{status: "already_stored", frame_id}` · 200 `{status: "dropped", drop_reason, phash, nearest_distance, timings_ms}` |
-| `GET /api/frames/:id`                        | —                                                                                                                 | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                  |
-| `GET /api/frames/:id/image`, `/thumb`        | —                                                                                                                 | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                               |
-| `GET /api/search/time`                       | query: `from?`, `to?` (ISO-8601, inclusive), `session_id?` (missing = all sessions), `limit?` (1–100, default 20) | 200 `{results: Frame[]}` newest first · 400 bad date / `from > to` / bad limit · 404 unknown session                                                                                                                       |
-| `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `limit?` (1–100, default 20)     | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                |
-| `GET /api/search/semantic`                   | query: `q` (1–200 chars, EN or FR), `session_id?`, `limit?` (1–100, default 20), `min_similarity?` (-1–1)         | 200 `{results: (Frame & {similarity})[]}` most similar first, only ≥ cutoff · 400 bad `q`/limit/cutoff · 404 unknown session · 502 vision unreachable                                                                      |
+| Endpoint                                     | Input                                                                                                                                           | Output                                                                                                                                                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/sessions`                         | JSON `{label?, source?: upload\|webrtc\|smoke}`                                                                                                 | 201 session `{id, label, source, started_at, ended_at, frame_count}`                                                                                                                                                         |
+| `GET /api/sessions`, `GET /api/sessions/:id` | —                                                                                                                                               | session(s), newest first                                                                                                                                                                                                     |
+| `DELETE /api/sessions/:id`                   | —                                                                                                                                               | 204; rows (cascade) then the session's folder are deleted                                                                                                                                                                    |
+| `POST /api/frames`                           | multipart: `image` (JPEG/PNG ≤ 10 MB), `session_id`, `captured_at?` (ISO-8601, default now)                                                     | 201 `{status: "stored", frame_id, phash, nearest_distance, timings_ms: {vision, store, total}}` · 200 `{status: "already_stored", frame_id}` · 200 `{status: "dropped", drop_reason, phash, nearest_distance, timings_ms}`   |
+| `GET /api/frames/:id`                        | —                                                                                                                                               | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                    |
+| `GET /api/frames/:id/image`, `/thumb`        | —                                                                                                                                               | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                                 |
+| `GET /api/search/time`                       | query: `from?`, `to?` (ISO-8601, inclusive), `session_id?` (missing = all sessions), `limit?` (1–100, default 20)                               | 200 `{results: Frame[]}` newest first · 400 bad date / `from > to` / bad limit · 404 unknown session                                                                                                                         |
+| `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `limit?` (1–100, default 20)                                   | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                  |
+| `GET /api/search/semantic`                   | query: `q` (1–200 chars, EN or FR), `session_id?`, `limit?` (1–100, default 20), `min_similarity?` (-1–1)                                       | 200 `{results: (Frame & {similarity})[]}` most similar first, only ≥ cutoff · 400 bad `q`/limit/cutoff · 404 unknown session · 502 vision unreachable                                                                        |
+| `GET /api/search/hybrid`                     | query: `q` (1–200 chars, EN or FR), `session_id?`, `from?`, `to?` (ISO-8601, inclusive), `limit?` (1–100, default 20), `min_similarity?` (-1–1) | 200 `{results: (Frame & {score, similarity\|null, matched_by})[]}` best fused score first; `[]` when neither list finds anything · 400 bad `q`/dates/`from > to`/limit/cutoff · 404 unknown session · 502 vision unreachable |
 
 - Env (validated in `apps/api/src/config.js`): `DATABASE_URL`, `VISION_URL`, `FRAMES_DIR` (default `/data/frames`), `RETENTION_MINUTES` (default 60), `SEMANTIC_MIN_SIMILARITY` (default 0.24, D-032), `PORT`.
 - Migrations: `npm run migrate -w apps/api` (needs `DATABASE_URL`); the API also runs them at startup.
@@ -348,6 +382,8 @@ node scripts/smoke/phase2.js text     # seed the sign frames, check the OCR full
 curl 'localhost:3000/api/search/text?q=sortie'  # frames whose OCR text contains "sortie"
 node scripts/smoke/phase2.js semantic # seed flower/temple/sign/bus, check EN + FR semantic search
 curl 'localhost:3000/api/search/semantic?q=une%20fleur'  # frames that look like a flower, with similarity
+node scripts/smoke/phase2.js hybrid   # seed signs/flower/temple/bus, check text + picture fusion
+curl 'localhost:3000/api/search/hybrid?q=un%20panneau%20sortie'  # OCR + CLIP fused, with score and matched_by
 curl -F image=@services/vision/fixtures/bus.jpg -F session_id=<id> localhost:3000/api/frames   # one frame by hand
 docker compose exec postgres psql -U blindassist -c '\d frames'   # look at the table yourself
 ```

@@ -1,5 +1,5 @@
 // Phase 2 smoke check, run on the host against the running API:
-//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text, semantic; more are added by P2-T07..T08)
+//   node scripts/smoke/phase2.js [section]      (sections: ingest, time, text, semantic, hybrid; retention is added by P2-T08)
 // Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
 // Exit code 1 = at least one check failed. It cleans up the sessions it creates.
 import { readFile } from 'node:fs/promises';
@@ -8,6 +8,7 @@ import {
   frameSchema,
   searchResultSchema,
   semanticSearchResultSchema,
+  hybridSearchResultSchema,
   sessionSchema,
 } from '@blindassist/shared';
 
@@ -340,11 +341,78 @@ async function sectionSemantic(baseTime) {
   }
 }
 
+async function sectionHybrid(baseTime) {
+  console.log('== hybrid ==');
+  const plan = expected.hybrid;
+  const { sessionIds, frameIds } = await seed(plan, baseTime);
+  const ours = new Set(Object.values(frameIds));
+  const fileOf = Object.fromEntries(Object.entries(frameIds).map(([file, id]) => [id, file]));
+  const at = (offset) => new Date(baseTime + offset * 1000).toISOString();
+
+  try {
+    for (const q of plan.queries) {
+      const params = new URLSearchParams({ q: q.q });
+      if (q.session) params.set('session_id', String(sessionIds[q.session]));
+      if (q.from_s !== undefined) params.set('from', at(q.from_s));
+      if (q.to_s !== undefined) params.set('to', at(q.to_s));
+      const reply = await api('GET', `/api/search/hybrid?${params}`);
+      const { results } = hybridSearchResultSchema.parse(await reply.json());
+      // Frames from other (real) sessions may match too: compare only ours.
+      const mine = results.filter((f) => ours.has(f.id));
+      const got = mine.map((f) => fileOf[f.id]);
+      const detail = mine
+        .map((f) => `${f.score.toFixed(4)} ${[...f.matched_by].sort().join('+')}`)
+        .join(', ');
+      let ok = JSON.stringify(got) === JSON.stringify(q.expect);
+      if (q.first_matched_by) {
+        ok &&=
+          JSON.stringify([...(mine[0]?.matched_by ?? [])].sort()) ===
+          JSON.stringify(q.first_matched_by);
+      }
+      check(
+        ok,
+        `${q.name} ("${q.q}"): [${got.join(', ')}] (expected [${q.expect.join(', ')}]) [${detail}]`,
+      );
+    }
+
+    // Fusion sanity on a query that hits both lists: sorted by score, each score within RRF bounds,
+    // and a frame found by the picture list reports its similarity (null otherwise).
+    const reply = await api('GET', '/api/search/hybrid?q=an%20exit%20sign&min_similarity=-1');
+    const { results } = hybridSearchResultSchema.parse(await reply.json());
+    const sorted = results.every((f, i) => i === 0 || results[i - 1].score >= f.score);
+    const similarityOk = results.every(
+      (f) => f.matched_by.includes('semantic') === (f.similarity !== null),
+    );
+    check(
+      results.length >= ours.size && sorted && similarityOk,
+      `no cutoff: ${results.length} results (≥ ${ours.size}), sorted ${sorted}, similarity matches matched_by ${similarityOk}`,
+    );
+
+    // Boundary checks: Zod refuses bad queries (400), unknown session → 404.
+    const bad = [
+      ['', 400, 'q missing'],
+      ['q=%20%20%20', 400, 'q only spaces'],
+      [`q=${'a'.repeat(201)}`, 400, 'q of 201 characters'],
+      ['q=bus&limit=0', 400, 'limit=0'],
+      ['q=bus&min_similarity=2', 400, 'min_similarity=2'],
+      [`q=bus&from=${at(60)}&to=${at(30)}`, 400, '"from" after "to"'],
+      ['q=bus&session_id=999999999', 404, 'unknown session'],
+    ];
+    for (const [query, status, name] of bad) {
+      const r = await api('GET', `/api/search/hybrid?${query}`);
+      check(r.status === status, `${name} → ${r.status} (expected ${status})`);
+    }
+  } finally {
+    await unseed(sessionIds);
+  }
+}
+
 const SECTIONS = {
   ingest: sectionIngest,
   time: sectionTime,
   text: sectionText,
   semantic: sectionSemantic,
+  hybrid: sectionHybrid,
 };
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 if (!wanted.every((name) => name in SECTIONS)) {

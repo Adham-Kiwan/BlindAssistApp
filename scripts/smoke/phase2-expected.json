@@ -359,5 +359,109 @@
         "expect": ["bus.jpg"]
       }
     ]
+  },
+  "hybrid": {
+    "_note": "P2-T07. Seed uploads (all expected stored), then each query lists the expected files in order (best fused score first, D-023/D-033). first_matched_by = matched_by of the first result (sorted). session = label or null; from_s/to_s = optional time window offsets.",
+    "sessions": [
+      {
+        "label": "smoke-H-A",
+        "uploads": [
+          {
+            "file": "sharp_text_en.jpg",
+            "offset_s": 0
+          },
+          {
+            "file": "sharp_text_fr.jpg",
+            "offset_s": 30
+          },
+          {
+            "file": "flower.jpg",
+            "offset_s": 60
+          },
+          {
+            "file": "china.jpg",
+            "offset_s": 90
+          }
+        ]
+      },
+      {
+        "label": "smoke-H-B",
+        "uploads": [
+          {
+            "file": "bus.jpg",
+            "offset_s": 45
+          }
+        ]
+      }
+    ],
+    "queries": [
+      {
+        "name": "FR sign: OCR word saves a semantic miss",
+        "q": "un panneau sortie",
+        "session": null,
+        "expect": ["sharp_text_fr.jpg"],
+        "first_matched_by": ["text"]
+      },
+      {
+        "name": "EN sign word",
+        "q": "exit",
+        "session": null,
+        "expect": ["sharp_text_en.jpg"],
+        "first_matched_by": ["semantic", "text"]
+      },
+      {
+        "name": "EN sign: text + picture agree",
+        "q": "an exit sign",
+        "session": null,
+        "expect": ["sharp_text_en.jpg"],
+        "first_matched_by": ["semantic", "text"]
+      },
+      {
+        "name": "FR picture only",
+        "q": "une fleur",
+        "session": null,
+        "expect": ["flower.jpg"],
+        "first_matched_by": ["semantic"]
+      },
+      {
+        "name": "nothing matches: elephant",
+        "q": "an elephant",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "short words ignored: stray OCR 'a.' on the bus does not match",
+        "q": "a door",
+        "session": null,
+        "expect": []
+      },
+      {
+        "name": "either sign word: both signs",
+        "q": "exit or sortie",
+        "session": null,
+        "expect": ["sharp_text_fr.jpg", "sharp_text_en.jpg"]
+      },
+      {
+        "name": "time window keeps only the FR sign",
+        "q": "exit or sortie",
+        "session": null,
+        "from_s": 20,
+        "to_s": 40,
+        "expect": ["sharp_text_fr.jpg"]
+      },
+      {
+        "name": "session filter hides the bus",
+        "q": "a bus",
+        "session": "smoke-H-A",
+        "expect": []
+      },
+      {
+        "name": "session filter keeps own frames",
+        "q": "a bus",
+        "session": "smoke-H-B",
+        "expect": ["bus.jpg"],
+        "first_matched_by": ["semantic"]
+      }
+    ]
   }
 }

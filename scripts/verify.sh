@@ -144,6 +144,12 @@ verify_phase_2() {
   else
     fail "smoke: semantic search (see FAIL lines above)"
   fi
+  # P2-T07: hybrid search fuses OCR text + picture lists by rank (RRF), still returns [] for no evidence.
+  if node scripts/smoke/phase2.js hybrid; then
+    pass "smoke: hybrid search"
+  else
+    fail "smoke: hybrid search (see FAIL lines above)"
+  fi
   # Every stored frame has exactly 2 files (image + thumbnail); deleted sessions leave none behind.
   rows="$(sql "SELECT count(*) * 2 FROM frames")"
   files="$(docker compose exec -T api sh -c 'find /data/frames -type f | wc -l' | tr -d ' ')"

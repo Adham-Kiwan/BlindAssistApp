@@ -34,6 +34,25 @@ export const semanticSearchQuerySchema = z.object({
   min_similarity: z.coerce.number().min(-1).max(1).optional(),
 });
 
+/**
+ * GET /api/search/hybrid — OCR text + CLIP picture search fused by rank (D-023, D-033).
+ * The optional time window lets the assistant say "two minutes ago" (Phase 6).
+ */
+export const hybridSearchQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(200),
+    session_id: idParamSchema.optional(), // missing = search every session
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    // Cutoff for the picture list; missing = the server default (config SEMANTIC_MIN_SIMILARITY).
+    min_similarity: z.coerce.number().min(-1).max(1).optional(),
+  })
+  .refine((q) => !q.from || !q.to || new Date(q.from) <= new Date(q.to), {
+    message: '"from" must not be after "to"',
+    path: ['from'],
+  });
+
 /** Reply of every search endpoint: matching frames, best first (time: newest; text: best match). */
 export const searchResultSchema = z.object({
   results: frameSchema.array(),
@@ -44,8 +63,28 @@ export const semanticSearchResultSchema = z.object({
   results: frameSchema.extend({ similarity: z.number().min(-1).max(1) }).array(),
 });
 
+/**
+ * Reply of /api/search/hybrid. score = the RRF sum (at most 3/61: rank 1 in text, picture and
+ * recency lists). similarity = CLIP similarity, or null when the picture list did not find the frame.
+ * matched_by = which real lists found the frame (recency only re-orders, so it is not listed).
+ */
+export const hybridSearchResultSchema = z.object({
+  results: frameSchema
+    .extend({
+      score: z
+        .number()
+        .positive()
+        .max(3 / 61),
+      similarity: z.number().min(-1).max(1).nullable(),
+      matched_by: z.enum(['text', 'semantic']).array().min(1),
+    })
+    .array(),
+});
+
 /** @typedef {z.infer<typeof timeSearchQuerySchema>} TimeSearchQuery */
 /** @typedef {z.infer<typeof textSearchQuerySchema>} TextSearchQuery */
 /** @typedef {z.infer<typeof semanticSearchQuerySchema>} SemanticSearchQuery */
 /** @typedef {z.infer<typeof searchResultSchema>} SearchResult */
 /** @typedef {z.infer<typeof semanticSearchResultSchema>} SemanticSearchResult */
+/** @typedef {z.infer<typeof hybridSearchQuerySchema>} HybridSearchQuery */
+/** @typedef {z.infer<typeof hybridSearchResultSchema>} HybridSearchResult */

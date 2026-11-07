@@ -30,19 +30,44 @@ export async function framesInTimeRange({ from, to, sessionId, limit }) {
  * throws on odd input; 'simple' is the same config that built the tsv column (D-021), so both sides
  * are lower-cased the same way. `tsv @@ query` is answered by the GIN index frames_tsv.
  * ts_rank scores how well a row matches (more matching words, more often → higher).
- * @param {{ q: string, sessionId?: number, limit: number }} q
+ *
+ * mode 'any' (used by hybrid search, D-033) matches frames with AT LEAST ONE of the words, so
+ * "un panneau sortie" still finds a frame whose OCR text is only "SORTIE". Very short words are
+ * ignored in that mode: OCR misreads leave stray letters ("a.") on many frames, and "a"/"un" would
+ * then match them on almost every question. ts_rank still puts frames with more matching words first.
+ * from/to (optional, inclusive) limit the capture time, like framesInTimeRange.
+ * @param {{ q: string, mode?: 'all' | 'any', from?: Date, to?: Date, sessionId?: number, limit: number }} q
  */
-export async function framesMatchingText({ q, sessionId, limit }) {
+export async function framesMatchingText({ q, mode = 'all', from, to, sessionId, limit }) {
+  let text = q;
+  if (mode === 'any') {
+    const words = anyModeWords(q);
+    if (words.length === 0) return []; // only short words or punctuation: nothing to look for
+    text = words.join(' or '); // websearch_to_tsquery reads "exit or sortie" as 'exit' | 'sortie'
+  }
   const result = await pool.query(
     `SELECT ${FRAME_COLUMNS}
      FROM frames, websearch_to_tsquery('simple', $1) AS query
      WHERE tsv @@ query
        AND ($2::bigint IS NULL OR session_id = $2)
+       AND ($4::timestamptz IS NULL OR captured_at >= $4)
+       AND ($5::timestamptz IS NULL OR captured_at <= $5)
      ORDER BY ts_rank(tsv, query) DESC, captured_at DESC, id DESC  -- best match, then newest, then id
      LIMIT $3`,
-    [q, sessionId ?? null, limit],
+    [text, sessionId ?? null, limit, from ?? null, to ?? null],
   );
   return result.rows;
+}
+
+/**
+ * The words of `q` that count in 'any' mode: split on everything that is not a letter or a digit
+ * (so "-" or quotes cannot become search operators), keep words of 3+ characters, or any word with
+ * a digit (a bus number like "15").
+ * @param {string} q
+ * @returns {string[]}
+ */
+function anyModeWords(q) {
+  return q.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3 || /\p{N}/u.test(word));
 }
 
 /**
@@ -52,17 +77,21 @@ export async function framesMatchingText({ q, sessionId, limit }) {
  * ORDER BY the distance lets Postgres use the HNSW index frames_embedding_hnsw. That index looks at
  * hnsw.ef_search (default 40) candidates, so at most ~40 rows come back per query: fine here.
  * Rows under `minSimilarity` are dropped: a weak match is not evidence (the "I'm not sure" rule).
- * @param {{ vector: number[], sessionId?: number, minSimilarity: number, limit: number }} q
+ * from/to (optional, inclusive) limit the capture time, like framesInTimeRange (used by hybrid).
+ * @param {{ vector: number[], from?: Date, to?: Date, sessionId?: number, minSimilarity: number, limit: number }} q
  */
-export async function framesSimilarTo({ vector, sessionId, minSimilarity, limit }) {
+export async function framesSimilarTo({ vector, from, to, sessionId, minSimilarity, limit }) {
   const result = await pool.query(
     `SELECT ${FRAME_COLUMNS}, 1 - (embedding <=> $1::vector) AS similarity
      FROM frames
      WHERE ($2::bigint IS NULL OR session_id = $2)
        AND 1 - (embedding <=> $1::vector) >= $3
+       AND ($5::timestamptz IS NULL OR captured_at >= $5)
+       AND ($6::timestamptz IS NULL OR captured_at <= $6)
      ORDER BY embedding <=> $1::vector, captured_at DESC, id DESC  -- closest, then newest, then id
      LIMIT $4`,
-    [JSON.stringify(vector), sessionId ?? null, minSimilarity, limit], // '[0.1, ...]' is pgvector's text form
+    // '[0.1, ...]' is pgvector's text form
+    [JSON.stringify(vector), sessionId ?? null, minSimilarity, limit, from ?? null, to ?? null],
   );
   return result.rows;
 }
