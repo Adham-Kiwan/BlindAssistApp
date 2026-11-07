@@ -74,6 +74,7 @@ services:
       SAMPLE_FPS: ${SAMPLE_FPS:-1}
       ECO_MODE: ${ECO_MODE:-false}
       RETENTION_MINUTES: ${RETENTION_MINUTES:-60}
+      FRAMES_DIR: /data/frames
     volumes:
       - frames:/data/frames
     ports:

@@ -8,7 +8,7 @@
 | ----- | --------------------------------------------------- | ------ |
 | 0     | Foundation & tracking                               | ✅     |
 | 1     | Vision core (offline)                               | ✅     |
-| 2     | Multimedia database & search                        | ⬜     |
+| 2     | Multimedia database & search                        | 🟨     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ⬜     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
 | 5     | Web dashboard                                       | ⬜     |
@@ -24,9 +24,9 @@ Phase 1 is complete (tag `phase-1`, pushed): `make verify PHASE=1` passes with a
 
 ## Next up (in order)
 
-1. P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector `vector(512)`, tsvector) + migration runner. The `frames` columns map to the `/analyze` response (`docs/services/vision.md` → Inputs, outputs): `phash` (16-char hex), `quality`, `ocr.text`/`mean_confidence`, `objects`, `embedding`.
-2. P2-T02 Storage module (frame + thumbnail files on the `frames` volume).
-3. P2-T03 Ingest service (frame → `POST /analyze` with the last K hashes → keep/drop → store).
+1. P2-T02 Storage module (frame + thumbnail files on the `frames` volume, `sharp` 320 px thumbs, atomic tmp+rename) + `apps/api/scripts/check-storage.js` run in the api container.
+2. P2-T03 Ingest service (frame → `POST /analyze` with the last 20 kept hashes of the session → keep/drop → store, idempotent by `content_sha256`) + host smoke `scripts/smoke/phase2.js ingest`.
+3. P2-T04 Search by time range.
 
 ## Blockers / needs user
 
@@ -42,6 +42,7 @@ Phase 1 is complete (tag `phase-1`, pushed): `make verify PHASE=1` passes with a
 - Vision timings (p50): kept frame 210–1217 ms (OCR 350–980 ms dominates), rejected frame ~1 ms. At ~1 fps the Phase 3 sampler must drop frames while vision is busy (P3-T04).
 - Thresholds were calibrated on synthetic fixtures; Phase 9 recalibrates with real phone footage.
 - Docker Desktop VM has 7.7 GB RAM total; the vision container idles at ~0.6 GB (cap 6 GB).
+- Rebuild only what changed: `docker compose build api && docker compose up -d --no-deps api`. `docker compose up --build api` also rebuilds vision (D-029). Vision base image is now pinned by digest.
 - MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead. MediaMTX in use: v1.21.2 (image `latest`); pin the tag in Phase 3.
 
 ## Last session
@@ -77,7 +78,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 2 — Multimedia database & search
 
-- [ ] P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector, tsvector) + runner — verify: `make verify PHASE=2`
+- [x] P2-T01 SQL migrations (sessions, frames, qa_log, alerts; pgvector, tsvector) + runner — verify: `make verify PHASE=2`
 - [ ] P2-T02 Storage module (frame + thumbnail files) — verify: files written/read
 - [ ] P2-T03 Ingest service (frame → vision → keep/drop → store, idempotent) — verify: fixtures ingested, duplicates dropped
 - [ ] P2-T04 Search by time range — verify: expected frames returned

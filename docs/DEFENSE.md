@@ -22,7 +22,13 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Is there face recognition?** No. YOLO only detects the generic class "person" among 80 COCO classes; there is no face model and nothing identifies anyone.
   - **Why is the service stateless?** The caller passes the last kept hashes. The service restarts safely, holds no data, and Phase 2's database is the single source of truth.
   - **How did you check it works without unit tests?** `check_fixtures.py` runs every stage on fixtures whose correct result is written in `fixtures/expected.json` (blurry, dark, duplicate, EN/FR signs, a bus, a flower) and fails with exit code 1 if anything is off; `make verify PHASE=1` runs it. Limit: fixtures are synthetic, real footage is evaluated in Phase 9.
-- Database & search: _(Phase 2)_
+- Database & search (details: `docs/services/database.md`):
+  - **Why no ORM?** Every query is plain SQL in the code, so I can show and explain exactly what runs. An ORM hides the SQL and adds a library to learn; the schema is small (4 tables).
+  - **How is the schema created and updated?** Numbered `.sql` migration files. The API runs the ones not yet listed in `schema_migrations` at startup, each in a transaction and under an advisory lock. Old files are never edited; a change is a new file.
+  - **What is a generated tsvector column?** Postgres turns `ocr_text` into a list of normalised words and keeps it up to date by itself. A GIN index on it makes "which frames contain the word _sortie_" fast.
+  - **Why the `simple` text config and not English/French?** Signs mix both languages; a stemmer for one language damages words of the other. `simple` only lower-cases and splits, which is predictable for short sign text.
+  - **Why HNSW with cosine distance?** CLIP vectors are compared by angle (cosine). HNSW is a graph index that finds near neighbours without scanning every row and, unlike IVFFlat, needs no training on existing data, so it works from the first frame.
+  - **Why is the embedding column `vector(512)`?** The CLIP ViT-B-32 image and multilingual text models both output 512 numbers in the same space, so a text question can be compared directly with stored frames.
 - Streaming: _(Phase 3)_
 - Mobile: _(Phase 4, 7)_
 - Dashboard: _(Phase 5)_

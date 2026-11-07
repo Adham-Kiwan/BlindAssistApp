@@ -79,9 +79,43 @@ verify_phase_1() {
   fi
 }
 
+sql() { # run one query in the postgres container, print bare values (no headers)
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$1"' _ "$1" 2>/dev/null
+}
+
+check_sql() { # description query expected-output
+  got="$(sql "$2")"
+  if [ "$got" = "$3" ]; then pass "$1"; else fail "$1 (expected '$3', got '$got')"; fi
+}
+
+verify_phase_2() {
+  verify_phase_1
+  echo "== Phase 2: database & search =="
+  for f in apps/api/migrations/001_sessions.sql apps/api/migrations/002_frames.sql \
+    apps/api/migrations/003_qa_log.sql apps/api/migrations/004_alerts.sql \
+    apps/api/src/db/migrate.js docs/services/database.md; do check_file "$f"; done
+
+  if ! docker info >/dev/null 2>&1 || [ -z "$(docker compose ps -q api 2>/dev/null)" ]; then
+    skip "api container not running (run: make up) — database checks not executed"
+    return
+  fi
+
+  # P2-T01: the API ran every migration at startup.
+  check_sql "4 migrations recorded" "SELECT count(*) FROM schema_migrations" "4"
+  check_sql "tables sessions/frames/qa_log/alerts exist" \
+    "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename IN ('sessions','frames','qa_log','alerts')" "4"
+  check_sql "frames.embedding has an HNSW cosine index" \
+    "SELECT count(*) FROM pg_indexes WHERE indexname='frames_embedding_hnsw' AND indexdef LIKE '%hnsw%vector_cosine_ops%'" "1"
+  check_sql "frames.tsv is a generated column" \
+    "SELECT is_generated FROM information_schema.columns WHERE table_name='frames' AND column_name='tsv'" "ALWAYS"
+  check_sql "frames.content_sha256 is UNIQUE" \
+    "SELECT count(*) FROM pg_indexes WHERE tablename='frames' AND indexdef LIKE 'CREATE UNIQUE INDEX%(content_sha256)'" "1"
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
+  2) verify_phase_2 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 
