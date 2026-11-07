@@ -1,0 +1,70 @@
+<!doctype html>
+<!--
+  Browser webcam publisher (P3-T02, D-037, D-040). A developer tool and backup demo source:
+  it sends the laptop webcam to MediaMTX with WebRTC (WHIP), like the phone app will in Phase 4.
+  Open it at http://localhost:3000/dev/publish (the camera only works on localhost or HTTPS).
+  No secret is written here: you type the publish password from .env into the form.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Webcam publisher</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 16px;
+        background: #fff;
+        color: #111;
+      }
+      label {
+        display: block;
+        margin: 8px 0 2px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px;
+        font-size: 1rem;
+      }
+      button {
+        margin: 12px 8px 12px 0;
+        padding: 8px 20px;
+        font-size: 1rem;
+      }
+      video {
+        width: 100%;
+        background: #000;
+        aspect-ratio: 4 / 3;
+      }
+      #status {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Webcam publisher</h1>
+    <p>
+      Sends this computer's webcam to MediaMTX (path <code>live</code>). Watch it at
+      <code>http://localhost:8889/live/</code>.
+    </p>
+
+    <form id="form">
+      <label for="whipUrl">WHIP URL</label>
+      <input id="whipUrl" type="url" required />
+      <label for="user">Publish user (PUBLISH_USER in .env)</label>
+      <input id="user" type="text" value="phone" autocomplete="username" required />
+      <label for="pass">Publish password (PUBLISH_PASS in .env)</label>
+      <input id="pass" type="password" autocomplete="current-password" required />
+      <button id="start" type="submit">Start</button>
+      <button id="stop" type="button" disabled>Stop</button>
+    </form>
+
+    <p>Status: <span id="status" aria-live="polite">idle</span></p>
+    <video id="preview" autoplay muted playsinline></video>
+
+    <script type="module" src="publish.js"></script>
+  </body>
+</html>

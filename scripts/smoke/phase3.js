@@ -1,5 +1,5 @@
 // Phase 3 smoke check, run on the host against the running containers:
-//   node scripts/smoke/phase3.js [section]      (sections: mediamtx)
+//   node scripts/smoke/phase3.js [section]      (sections: mediamtx, publisher)
 // Needs ffmpeg + ffprobe on the host (brew install ffmpeg): they play the role of the phone by
 // publishing a test video to MediaMTX over RTSP. The real browser/phone path (WebRTC/WHIP) is
 // checked by hand once (see docs/services/streaming.md → "How to test it by hand").
@@ -17,6 +17,7 @@ const PUBLISH_PASS = process.env.PUBLISH_PASS ?? 'change-me';
 const MEDIAMTX_HOST = process.env.MEDIAMTX_HOST ?? 'localhost';
 const RTSP = `rtsp://${MEDIAMTX_HOST}:8554`;
 const WEBRTC = `http://${MEDIAMTX_HOST}:8889`;
+const API = process.env.API_URL ?? 'http://localhost:3000';
 
 let failed = false;
 function check(ok, message) {
@@ -187,7 +188,60 @@ async function sectionMediamtx() {
   );
 }
 
-const SECTIONS = { mediamtx: sectionMediamtx };
+/**
+ * P3-T02: the browser publisher page. The real webcam → WHIP → WHEP path needs a camera and a person,
+ * so it is checked by hand (docs/services/streaming.md); here we check everything around it.
+ */
+async function sectionPublisher() {
+  console.log('== publisher ==');
+  const page = await fetch(`${API}/dev/publish`);
+  const html = await page.text();
+  check(
+    page.ok && /text\/html/.test(page.headers.get('content-type') ?? ''),
+    `GET /dev/publish → HTML page (${page.status})`,
+  );
+  check(/src="publish\.js"/.test(html), 'page loads publish.js');
+
+  const script = await fetch(`${API}/dev/publish.js`);
+  const js = await script.text();
+  check(
+    script.ok && /javascript/.test(script.headers.get('content-type') ?? ''),
+    `GET /dev/publish.js → JavaScript (${script.status})`,
+  );
+  check(
+    /\/live\/whip/.test(js) && /application\/sdp/.test(js),
+    'script POSTs an SDP offer to /live/whip',
+  );
+
+  // D-040: the secret is typed by the developer, never served (anyone on the LAN can open the page).
+  check(
+    !html.includes(PUBLISH_PASS) && !js.includes(PUBLISH_PASS),
+    'page and script do not contain PUBLISH_PASS',
+  );
+
+  // The page (origin :3000) calls MediaMTX (:8889) with an Authorization header, so the browser first
+  // asks MediaMTX for permission (CORS preflight). Without these answers the browser blocks the POST.
+  const preflight = await fetch(`${WEBRTC}/live/whip`, {
+    method: 'OPTIONS',
+    headers: {
+      origin: 'http://localhost:3000',
+      'access-control-request-method': 'POST',
+      'access-control-request-headers': 'authorization, content-type',
+    },
+  });
+  const allowOrigin = preflight.headers.get('access-control-allow-origin') ?? '';
+  const allowHeaders = (preflight.headers.get('access-control-allow-headers') ?? '').toLowerCase();
+  check(
+    preflight.status < 300 && (allowOrigin === '*' || allowOrigin === 'http://localhost:3000'),
+    `WHIP CORS preflight from the API origin → allowed (${preflight.status}, allow-origin "${allowOrigin}")`,
+  );
+  check(
+    allowHeaders.includes('authorization') && allowHeaders.includes('content-type'),
+    `WHIP CORS preflight allows Authorization + Content-Type headers ("${allowHeaders}")`,
+  );
+}
+
+const SECTIONS = { mediamtx: sectionMediamtx, publisher: sectionPublisher };
 
 const wanted = process.argv[2] ? [process.argv[2]] : Object.keys(SECTIONS);
 for (const name of wanted) {

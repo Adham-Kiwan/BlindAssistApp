@@ -20,13 +20,13 @@
 
 ## Current focus
 
-Phase 3 (streaming & live pipeline) is in progress; the plan was agreed with the user on 2026-11-07 (decisions D-035…D-039; full task breakdown in `docs/PLAN.md` Phase 3 + the task list below). P3-T01 done: MediaMTX pinned to 1.21.2, single path `live`, publish needs `.env` credentials, read open on the LAN, WebRTC UDP+TCP 8189, `LAN_IP` announced. `make verify PHASE=3`: 279 PASS, 0 FAIL/SKIP.
+Phase 3 (streaming & live pipeline) is in progress; the plan was agreed with the user on 2026-11-07 (decisions D-035…D-040; full task breakdown in `docs/PLAN.md` Phase 3 + the task list below). P3-T01 done (MediaMTX 1.21.2, path `live`, publish creds, UDP+TCP 8189, `LAN_IP`). P3-T02 done: browser webcam publisher at `http://localhost:3000/dev/publish` (WHIP, password typed by the developer, H264 preferred, D-040). `make verify PHASE=3`: 289 PASS, 0 FAIL/SKIP.
 
 ## Next up (in order)
 
-1. P3-T02 Browser webcam publisher page: static `apps/api/public/dev/publish.{html,js}` served by Express at `/dev/publish` (WHIP, 640×480/15 fps, no audio). Verify by hand: webcam visible at `http://localhost:8889/live/`; record it in SESSION_LOG.
-2. P3-T03 ffmpeg sampler in the API (D-037): ffmpeg in the API image, `apps/api/src/stream/`, `GET /api/stream`, smoke section `sampler` (fixture slideshow published with host ffmpeg).
-3. P3-T04 Resilience (D-038: latest-frame slot, backoff, eco mode, `POST /api/stream/settings`).
+1. P3-T03 ffmpeg sampler in the API (D-037): ffmpeg in the API image, `apps/api/src/stream/`, `GET /api/stream`, smoke section `sampler` (fixture slideshow published with host ffmpeg).
+2. P3-T04 Resilience (D-038: latest-frame slot, backoff, eco mode, `POST /api/stream/settings`).
+3. P3-T05 WebSocket events (`ws` at `/ws`, D-039).
 
 ## Blockers / needs user
 
@@ -47,6 +47,7 @@ Phase 3 (streaming & live pipeline) is in progress; the plan was agreed with the
 - MediaMTX control API (9997) answers localhost only (401 from the host); verify probes the WebRTC port 8889 instead. MediaMTX pinned to 1.21.2 (D-035).
 - Phase 3 smoke checks need **ffmpeg/ffprobe on the Mac** (`brew install ffmpeg`, already installed). They publish over RTSP with the `.env` credentials (`PUBLISH_USER`/`PUBLISH_PASS`, read with `process.loadEnvFile`).
 - MediaMTX env overrides (`MTX_AUTHINTERNALUSERS_1_USER/_PASS`, `MTX_WEBRTCADDITIONALHOSTS`) are confirmed working on 1.21.2; an empty `LAN_IP` still starts fine.
+- Real-browser WebRTC can be tested without a person: headless Brave with `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --remote-debugging-port=9333`, driven over the DevTools protocol (Node's built-in `WebSocket`). Used for P3-T02; a glance with the real webcam is still nice before the demo.
 - Fake SDP probes: refused auth is always 401; with auth passed MediaMTX answers 400 or 406 depending on how far it parses the fake SDP — the smoke treats "4xx but not 401" as "past auth".
 
 ## Last session
@@ -95,7 +96,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 ## Phase 3 — Streaming server & live pipeline
 
 - [x] P3-T01 MediaMTX config (pinned 1.21.2, path `live`, publish creds via `MTX_…` env, open read, UDP+TCP 8189, `LAN_IP`, D-035/D-036) — verify: smoke `mediamtx` 14/14 (bad/missing/placeholder creds → 401, other path refused, `.env` creds → ffprobe reads h264 640×480 without creds, WHIP 401 vs past-auth, WHEP open, player page) + `make verify PHASE=3` (279 PASS)
-- [ ] P3-T02 Browser webcam publisher page (dev tool/backup demo) — verify: stream visible
+- [x] P3-T02 Browser webcam publisher page (`/dev/publish`, WHIP, D-040) — verify: headless Brave + fake camera → status `connected`, RTSP ffprobe `h264,640,480`, WHEP player `<video>` 640×480 playing, Stop → 404, wrong password → 401 message; smoke `publisher` 7/7 (page served, no secret, CORS preflight) + `make verify PHASE=3` (289 PASS)
 - [ ] P3-T03 ffmpeg sampler in API (RTSP → ~1 fps JPEG → ingest) — verify: frames appear in DB
 - [ ] P3-T04 Resilience: reconnect, drop frames when vision busy, eco mode — verify: kill/restart stream
 - [ ] P3-T05 WebSocket events (`stream_status`, `frame_stored`) — verify: events received

@@ -22,6 +22,11 @@ export default [
     languageOptions: { globals: globals.node },
   },
   {
+    // The API's static dev pages (e.g. /dev/publish) run in the browser, not in Node.
+    files: ['apps/api/public/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // Dashboard code runs in the browser. The react plugin only teaches ESLint that JSX uses imports.
     files: ['apps/web/**/*.{js,jsx}'],
     languageOptions: { globals: globals.browser },

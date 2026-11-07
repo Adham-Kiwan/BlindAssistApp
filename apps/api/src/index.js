@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { healthSchema } from '@blindassist/shared';
 import { config } from './config.js';
@@ -17,6 +18,10 @@ app.use(express.json({ limit: '100kb' })); // JSON bodies are small; images come
 app.get('/health', (_req, res) => {
   res.json(healthSchema.parse({ service: 'api', status: 'ok' }));
 });
+
+// Dev tools as plain static files (P3-T02, D-037): /dev/publish → public/dev/publish.html.
+const devDir = fileURLToPath(new URL('../public/dev', import.meta.url));
+app.use('/dev', express.static(devDir, { extensions: ['html'] }));
 
 app.use('/api/sessions', sessionsRouter);
 app.use('/api/frames', framesRouter);

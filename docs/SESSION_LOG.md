@@ -60,3 +60,13 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Surprise: a fake SDP with correct WHIP creds returns 406 ("no valid tracks") or 400 depending on line endings; the check is now "any 4xx except 401".
 - `make verify PHASE=3`: 279 PASS, 0 FAIL/SKIP.
 - Next: P3-T02 browser webcam publisher page (manual WHEP check needs the user's webcam).
+
+## 2026-11-07 — Session 5: P3-T02 browser webcam publisher
+
+- Logged D-040 (password typed into the page, never served; non-trickle ICE + `DELETE` on Stop; H264 preferred; localhost only because of the camera's secure-context rule).
+- Built `apps/api/public/dev/publish.html` + `publish.js`, served by Express at `/dev` (`express.static`, `extensions: ['html']`); browser globals for that folder in `eslint.config.js`.
+- New smoke section `publisher` (7/7): page + script served, `PUBLISH_PASS` not in either, WHIP CORS preflight from `http://localhost:3000` allowed with `Authorization` + `Content-Type`. Added to `verify_phase_3`.
+- Stream-visible check, done with headless Brave + Chromium fake camera over the DevTools protocol instead of a person at the webcam: status `connected`; `ffprobe rtsp://localhost:8554/live` → `h264,640,480`; MediaMTX's WHEP player `<video>` 640×480 with its time advancing; Stop → RTSP 404; wrong password → "wrong publish user or password (401)". Real-webcam glance not done (steps in `docs/services/streaming.md` → "How to test it by hand").
+- Docs: streaming.md (publisher sequence diagram, file rows, hand-test steps, two known limits), +5 Streaming DEFENSE answers.
+- `make verify PHASE=3`: 289 PASS, 0 FAIL/SKIP.
+- Next: P3-T03 ffmpeg sampler in the API.
