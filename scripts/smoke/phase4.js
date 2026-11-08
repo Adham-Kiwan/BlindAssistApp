@@ -5,7 +5,7 @@
 // part is skipped on a fresh clone.
 // Exit code 1 = at least one check failed.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 const MOBILE_DIR = path.resolve('apps/mobile');
@@ -100,7 +100,31 @@ function checkGeneratedProject() {
   check(pods.includes('JitsiWebRTC'), 'pods include the WebRTC engine (JitsiWebRTC)');
 }
 
+/** D-045: the publish password is typed on the phone, so it must never be in the app's source. */
+function checkNoPasswordInSource() {
+  try {
+    process.loadEnvFile(path.resolve('.env'));
+  } catch {
+    console.log('  SKIP  publish password not in the app source (no .env yet)');
+    return;
+  }
+  const password = process.env.PUBLISH_PASS;
+  if (!password) {
+    console.log('  SKIP  publish password not in the app source (PUBLISH_PASS is empty)');
+    return;
+  }
+  const sourceDir = path.join(MOBILE_DIR, 'src');
+  const sources = readdirSync(sourceDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name));
+  const leaked = [path.join(MOBILE_DIR, 'App.js'), ...sources].filter((file) =>
+    readFileSync(file, 'utf8').includes(password),
+  );
+  check(leaked.length === 0, `publish password not in the app source ${leaked.join(' ')}`.trim());
+}
+
 console.log('== Phase 4: native configuration ==');
 checkPredictedConfig();
 checkGeneratedProject();
+checkNoPasswordInSource();
 process.exit(failed ? 1 : 0);

@@ -25,6 +25,22 @@ export function rtspUrl(path, user = PUBLISH_USER, pass = PUBLISH_PASS) {
   return `rtsp://${auth}${MEDIAMTX_HOST}:8554/${path}`;
 }
 
+/** Run ffprobe on a stream; returns "codec,width,height" or '' when the stream cannot be read. */
+export function probe(url) {
+  return new Promise((resolve) => {
+    const args = ['-v', 'error', '-rtsp_transport', 'tcp', '-select_streams', 'v:0'];
+    args.push('-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', url);
+    const child = spawn('ffprobe', args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    child.stdout.on('data', (chunk) => (out += chunk));
+    const timer = setTimeout(() => child.kill('SIGKILL'), 8000);
+    child.on('exit', () => {
+      clearTimeout(timer);
+      resolve(out.trim());
+    });
+  });
+}
+
 /**
  * Start ffmpeg publishing to MediaMTX over RTSP (this is what the phone does, minus WebRTC).
  * `input` = ffmpeg input arguments; the default is a moving test pattern.

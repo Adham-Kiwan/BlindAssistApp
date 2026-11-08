@@ -158,3 +158,13 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: `expo run:ios --device` Build Succeeded with 0 errors; `devicectl` shows the app installed and running; Metro served the bundle; user confirmed "BlindAssist / WebRTC OK: 5 devices"; `ios-check.sh` FAIL before the G3 import, 7/7 after; `make verify PHASE=4`: 432 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Not checked: no video has been sent from the phone yet (P4-T04, P4-T05). Renewing the profile after it expires has not been tried; the profile expires 2026-11-15.
 - Next: P4-T04 WHIP client.
+
+## 2026-11-08 — Session 14: P4-T04 WHIP client
+
+- Planned P4-T04 (plan approved). `apps/mobile/src/whip.js` does offer → POST → answer and `stop()`; `App.js` is a temporary test form that saves nothing (D-050). JavaScript only, so no Xcode rebuild.
+- Differences from the browser page: React Native's `URL` glues a relative `Location` onto the base, so the session address is built by hand; the POST has a 10 s timeout for a wrong or stale Mac address.
+- Bug found on the phone: the library announces `closed` just after `peer.close()`, which replaced the error message on screen. Fixed: `whip.js` stops reporting states once it closes the connection itself.
+- `ffprobe` helper moved from `phase3.js` to `streamHelpers.js`, new `scripts/smoke/phase4-stream.js`, and `phase4.js` now fails if the real password is in the app source.
+- Verified: the first phone run failed one check because Stop was tapped 106 s after Start, after the script stopped waiting (the logs show Stop itself worked). The unchanged script then passed on the second run: live, session opened, h264 480×640, frames 714 → 724 in 10 s, offline after Stop. The saved frame is upright. Wrong password and wrong address showed the right messages. Password check FAILs when planted. `make verify PHASE=4`: 435 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Not checked: the stream has not been watched through WHEP in a browser yet, and the camera's 15 fps has not been measured (both P4-T05 or the phase acceptance).
+- Next: P4-T05 camera, reconnect, status UI, settings screen.

@@ -309,6 +309,9 @@ verify_phase_4() {
 
   # P4-T03: bundle ID, Team ID, permission strings, local-network rules, WebRTC pods (D-045, D-048).
   check_file scripts/smoke/phase4.js
+  # P4-T04: the WHIP client and the check that needs a person at the phone (not run here).
+  check_file apps/mobile/src/whip.js
+  check_file scripts/smoke/phase4-stream.js
   if [ -d apps/mobile/node_modules ]; then
     if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && node scripts/smoke/phase4.js); then
       pass "native configuration (scripts/smoke/phase4.js)"

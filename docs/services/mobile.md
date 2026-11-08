@@ -1,6 +1,6 @@
 # Mobile app (`apps/mobile`)
 
-> Status: the app compiles and runs on the iPhone (P4-T06). It still shows one placeholder screen, which also proves the WebRTC library works on the phone. The WHIP client is P4-T04, the camera P4-T05. P4-T08 completes this document.
+> Status: the app runs on the iPhone (P4-T06) and has a WHIP client (P4-T04), driven by a temporary test screen. The real camera screen, reconnect and saved settings are P4-T05. P4-T08 completes this document.
 
 ## What it does (2–3 sentences)
 
@@ -17,20 +17,26 @@ flowchart LR
 
 ## Main flow (sequence diagram)
 
-What happens today when the app starts:
+What happens when Start is tapped on the test screen:
 
 ```mermaid
 sequenceDiagram
-  participant iOS
-  participant Index as index.js
   participant App as App.js
+  participant Whip as src/whip.js
   participant RTC as react-native-webrtc
-  iOS->>Index: load the JavaScript bundle
-  Index->>App: registerRootComponent(App)
-  App-->>iOS: draw the "BlindAssist" screen
-  App->>RTC: enumerateDevices()
-  RTC-->>App: list of devices
-  App-->>iOS: show "WebRTC OK: N devices"
+  participant M as MediaMTX
+  App->>RTC: getUserMedia (rear camera, no audio)
+  RTC-->>App: video track
+  App->>Whip: publishWhip(url, user, password, track)
+  Whip->>RTC: addTransceiver (sendonly), H264 first
+  Whip->>RTC: createOffer + setLocalDescription
+  RTC-->>Whip: ICE gathering complete (max 3 s)
+  Whip->>M: POST /live/whip (SDP offer, Basic auth)
+  M-->>Whip: 201 SDP answer + Location
+  Whip->>RTC: setRemoteDescription(answer)
+  RTC->>M: video packets on port 8189
+  App->>Whip: stop()
+  Whip->>M: DELETE session
 ```
 
 ## File-by-file walkthrough
@@ -38,7 +44,8 @@ sequenceDiagram
 | File                            | Job                                | Key idea                                                                                                                                                                                        |
 | ------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/mobile/index.js`          | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                     |
-| `apps/mobile/App.js`            | The one screen                     | A placeholder that proves the app starts and that WebRTC's native code answers: it lists the devices without opening the camera. P4-T05 replaces it.                                            |
+| `apps/mobile/App.js`            | Temporary test screen              | Fields for the Mac address, user and password, plus Start and Stop. Opens the rear camera and calls the WHIP client. Nothing typed is saved (D-050). P4-T05 replaces it.                        |
+| `apps/mobile/src/whip.js`       | WHIP client                        | `publishWhip()` does the offer → POST → answer exchange and returns `stop()`. It never opens the camera, so a reconnect can reuse the same track.                                               |
 | `apps/mobile/app.json`          | Expo's description of the app      | Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. `expo prebuild` turns this file into the Xcode project (see "Native setup").                                   |
 | `apps/mobile/package.json`      | Dependencies and scripts           | Expo SDK 57 (D-047). It has no `"type": "module"`, unlike the repo root, because Expo's config tooling expects CommonJS there; the app source still uses `import`. Android/web scripts removed. |
 | `apps/mobile/package-lock.json` | Exact installed versions           | The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard's.                                                                        |
@@ -78,11 +85,22 @@ Settings in the generated `Info.plist`:
 
 ## Algorithms explained simply
 
-None yet. The WHIP exchange and reconnect logic will be explained here (P4-T04, P4-T05).
+**WHIP.** WebRTC needs both sides to swap a description of the call (SDP: codecs, network addresses) before any video moves, but it does not say how. WHIP is the simplest answer: one HTTP POST carries our description and the reply carries MediaMTX's. After that, video travels directly on port 8189 and HTTP is only used again to end the session with `DELETE`.
+
+**Non-trickle ICE.** ICE is how each side lists the network addresses it can be reached on. Finding them takes a moment. We wait until the list is complete, at most 3 s, so a single POST contains everything and no follow-up messages are needed. On a home network the list is short, so this wait is small.
+
+**Why the session address is built by hand.** MediaMTX can answer with a relative `Location` such as `/live/whip/<id>`. React Native's `URL` class glues that onto the base and produces `/live/whip/live/whip/<id>`, so `whip.js` joins the `scheme://host:port` part to it itself (D-050).
+
+Reconnect logic will be explained here in P4-T05.
 
 ## Inputs, outputs, config
 
-None yet. The server address and publish password will come from an in-app settings screen, stored with `expo-secure-store` (D-045).
+| Item                   | Where it comes from                          | Notes                                                                                                |
+| ---------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Mac address            | Typed on the test screen                     | The value of `LAN_IP`, from `scripts/lan-ip.sh`.                                                     |
+| Publish user, password | Typed on the test screen                     | `PUBLISH_USER` and `PUBLISH_PASS` in `.env`. Not saved yet; P4-T05 uses `expo-secure-store` (D-045). |
+| WHIP address (built)   | `http://<address>:8889/live/whip`            | Port and path are fixed (D-035).                                                                     |
+| Output                 | H264 video to MediaMTX path `live`, no audio | The API's sampler reads it over RTSP.                                                                |
 
 ## How to run and check it
 
@@ -105,7 +123,15 @@ To build, install and open the app on the iPhone (plugged into the Mac, unlocked
 npx expo run:ios --device 00008030-0005348102DB402E   # the iPhone's UDID; skips the device picker
 ```
 
-The expected screen is "BlindAssist" and "WebRTC OK: N devices" (5 on the iPhone 11). The command stays running as the JavaScript server (Metro).
+The expected screen is "BlindAssist" with the three fields and Start/Stop. The command stays running as the JavaScript server (Metro). When only JavaScript changed, `npx expo start --dev-client` is enough and no rebuild is needed.
+
+To check that the phone's video reaches the server, with Docker running, run this from the repo root and tap Start, then Stop, when it asks:
+
+```bash
+node scripts/smoke/phase4-stream.js
+```
+
+It needs a person at the phone, so `make verify` does not run it. It checks that the sampler goes live, MediaMTX carries H264, frames keep arriving, and the stream goes offline after Stop. It also saves one frame and prints where.
 
 ## Signing on a free Apple account
 

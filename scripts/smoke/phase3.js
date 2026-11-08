@@ -4,7 +4,7 @@
 // publishing a test video to MediaMTX over RTSP. The real browser/phone path (WebRTC/WHIP) is
 // checked by hand once (see docs/services/streaming.md → "How to test it by hand").
 // Exit code 1 = at least one check failed.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { frameSchema, sessionSchema } from '@blindassist/shared';
 import {
@@ -18,6 +18,7 @@ import {
   openEvents,
   outstanding,
   postSettings,
+  probe,
   rotatingSignInput,
   rtspUrl,
   sleep,
@@ -34,22 +35,6 @@ let failed = false;
 function check(ok, message) {
   console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${message}`);
   if (!ok) failed = true;
-}
-
-/** Run ffprobe on a stream; returns "codec,width,height" or '' when the stream cannot be read. */
-function probe(url) {
-  return new Promise((resolve) => {
-    const args = ['-v', 'error', '-rtsp_transport', 'tcp', '-select_streams', 'v:0'];
-    args.push('-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', url);
-    const child = spawn('ffprobe', args, { stdio: ['ignore', 'pipe', 'ignore'] });
-    let out = '';
-    child.stdout.on('data', (chunk) => (out += chunk));
-    const timer = setTimeout(() => child.kill('SIGKILL'), 8000);
-    child.on('exit', () => {
-      clearTimeout(timer);
-      resolve(out.trim());
-    });
-  });
 }
 
 /** Keep probing until the stream is readable (MediaMTX needs a moment after the publisher starts). */
