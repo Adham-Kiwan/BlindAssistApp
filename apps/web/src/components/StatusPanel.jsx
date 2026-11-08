@@ -1,51 +1,11 @@
-import { useEffect, useState } from 'react';
 import { providerStatusSchema, sessionSchema } from '@blindassist/shared';
-import { apiGet } from '../api/client.js';
 import { medianDelayMs, totalStoredFrames } from '../api/liveStats.js';
+import { useLoadedValue } from '../api/useLoadedValue.js';
 import Panel from './Panel.jsx';
 
 const NOTHING = '—'; // shown instead of a number that is unknown or out of date
 const RELOAD_SESSIONS_MS = 10000; // retention and deletes change the total without sending an event
 const sessionListSchema = sessionSchema.array();
-
-/**
- * Load one API value while the socket is up.
- * @param {string} path
- * @param {{ parse: (value: unknown) => any }} schema
- * @param {boolean} active  false = do not load (the socket is down)
- * @param {number | undefined} reloadKey  a new value loads again at once
- * @param {number} [everyMs]  also load again on this timer
- */
-function useLoadedValue(path, schema, active, reloadKey, everyMs) {
-  const [value, setValue] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!active) return undefined;
-    let current = true; // a reply that arrives after a newer request started is ignored
-    function load() {
-      apiGet(path, schema)
-        .then((reply) => {
-          if (!current) return;
-          setValue(reply);
-          setError(null);
-        })
-        .catch((failure) => {
-          if (!current) return;
-          setValue(null); // an old number must not stay on screen as if it were current
-          setError(failure.message);
-        });
-    }
-    load();
-    const timer = everyMs ? setInterval(load, everyMs) : undefined;
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [path, schema, active, reloadKey, everyMs]);
-
-  return { value, error };
-}
 
 /**
  * The status box: stream state, measured fps, frames stored, pipeline delay and AI provider (D-056).

@@ -225,3 +225,11 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: `docs/services/web.md` (files, algorithms, limits), +4 DEFENSE answers, D-056.
 - Verified: `scripts/smoke/phase5.js` 61/61 in headless Brave, FAILs on the three planted faults; `VLM_PROVIDER=gemini` shows on the page, `banana` stops the API at startup; the user confirmed the panel with the iPhone; `make verify PHASE=5`: 537 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
 - Next: P5-T04 frame timeline.
+
+## 2026-11-08 — Session 21: P5-T04 frame timeline
+
+- P5-T04: new `apps/web/src/components/Timeline.jsx`, `FrameRow.jsx`, `apps/web/src/api/frameChips.js`; `useLoadedValue` moved out of `StatusPanel.jsx` into `apps/web/src/api/useLoadedValue.js`, unchanged. No API or schema change. The list is always the reply of `GET /api/search/time?limit=50`; it reloads on connect, on each `frame_stored` and every 10 s (D-057).
+- Smoke problems found and fixed: the slideshow ended too soon for the fps wait, so it now has five scenes (limits unchanged); the wait after an API restart threw while the API was starting; the planted fault "loads while the socket is down" passed at first, so the page is now held offline for 11 s, longer than the timer; a stream that had already ended left its session behind, which made the Phase 2 hybrid order check FAIL on one `make verify`, so the session id is now kept while the stream runs.
+- Docs: `docs/services/web.md` (diagram, files, algorithms, limits), +4 DEFENSE answers, D-057.
+- Verified: `scripts/smoke/phase5.js` 105/105 in headless Brave, FAILs on the five planted faults; the user confirmed the timeline with the iPhone and the new diagram; `make verify PHASE=5`: 585 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
+- Next: P5-T05 search UI.

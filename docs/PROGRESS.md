@@ -20,12 +20,12 @@
 
 ## Current focus
 
-Phase 5 (web dashboard) is in progress. P5-T01 to P5-T03 are done: the page frame, the API client, the live socket, the live video and the status panel work at http://localhost:5173. Order agreed with the user: P5-T04, T05, T07, T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
+Phase 5 (web dashboard) is in progress. P5-T01 to P5-T04 are done: the page frame, the API client, the live socket, the live video, the status panel and the frame timeline work at http://localhost:5173. Order agreed with the user: P5-T05, T07, T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
 
 ## Next up (in order)
 
-1. P5-T04 timeline: reload after a reconnect, because missed `frame_stored` events are not replayed.
-2. Then P5-T05, P5-T07 (also fix `ECO_MODE`, and decide whether retention minutes can be changed at runtime), P5-T09.
+1. P5-T05 search UI (time / text / semantic, plus the filters from PLAN.md's Phase 5 paragraph). Reuse `FrameRow.jsx`, which takes the API's `Frame` shape.
+2. Then P5-T07 (also fix `ECO_MODE`, and decide whether retention minutes can be changed at runtime), P5-T09.
 
 ## Blockers / needs user
 
@@ -138,7 +138,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P5-T01 App layout + API client + WebSocket hook (D-053, D-054) — verify: `scripts/smoke/phase5.js` 25/25 in headless Brave (proxy, schema-checked `/ws`, tabs with the video column kept, `ApiError`, live/offline with no reload, `frame_stored` reaches the page, reconnect after an API restart, no console errors), FAILs against a Vite with a wrong proxy target; by-eye check with the iPhone confirmed by the user (badge followed Start/Stop, tabs switch, both Mermaid diagrams draw); `make verify PHASE=5` (495 PASS, 0 FAIL/SKIP)
 - [x] P5-T02 WHEP live view (D-055) — verify: `scripts/smoke/phase5.js` 39/39 in headless Brave (offer goes through the dashboard's address, 640 px test stream plays with time advancing, same `<video>` kept across tabs, video keeps playing through an API restart, back to waiting after the stream stops), FAILs against a Vite with a wrong `MEDIAMTX_PROXY_TARGET`; "Trying again" message seen with a broken proxy; by-eye check with the iPhone confirmed by the user (upright, tabs, Stop, Start again); `make verify PHASE=5` (512 PASS, 0 FAIL/SKIP). Not tested: watching from another device on the Wi-Fi
 - [x] P5-T03 Status panel (stream, fps, frames stored, latency, provider; `GET /api/provider`, D-056) — verify: `scripts/smoke/phase5.js` 61/61 in headless Brave (measured 1.08 fps against 1 requested, delay 1255 ms, "—" when offline or with the socket down, frames stored follows a delete with no event), FAILs when the provider is hard-coded, when frames stored is replaced by the session count, and when the session filter is removed from the delay; `VLM_PROVIDER=gemini` shows on the page and `banana` stops the API at startup; by-eye check with the iPhone confirmed by the user; `make verify PHASE=5` (537 PASS, 0 FAIL/SKIP), which now also rebuilds `api`
-- [ ] P5-T04 Frame timeline (thumbnail, time, OCR text, object chips)
+- [x] P5-T04 Frame timeline (thumbnail, time, OCR text, object chips; D-057) — verify: `scripts/smoke/phase5.js` 105/105 in headless Brave (row within 3 s of an upload, contents match `GET /api/frames/:id`, thumbnail loaded, order follows capture time, deleted frames leave with no event, rows stay with a warning while offline, a frame missed while offline appears within 3 s of reconnecting), FAILs on five planted faults (no reload on `frame_stored`, loading while the socket is down, no 10 s timer, no reload on reconnect, chips not counted); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (585 PASS, 0 FAIL/SKIP)
 - [ ] P5-T05 Search UI (time / text / semantic)
 - [ ] P5-T07 Settings (retention, eco mode, delete all); also make `ECO_MODE` in `.env` work (the API never reads it today)
 - [ ] P5-T09 Docs: `docs/services/web.md`, DEFENSE Q&A

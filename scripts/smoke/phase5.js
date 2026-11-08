@@ -3,8 +3,10 @@
 // It publishes short test streams, deletes the sessions it made, and restarts the API container twice.
 // WEB_URL points it at another dashboard (used to prove that a broken proxy makes it fail).
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import {
+  frameSchema,
   providerStatusSchema,
   sessionSchema,
   streamStatusSchema,
@@ -13,6 +15,7 @@ import {
 import { findBrowser, openPage } from './browser.js';
 import {
   API,
+  FIXTURES_DIR,
   offlineAndSettled,
   rtspUrl,
   sleep,
@@ -236,6 +239,147 @@ async function checkStatusOffline(page) {
   );
 }
 
+/** A timeline row (as a browser expression). Stays null until the frame is on the page. */
+const timelineRow = (frameId) =>
+  `document.querySelector('section[aria-label="Timeline"] [data-frame-id="${frameId}"]')`;
+const rowShown = (frameId) => `${timelineRow(frameId)} !== null`;
+const TIMELINE_NOTE = `(document.querySelector('.timeline-note')?.innerText ?? '')`;
+
+async function createSmokeSession(label) {
+  const response = await fetch(`${API}/api/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ label, source: 'smoke' }),
+  });
+  return sessionSchema.parse(await response.json()).id;
+}
+
+const deleteSession = (id) => fetch(`${API}/api/sessions/${id}`, { method: 'DELETE' });
+
+/** Upload a fixture straight to the API. Returns the frame id, or null when it was not stored. */
+async function uploadFixture(sessionId, name, capturedAt = new Date()) {
+  const form = new FormData();
+  const bytes = await readFile(`${FIXTURES_DIR}${name}.jpg`);
+  form.append('image', new Blob([bytes], { type: 'image/jpeg' }), `${name}.jpg`);
+  form.append('session_id', String(sessionId));
+  form.append('captured_at', capturedAt.toISOString());
+  const reply = await (await fetch(`${API}/api/frames`, { method: 'POST', body: form })).json();
+  // Stored by an earlier run that was stopped halfway: delete that session and run this again.
+  check(reply.status === 'stored', `${name} is stored (${reply.status})`);
+  return reply.status === 'stored' ? reply.frame_id : null;
+}
+
+async function checkFrameChips(page) {
+  const results = await page.evaluate(`(async () => {
+    const { objectChips } = await import('/src/api/frameChips.js');
+    const objects = (...labels) => labels.map((label) => ({ label }));
+    return JSON.stringify({
+      none: objectChips([]),
+      counted: objectChips(objects('person', 'bus', 'person')),
+    }); })()`);
+  check(
+    results ===
+      JSON.stringify({
+        none: [],
+        counted: [
+          { label: 'person', count: 2 },
+          { label: 'bus', count: 1 },
+        ],
+      }),
+    `objectChips counts each class once, in first-seen order (${results})`,
+  );
+}
+
+/** Compare what one row shows with what the API says about that frame. */
+async function checkRowMatchesApi(page, name, frameId) {
+  const frame = frameSchema.parse(await (await fetch(`${API}/api/frames/${frameId}`)).json());
+  const row = await page.evaluate(`(() => {
+    const row = ${timelineRow(frameId)};
+    return {
+      time: row.querySelector('time').dateTime,
+      text: row.querySelector('.frame-text').innerText,
+      chips: [...row.querySelectorAll('.chip')].map((chip) => chip.innerText),
+      src: row.querySelector('img').getAttribute('src'),
+      session: Number(row.dataset.sessionId),
+    }; })()`);
+  check(row.time === frame.captured_at, `${name}: row shows the frame's capture time`);
+  check(row.session === frame.session_id, `${name}: row shows the frame's session`);
+  check(row.src === frame.thumb_url, `${name}: row uses the frame's thumbnail`);
+  check(
+    await page.waitFor(`${timelineRow(frameId)}.querySelector('img').naturalWidth > 0`, 5),
+    `${name}: the thumbnail really loaded`,
+  );
+  check(
+    row.text === (frame.ocr_text || 'No text read'),
+    `${name}: row shows the OCR text (${JSON.stringify(row.text)})`,
+  );
+
+  // Worked out here, on its own, so a mistake in objectChips cannot hide itself.
+  const expected = {};
+  for (const { label } of frame.objects) expected[label] = (expected[label] ?? 0) + 1;
+  const wanted = Object.entries(expected).map(([label, n]) => (n > 1 ? `${label} ×${n}` : label));
+  check(
+    JSON.stringify([...row.chips].sort()) === JSON.stringify(wanted.sort()),
+    `${name}: chips match the detected objects (${row.chips.join(', ') || 'none'})`,
+  );
+  return row;
+}
+
+/** The ids of the rows on the page, top first. */
+const rowIds = (page) =>
+  page.evaluate(
+    `[...document.querySelectorAll('section[aria-label="Timeline"] [data-frame-id]')].map((row) => Number(row.dataset.frameId))`,
+  );
+
+async function checkTimeline(page) {
+  await checkFrameChips(page);
+  await page.evaluate('window.__timelineNotReloaded = true');
+  const sessionId = await createSmokeSession('phase5 timeline');
+  try {
+    const ids = {};
+    for (const name of ['bus', 'sharp_text_en', 'flower']) {
+      ids[name] = await uploadFixture(sessionId, name);
+      if (ids[name] === null) return;
+      // Well under the 10 s timer, so only the frame_stored event can have brought it this fast.
+      check(await page.waitFor(rowShown(ids[name]), 3), `${name}: row appears within 3 s`);
+    }
+    check(
+      await page.evaluate('window.__timelineNotReloaded === true'),
+      'rows arrived without a page reload',
+    );
+
+    const bus = await checkRowMatchesApi(page, 'bus', ids.bus);
+    check(
+      bus.chips.includes('bus') && bus.chips.some((chip) => chip.startsWith('person')),
+      'bus: the expected objects are on the row',
+    );
+    const sign = await checkRowMatchesApi(page, 'sharp_text_en', ids.sharp_text_en);
+    check(sign.text.includes('EXIT'), 'sharp_text_en: the sign text is on the row');
+    const flower = await checkRowMatchesApi(page, 'flower', ids.flower);
+    check(flower.text === 'No text read', 'flower: a frame with no text says so');
+
+    // Newest to arrive, but captured earliest: the order must follow the capture time.
+    const older = await uploadFixture(sessionId, 'china', new Date(Date.now() - 30000));
+    if (older === null) return;
+    check(await page.waitFor(rowShown(older), 3), 'china: row appears within 3 s');
+    const order = await rowIds(page);
+    check(
+      order.indexOf(ids.flower) < order.indexOf(ids.bus) &&
+        order.indexOf(ids.bus) < order.indexOf(older),
+      `rows follow the capture time, newest first (${order.slice(0, 5).join(', ')})`,
+    );
+    check(order.length <= 50, `the list holds at most 50 rows (${order.length})`);
+
+    await deleteSession(sessionId);
+    check(
+      await page.waitFor(`${rowShown(ids.bus)} === false && ${rowShown(older)} === false`, 15),
+      'deleted frames leave the list with no event',
+    );
+  } finally {
+    await deleteSession(sessionId); // a second delete just answers 404
+  }
+}
+
 const VIDEO = `document.querySelector('section[aria-label="Live video"] video')`;
 const VIDEO_MESSAGE = `(document.querySelector('section[aria-label="Live video"] .video-message')?.innerText ?? '')`;
 const SHOWS_WAITING = `${VIDEO_MESSAGE}.includes('Waiting for the camera')`;
@@ -305,24 +449,28 @@ async function checkVideo(page) {
 
 async function checkLiveStream(page) {
   await page.evaluate('window.__notReloaded = true');
-  const fixtures = ['bus', 'flower', 'sharp_text_en'];
+  // Five scenes: the stream must outlast the first stored frame by more than the 11 s fps wait below.
+  const fixtures = ['bus', 'flower', 'sharp_text_en', 'china', 'sharp_text_fr'];
   const publisher = startPublisher(rtspUrl('live'), slideshowInput(fixtures));
+  // Kept from while the stream runs: once it has ended, the API no longer reports its session, and a
+  // sign frame left behind makes the Phase 2 search-order checks fail on the next verify.
+  let liveSessionId = null;
   try {
     check(
       await page.waitFor(headerHas('Stream: live'), 40),
       'page turns to Stream: live by itself',
     );
+    liveSessionId = (await waitStatus((status) => status.session_id !== null, 20)).session_id;
     check(
       await page.waitFor(
-        `/opened: [1-9]/.test(document.querySelector('section[aria-label="Timeline"]').innerText)`,
+        `!!document.querySelector('section[aria-label="Timeline"] [data-session-id="${liveSessionId}"]')`,
         40,
       ),
-      'frame_stored events reach the page',
+      'a frame of the live stream appears on the timeline',
     );
     await checkStatusLive(page);
     if (SCREENSHOT) await page.screenshot(SCREENSHOT);
   } finally {
-    const { session_id: sessionId } = await streamStatus();
     await stopPublisher(publisher);
     check(await page.waitFor(headerHas('Stream: offline'), 30), 'page turns to Stream: offline');
     check(await page.evaluate('window.__notReloaded === true'), 'the page did not reload');
@@ -334,7 +482,7 @@ async function checkLiveStream(page) {
       'fps and delay return to — after the stream stops',
     );
     await waitStatus((status) => status.state === 'offline', 15);
-    if (sessionId) await fetch(`${API}/api/sessions/${sessionId}`, { method: 'DELETE' });
+    if (liveSessionId) await deleteSession(liveSessionId);
     // No event announces a delete, so only the panel's timer can bring this number back in line.
     const total = await framesInDatabase();
     check(
@@ -360,24 +508,78 @@ async function checkStatusLive(page) {
   check(hasDelay && shownDelay < 2500, `pipeline delay is under 2500 ms (${shownDelay} ms)`);
 }
 
+// While the flag is set, the page's /ws attempts go to a port where nothing listens. This keeps the
+// page offline with the API running, so a frame can be stored that the page never hears about.
+const HOLD_SOCKET = `void (window.__holdSocket = true,
+  window.WebSocket = new Proxy(window.WebSocket, {
+    construct(Real, [url, protocols]) {
+      const held = window.__holdSocket && new URL(url).pathname === '/ws';
+      return new Real(held ? 'ws://127.0.0.1:59999/' : url, protocols);
+    },
+  }))`;
+
+/** Wait until the API answers again after a restart. False when `seconds` run out. */
+async function apiAnswers(seconds) {
+  for (let i = 0; i < seconds; i++) {
+    try {
+      await streamStatus();
+      return true;
+    } catch {
+      await sleep(1000); // still starting: Docker accepts the connection and then drops it
+    }
+  }
+  return false;
+}
+
 async function checkReconnect(page) {
-  await run('docker', ['compose', 'restart', '-t', '1', 'api']);
-  // The restart can finish before the first poll, so the socket drop is checked with the page's
-  // retry state, which lasts at least the first 2 s wait.
-  const dropped = await page.waitFor(
-    `${headerHas('Socket: reconnecting')} && ${headerHas('Stream: unknown')}`,
-    20,
-  );
-  check(dropped, 'page shows Socket: reconnecting and Stream: unknown when the API goes away');
-  check(
-    await page.waitFor(`${metric('frames')} === '${NOTHING}'`, 2),
-    'frames stored shows — while the socket is down',
-  );
-  check(await page.waitFor(headerHas('Socket: connected'), 40), 'socket reconnects by itself');
-  check(
-    await page.waitFor(headerHas('Stream: offline'), 10),
-    'stream state returns after reconnect',
-  );
+  const sessionId = await createSmokeSession('phase5 reconnect');
+  try {
+    const before = await uploadFixture(sessionId, 'bus');
+    if (before === null) return;
+    check(await page.waitFor(rowShown(before), 3), 'a row is on the page before the drop');
+
+    await page.evaluate(HOLD_SOCKET);
+    await run('docker', ['compose', 'restart', '-t', '1', 'api']);
+    // The restart can finish before the first poll, so the socket drop is checked with the page's
+    // retry state, which lasts at least the first 2 s wait.
+    const dropped = await page.waitFor(
+      `${headerHas('Socket: reconnecting')} && ${headerHas('Stream: unknown')}`,
+      20,
+    );
+    check(dropped, 'page shows Socket: reconnecting and Stream: unknown when the API goes away');
+    check(
+      await page.waitFor(`${metric('frames')} === '${NOTHING}'`, 2),
+      'frames stored shows — while the socket is down',
+    );
+    check(await page.evaluate(rowShown(before)), 'timeline rows stay while the socket is down');
+    check(
+      (await page.evaluate(TIMELINE_NOTE)).includes('out of date'),
+      'timeline says its rows may be out of date',
+    );
+
+    check(await apiAnswers(40), 'the API is back while the page is still held offline');
+    const missed = await uploadFixture(sessionId, 'sharp_text_fr');
+    if (missed === null) return;
+    // Longer than the 10 s timer: a page that kept loading with the socket down would show it by now.
+    await sleep(11000);
+    check(!(await page.evaluate(rowShown(missed))), 'a frame stored meanwhile is not on the page');
+    check(await page.evaluate(rowShown(before)), 'the earlier row is still on the page');
+
+    await page.evaluate('window.__holdSocket = false');
+    check(await page.waitFor(headerHas('Socket: connected'), 40), 'socket reconnects by itself');
+    // Well under the 10 s timer, so only the reload on reconnect can have brought it this fast.
+    check(
+      await page.waitFor(rowShown(missed), 3),
+      'the frame missed while offline appears within 3 s of reconnecting',
+    );
+    check((await page.evaluate(TIMELINE_NOTE)) === '', 'the out-of-date message goes away');
+    check(
+      await page.waitFor(headerHas('Stream: offline'), 10),
+      'stream state returns after reconnect',
+    );
+  } finally {
+    await deleteSession(sessionId);
+  }
 }
 
 async function checkBrowser(browserPath) {
@@ -415,6 +617,7 @@ async function checkBrowser(browserPath) {
     );
     await checkTabs(page);
     await checkClient(page);
+    await checkTimeline(page);
     await checkVideo(page);
     await checkLiveStream(page);
     await checkReconnect(page);

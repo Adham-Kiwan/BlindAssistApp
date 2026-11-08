@@ -5,6 +5,7 @@ import Panel from './components/Panel.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
 import StatusPanel from './components/StatusPanel.jsx';
 import TabBar from './components/TabBar.jsx';
+import Timeline from './components/Timeline.jsx';
 
 const TABS = [
   { id: 'timeline', label: 'Timeline' },
@@ -48,9 +49,7 @@ export default function App() {
         <div className="column">
           <TabBar tabs={TABS} activeId={activeTab} onSelect={setActiveTab} />
           {activeTab === 'timeline' && (
-            <Panel title="Timeline">
-              <p>Frames stored since this page opened: {recentFrames.length}</p>
-            </Panel>
+            <Timeline connection={connection} latestFrameId={recentFrames[0]?.frame_id} />
           )}
           {activeTab === 'search' && (
             <Panel title="Search">
