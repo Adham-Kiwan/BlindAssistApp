@@ -208,3 +208,11 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: `scripts/smoke/phase5.js` 25/25 in headless Brave, FAILs against a Vite with a wrong proxy target; the user confirmed the badge with the iPhone, the tabs and both Mermaid diagrams; `make verify PHASE=5`: 495 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
 - Not checked: the dashboard from another device on the LAN.
 - Next: P5-T02 WHEP live view.
+
+## 2026-11-08 — Session 19: P5-T02 WHEP live view
+
+- P5-T02: new `apps/web/src/api/whep.js`, `useWhepPlayer.js`, `components/LiveVideo.jsx`. Vite forwards `/live/whep` to MediaMTX, so the browser keeps one address (D-055). The player starts on `live`, stops on `offline` and ignores `connecting` and `unknown`, so an API restart leaves the picture running.
+- Docs: `docs/services/web.md` (diagrams, files, algorithms, limits), +5 DEFENSE answers, D-055.
+- Verified: `scripts/smoke/phase5.js` 39/39 in headless Brave, FAILs against a Vite with a wrong `MEDIAMTX_PROXY_TARGET`; the "Trying again" message was seen with that broken proxy; the user confirmed the iPhone video (upright, tabs, Stop, Start again); `make verify PHASE=5`: 512 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
+- Not checked: watching from another device on the Wi-Fi; recovery from a stale `LAN_IP` on a real network.
+- Next: P5-T03 status panel.

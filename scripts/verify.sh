@@ -364,6 +364,9 @@ verify_phase_5() {
   # P5-T01: the shell, the API client, the socket hook and the service doc (D-054).
   for f in apps/web/src/api/client.js apps/web/src/api/useLiveEvents.js apps/web/src/styles.css \
     scripts/smoke/browser.js scripts/smoke/phase5.js docs/services/web.md; do check_file "$f"; done
+  # P5-T02: the video player (D-055).
+  for f in apps/web/src/api/whep.js apps/web/src/api/useWhepPlayer.js \
+    apps/web/src/components/LiveVideo.jsx; do check_file "$f"; done
   # The dashboard container must be the current code. It has no bind mount, so rebuild it first.
   docker compose build web >/dev/null 2>&1 && docker compose up -d --no-deps --wait web >/dev/null 2>&1 \
     && pass "web image rebuilt from the current code" || fail "web image did not build or start"

@@ -123,6 +123,7 @@ services:
       dockerfile: apps/web/Dockerfile
     environment:
       API_PROXY_TARGET: http://api:3000 # Vite forwards /api and /ws here (D-054)
+      MEDIAMTX_PROXY_TARGET: http://mediamtx:8889 # Vite forwards /live/whep here (D-055)
     ports:
       - '5173:5173'
     depends_on:

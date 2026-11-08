@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLiveEvents } from './api/useLiveEvents.js';
+import LiveVideo from './components/LiveVideo.jsx';
 import Panel from './components/Panel.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
 import StatusPanel from './components/StatusPanel.jsx';
@@ -33,7 +34,7 @@ export default function App() {
       <main className="layout">
         <div className="column">
           <Panel title="Live video">
-            <div className="video-placeholder">The video player comes in P5-T02.</div>
+            <LiveVideo streamState={streamState} />
           </Panel>
           <StatusPanel connection={connection} />
         </div>

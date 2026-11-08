@@ -148,6 +148,11 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why no router library?** The dashboard has three tabs on one page and no addresses to share. One piece of React state does the job and can be explained in a sentence (D-054).
   - **Why does the video column stay on the page when the tabs change?** Removing a video player from the page ends its WebRTC connection, and it would have to connect again at every tab change. Only the right side changes, so the video is never interrupted (D-054).
   - **What does the page show when it loses the server?** The socket badge says `reconnecting` and the stream says `unknown`. It does not repeat the last known state, because that could be false by then. It retries after 2, 4, 8 and then every 10 s, and the server sends a fresh status as soon as it is back.
+  - **How does the video reach the dashboard?** With WHEP: the page POSTs an offer describing what it can receive, MediaMTX answers, and the video then travels straight from MediaMTX to the browser over WebRTC on port 8189. No video code of ours touches the picture (D-001, D-055).
+  - **Why does the video keep playing when the API restarts?** The video comes from MediaMTX, not from the API. The player only stops when the API says the stream is `offline`. While the API is away the state is `unknown`, and that changes nothing. The smoke check restarts the API during a stream and checks that the video time still advances.
+  - **Why is the video muted?** The stream has no audio, because the phone never sends any. Browsers also only start a video by themselves when it is muted.
+  - **Why go through the proxy for the video if MediaMTX allows other origins?** To keep one rule: the browser only calls its own address (D-054). Only the offer, the answer and the `DELETE` pass through Vite, a few kilobytes in all. The video does not, so the proxy adds no delay to the picture.
+  - **Why does the player wait for `live` instead of asking MediaMTX directly?** The page already gets the stream state over the socket. Asking MediaMTX would mean polling and collecting 404s while nobody streams. The cost is that the video can start up to about 10 s after the phone (D-055).
 - Assistant: _(Phase 6)_
 - Bonus: _(Phase 8)_
 - Evaluation: _(Phase 9)_
