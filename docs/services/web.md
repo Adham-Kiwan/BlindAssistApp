@@ -1,10 +1,10 @@
 # Web dashboard
 
-> Status: **P5-T01 to P5-T05 and P5-T07 done** (page frame, API client, live socket, live video, status panel, timeline, search, settings). The Q&A views arrive in Phase 6 (D-053).
+> Status: **Phase 5 complete** (page frame, API client, live socket, live video, status panel, timeline, search, settings). The Q&A views arrive in P6-T13 and P6-T14 (D-053).
 
 ## What it does (2–3 sentences)
 
-The dashboard is the sighted person's view of the system: an instructor, a tester or the developer. It shows the live video, whether the stream is live and, the stored frames with a search over them, and the settings. The blind user never needs it, because the phone is the product.
+The dashboard is the sighted person's view of the system: an instructor, a tester or the developer. It shows the live video, whether the stream is live, the stored frames with a search over them, and the settings. The blind user never needs it, because the phone is the product.
 
 ## Where it sits (diagram)
 
@@ -19,6 +19,58 @@ flowchart LR
 ```
 
 The browser knows one address only. Vite serves the page and forwards the API paths and the video's signalling (D-054, D-055). Only the short offer and answer pass through Vite. The video itself goes straight from MediaMTX to the browser.
+
+## Dashboard at a glance
+
+Every fixed value in the page, and the file to open to change it.
+
+| What                                 | Value                                                        | Where                                                                    |
+| ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Page address                         | Port 5173                                                    | `apps/web/vite.config.js`                                                |
+| Paths forwarded by Vite              | `/api`, `/ws`, `/live/whep`                                  | `apps/web/vite.config.js`                                                |
+| Waits between socket or video tries  | 2, 4, 8, then 10 s; back to 2 s after a success              | `apps/web/src/api/useLiveEvents.js`, `apps/web/src/api/useWhepPlayer.js` |
+| Wait for ICE addresses               | At most 3 s                                                  | `apps/web/src/api/whep.js`                                               |
+| Video connection counted lost        | Not `connected` for 8 s, or `failed`                         | `apps/web/src/api/useWhepPlayer.js`                                      |
+| Stored-frame events held in the page | 100                                                          | `apps/web/src/api/useLiveEvents.js`                                      |
+| Fps window                           | 10 s                                                         | `apps/web/src/api/liveStats.js`                                          |
+| Pipeline delay                       | Median of the last 20 frames of the current session          | `apps/web/src/api/liveStats.js`                                          |
+| Status panel totals                  | Reload on each stored frame and every 10 s                   | `apps/web/src/components/StatusPanel.jsx`                                |
+| Timeline                             | Newest 50 frames, reload on each stored frame and every 10 s | `apps/web/src/components/Timeline.jsx`                                   |
+| Search results                       | At most 50 rows                                              | `apps/web/src/api/searchRequest.js`                                      |
+| Session list in the search filter    | Reload on each stored frame and every 10 s                   | `apps/web/src/components/SearchPanel.jsx`                                |
+| Retention limit                      | 1 to 1440 minutes, whole numbers                             | `packages/shared/src/retention.js`                                       |
+| "Last run" line                      | Reload every 10 s                                            | `apps/web/src/components/RetentionSetting.jsx`                           |
+| Layout                               | One column below 800 px                                      | `apps/web/src/styles.css`                                                |
+
+## From camera to screen
+
+The page gets two different things by two different roads. The picture you watch comes straight from MediaMTX. The rows and numbers come from the API, after each frame has been analysed. The phone's part is explained in `docs/services/mobile.md` → "From tap to stored frame", and the server's part in `docs/services/streaming.md` → "One picture's journey".
+
+```mermaid
+sequenceDiagram
+  participant Phone as iPhone app
+  participant M as MediaMTX
+  participant A as API sampler and ingest
+  participant V as Vision service
+  participant D as Postgres and files
+  participant P as Dashboard page
+  Phone->>M: H264 video over WebRTC (WHIP)
+  A->>M: read the stream over RTSP
+  A-->>P: stream_status, state is live
+  Note over M,P: Road 1, the picture
+  P->>M: POST /live/whep through Vite
+  M-->>P: answer, then video packets on port 8189
+  Note over M,P: Road 2, the rows and numbers
+  A->>V: analyse about one JPEG per second
+  V-->>A: quality, text, objects, vector
+  A->>D: store a kept frame
+  A-->>P: frame_stored on /ws
+  P->>A: GET /api/search/time?limit=50
+  A-->>P: the newest 50 frames
+  P->>A: GET the thumbnail of each new row
+```
+
+Because the roads are separate, slow analysis never delays the picture, and an API restart leaves the picture playing. The start depends on road 2 for one thing only: the player waits for the socket to say `live` (D-055).
 
 ## Main flow (sequence diagram)
 
@@ -85,7 +137,7 @@ sequenceDiagram
   A-->>P: the list without the deleted frames
 ```
 
-What one search does (D-058). It runs only when Search is pressed, and the socket plays no part:
+What one search does (D-058). It runs only when Search is pressed, and the search itself does not use the socket:
 
 ```mermaid
 sequenceDiagram
@@ -139,35 +191,37 @@ sequenceDiagram
 
 ## File-by-file walkthrough
 
-| File                                           | Job                                                                                                                                                                                                        |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/vite.config.js`                      | Starts the dev server, forwards `/api` and `/ws` to `API_PROXY_TARGET` and `/live/whep` to `MEDIAMTX_PROXY_TARGET`.                                                                                        |
-| `apps/web/src/main.jsx`                        | Puts `App` on the page and loads the stylesheet.                                                                                                                                                           |
-| `apps/web/src/App.jsx`                         | The page frame: header with the two badges, the left column that always stays, the tab bar and the one selected tab. Decides that the stream state is `unknown` while the socket is down.                  |
-| `apps/web/src/api/client.js`                   | The only place that calls `fetch`. `apiGet`, `apiPost` and `apiDelete` check each reply with a Zod schema and throw `ApiError` with the server's message.                                                  |
-| `apps/web/src/api/useLiveEvents.js`            | React hook that keeps the socket open, checks each message and retries after a drop. Returns `connection`, `streamStatus`, `recentFrames` (each with `stored_at`) and the measured `fps`.                  |
-| `apps/web/src/api/liveStats.js`                | The status panel's sums as plain functions with no React: `nextFpsSamples`, `measuredFps`, `medianDelayMs`, `totalStoredFrames`.                                                                           |
-| `apps/web/src/api/whep.js`                     | One WHEP connection, with no React: makes the offer, POSTs it, applies the answer. Its `stop()` sends `DELETE` and closes the connection.                                                                  |
-| `apps/web/src/api/useWhepPlayer.js`            | React hook that decides when the video should run: starts on `live`, stops on `offline`, restarts a connection that is lost. Returns `phase`, `stream` and `error`.                                        |
-| `apps/web/src/components/LiveVideo.jsx`        | The `<video>` element and the message over it. The element stays on the page in every phase.                                                                                                               |
-| `apps/web/src/components/Panel.jsx`            | A titled box, built on a labelled `<section>`.                                                                                                                                                             |
-| `apps/web/src/components/StatusBadge.jsx`      | "Label: value" pill. The word is always written, colour only supports it.                                                                                                                                  |
-| `apps/web/src/components/TabBar.jsx`           | Tab buttons; `aria-current` marks the selected one.                                                                                                                                                        |
-| `apps/web/src/components/StatusPanel.jsx`      | The status box: stream state, measured fps, frames stored, saved sessions, pipeline delay and AI provider. Shows "—" for anything unknown or out of date (D-056).                                          |
-| `apps/web/src/api/useLoadedValue.js`           | React hook that loads one API value while the socket is up, again when `reloadKey` changes and on a timer, and ignores a reply that a newer request has replaced. Used by the status box and the timeline. |
-| `apps/web/src/api/frameChips.js`               | `objectChips`: one entry per object class with its count, as a plain function with no React.                                                                                                               |
-| `apps/web/src/components/Timeline.jsx`         | The Timeline tab: the newest 50 stored frames, with loading, empty, error and "may be out of date" messages (D-057).                                                                                       |
-| `apps/web/src/components/FrameRow.jsx`         | One stored frame: thumbnail, time, session, OCR text, object chips and, on semantic results, the similarity. Takes the API's `Frame` shape.                                                                |
-| `apps/web/src/api/searchRequest.js`            | `buildSearchRequest`: turns the form into the path, schema and query of one API call, or a plain message when the form cannot be sent. Converts the local times to UTC. No React.                          |
-| `apps/web/src/api/useSearch.js`                | React hook called from `App`: the form values, `run()`, `clear()` (used after a delete-all) and the last result. Ignores a reply that a newer search has replaced.                                         |
-| `apps/web/src/components/SearchForm.jsx`       | The mode, words, session and time fields. Holds no state of its own.                                                                                                                                       |
-| `apps/web/src/components/SearchPanel.jsx`      | The Search tab: the form, the loading, error and "nothing found" messages, and the result rows. Loads the session list for the filter.                                                                     |
-| `apps/web/src/components/SettingsPanel.jsx`    | The Settings tab: places the three settings below and turns the socket state into "online".                                                                                                                |
-| `apps/web/src/components/RetentionSetting.jsx` | The minutes field and Save. Loads `GET /api/retention`, keeps what is being typed apart from the loaded value, and shows the last run.                                                                     |
-| `apps/web/src/components/EcoSetting.jsx`       | The eco checkbox. Shows `streamStatus.eco` from the socket, never a local guess.                                                                                                                           |
-| `apps/web/src/components/DeleteAllSetting.jsx` | Delete all with a two-step confirm on the page. Reports the counts, and says when the stream is still saving frames.                                                                                       |
-| `apps/api/src/routes/provider.js`              | `GET /api/provider`: which AI service `VLM_PROVIDER` in `.env` selects. The value is checked in `apps/api/src/config.js` with the schema in `packages/shared/src/provider.js`.                             |
-| `apps/web/src/styles.css`                      | Colour values for light and dark, the two-column grid, one column below 800 px.                                                                                                                            |
+| File                                           | Job                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/index.html`                          | The empty page the browser loads first: one `root` element and the script that starts React.                                                                                                                                                                                                          |
+| `apps/web/Dockerfile`                          | Installs the web and shared packages and runs the Vite development server on port 5173.                                                                                                                                                                                                               |
+| `apps/web/vite.config.js`                      | Starts the dev server, forwards `/api` and `/ws` to `API_PROXY_TARGET` and `/live/whep` to `MEDIAMTX_PROXY_TARGET`.                                                                                                                                                                                   |
+| `apps/web/src/main.jsx`                        | Puts `App` on the page and loads the stylesheet.                                                                                                                                                                                                                                                      |
+| `apps/web/src/App.jsx`                         | The page frame: header with the two badges, the left column that always stays, the tab bar and the one selected tab. Decides that the stream state is `unknown` while the socket is down.                                                                                                             |
+| `apps/web/src/api/client.js`                   | The only place that calls `fetch`. `apiGet`, `apiPost` and `apiDelete` check each reply with a Zod schema and throw `ApiError` with the server's message.                                                                                                                                             |
+| `apps/web/src/api/useLiveEvents.js`            | React hook that keeps the socket open, checks each message and retries after a drop. Returns `connection`, `streamStatus`, `recentFrames` (each with `stored_at`) and the measured `fps`.                                                                                                             |
+| `apps/web/src/api/liveStats.js`                | The status panel's sums as plain functions with no React: `nextFpsSamples`, `measuredFps`, `medianDelayMs`, `totalStoredFrames`.                                                                                                                                                                      |
+| `apps/web/src/api/whep.js`                     | One WHEP connection, with no React: makes the offer, POSTs it, applies the answer. Its `stop()` sends `DELETE` and closes the connection.                                                                                                                                                             |
+| `apps/web/src/api/useWhepPlayer.js`            | React hook that decides when the video should run: starts on `live`, stops on `offline`, restarts a connection that is lost. Returns `phase`, `stream` and `error`.                                                                                                                                   |
+| `apps/web/src/components/LiveVideo.jsx`        | The `<video>` element and the message over it. The element stays on the page in every phase.                                                                                                                                                                                                          |
+| `apps/web/src/components/Panel.jsx`            | A titled box, built on a labelled `<section>`.                                                                                                                                                                                                                                                        |
+| `apps/web/src/components/StatusBadge.jsx`      | "Label: value" pill. The word is always written, colour only supports it.                                                                                                                                                                                                                             |
+| `apps/web/src/components/TabBar.jsx`           | Tab buttons; `aria-current` marks the selected one.                                                                                                                                                                                                                                                   |
+| `apps/web/src/components/StatusPanel.jsx`      | The status box: stream state, measured fps, frames stored, saved sessions, pipeline delay and AI provider. Shows "—" for anything unknown or out of date (D-056).                                                                                                                                     |
+| `apps/web/src/api/useLoadedValue.js`           | React hook that loads one API value while the socket is up, again when `reloadKey` changes and on a timer. A reply from before a `reloadKey` change is ignored; two timer loads with the same key are not compared. Used by the status box, the timeline, the session list and the retention setting. |
+| `apps/web/src/api/frameChips.js`               | `objectChips`: one entry per object class with its count, as a plain function with no React.                                                                                                                                                                                                          |
+| `apps/web/src/components/Timeline.jsx`         | The Timeline tab: the newest 50 stored frames, with loading, empty, error and "may be out of date" messages (D-057).                                                                                                                                                                                  |
+| `apps/web/src/components/FrameRow.jsx`         | One stored frame: thumbnail, time, session, OCR text, object chips and, on semantic results, the similarity. Takes the API's `Frame` shape.                                                                                                                                                           |
+| `apps/web/src/api/searchRequest.js`            | `buildSearchRequest`: turns the form into the path, schema and query of one API call, or a plain message when the form cannot be sent. Converts the local times to UTC. No React.                                                                                                                     |
+| `apps/web/src/api/useSearch.js`                | React hook called from `App`: the form values, `run()`, `clear()` (used after a delete-all) and the last result. Ignores a reply that a newer search has replaced.                                                                                                                                    |
+| `apps/web/src/components/SearchForm.jsx`       | The mode, words, session and time fields. Holds no state of its own. Sessions with no frames are left out of the list, and a chosen session that has gone keeps its own entry.                                                                                                                        |
+| `apps/web/src/components/SearchPanel.jsx`      | The Search tab: the form, the loading, error and "nothing found" messages, and the result rows. Loads the session list for the filter.                                                                                                                                                                |
+| `apps/web/src/components/SettingsPanel.jsx`    | The Settings tab: places the three settings below and turns the socket state into "online".                                                                                                                                                                                                           |
+| `apps/web/src/components/RetentionSetting.jsx` | The minutes field and Save. Loads `GET /api/retention`, keeps what is being typed apart from the loaded value, and shows the last run.                                                                                                                                                                |
+| `apps/web/src/components/EcoSetting.jsx`       | The eco checkbox. Shows `streamStatus.eco` from the socket, never a local guess.                                                                                                                                                                                                                      |
+| `apps/web/src/components/DeleteAllSetting.jsx` | Delete all with a two-step confirm on the page. Reports the counts, and says when the stream is still saving frames.                                                                                                                                                                                  |
+| `apps/api/src/routes/provider.js`              | `GET /api/provider`: which AI service `VLM_PROVIDER` in `.env` selects. The value is checked in `apps/api/src/config.js` with the schema in `packages/shared/src/provider.js`.                                                                                                                        |
+| `apps/web/src/styles.css`                      | Colour values for light and dark, the two-column grid, one column below 800 px.                                                                                                                                                                                                                       |
 
 ## Algorithms explained simply
 
@@ -213,18 +267,36 @@ sequenceDiagram
 
 ## Inputs, outputs, config
 
-- **Reads:** `GET /api/sessions`, `GET /api/provider`, `GET /api/search/time`, `/text` and `/semantic`, `GET /api/retention`, and it sends `POST /api/retention/settings`, `POST /api/stream/settings` and `DELETE /api/data`; thumbnails from each frame's `thumb_url`; `/ws` messages `stream_status` and `frame_stored` (schemas in `packages/shared/src/events.js`).
+- **Reads:** `GET /api/sessions`, `GET /api/provider`, `GET /api/search/time`, `/text` and `/semantic`, `GET /api/retention`; thumbnails from each frame's `thumb_url`; `/ws` messages `stream_status` and `frame_stored` (schemas in `packages/shared/src/events.js`).
+- **Changes:** `POST /api/retention/settings`, `POST /api/stream/settings` and `DELETE /api/data`.
 - **Config:** `API_PROXY_TARGET`, the real address of the API. `docker-compose.yml` sets it to `http://api:3000`; on the Mac it defaults to `http://localhost:3000`. `MEDIAMTX_PROXY_TARGET`, the real address of MediaMTX's WebRTC port: `http://mediamtx:8889` in Docker, `http://localhost:8889` on the Mac.
 - **Video:** `POST /live/whep` with an SDP offer and `DELETE` on the returned `Location`, no password (D-036). The packets use port 8189, which is published by the `mediamtx` container.
 
 ## How to run and check it
 
-- With `make up`, open http://localhost:5173, or `http://<Mac LAN IP>:5173` from another device on the same Wi-Fi.
+- With `make up`, open http://localhost:5173, or `http://<Mac LAN IP>:5173` from another device on the same Wi-Fi (not tested yet, see Known limits).
 - The container holds a copy of the code. After an edit, run `docker compose build web && docker compose up -d --no-deps web`.
 - For fast editing, run `npm run dev -w apps/web` on the Mac. Vite takes the next free port (5174) and reloads the page by itself.
-- `node scripts/smoke/phase5.js` checks the proxy, then drives a real headless Brave or Chrome through `scripts/smoke/browser.js`: tabs, API client errors, timeline rows for uploaded fixtures (arrival, content, order, deletion), the search tab (`scripts/smoke/phase5-search.js`: each mode, both filters, messages, a failed search, a slow older reply, tab changes), the video playing a test stream and surviving tab changes and an API restart, a test stream turning the page live and offline, and an API restart that holds the page offline while a frame is stored. It deletes the test sessions it made and restarts the API container twice. The stream must be offline when it starts, and a run stopped halfway can leave a session whose fixtures then come back as `already_stored`: delete that session and run it again.
+- `node scripts/smoke/phase5.js` checks the proxy, then drives a real headless Brave or Chrome through `scripts/smoke/browser.js`: tabs, API client errors, the status panel's numbers, timeline rows for uploaded fixtures (arrival, content, order, deletion), the search tab (`scripts/smoke/phase5-search.js`: each mode, both filters, messages, a failed search, a slow older reply, tab changes), the settings tab (`scripts/smoke/phase5-settings.js`: retention, eco mode, delete all), the video playing a test stream and surviving tab changes and an API restart, a test stream turning the page live and offline, and an API restart that holds the page offline while a frame is stored. It restarts the API container twice and recreates it twice. The stream must be offline when it starts, and a run stopped halfway can leave a session whose fixtures then come back as `already_stored`: delete that session and run it again.
 - `WEB_URL=http://localhost:5199 node scripts/smoke/phase5.js` points the check at another dashboard. Used against a Vite with a wrong `API_PROXY_TARGET` or `MEDIAMTX_PROXY_TARGET`, it must fail.
 - **`node scripts/smoke/phase5.js` ends by pressing Delete all, so it erases every session and frame in the dev database.** The Settings checks are in `scripts/smoke/phase5-settings.js`.
+
+## Decisions
+
+Full text in `docs/DECISIONS.md`.
+
+| ID    | In one line                                                                                                                       |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| D-036 | Publishing needs the password, reading the video does not, so the player sends no credentials.                                    |
+| D-042 | The sampler's 2, 4, 8, 10 s wait, and settings that live in memory. The page uses the same wait and the same rule.                |
+| D-043 | `/ws` messages are `{ type, at, data }`, a snapshot on connect then changes. Missed events are not replayed.                      |
+| D-053 | Q&A history and the question box moved to the end of Phase 6, because they need `POST /api/ask`.                                  |
+| D-054 | Video and status always on the page, tabs on the right, one address through Vite, every reply checked with the shared schemas.    |
+| D-055 | WHEP signalling through Vite, non-trickle ICE, video follows `live` and `offline` only.                                           |
+| D-056 | Fps is measured, frames stored comes from the database, delay is a median, "—" while the socket is down.                          |
+| D-057 | The timeline is always the API's reply, reloaded on connect, on each stored frame and every 10 s.                                 |
+| D-058 | Three search modes with the same filters, run only on submit, results are a snapshot. `from` and `to` added to text and semantic. |
+| D-059 | `ECO_MODE` read strictly, retention changeable until the API restarts, delete all with a two-step confirm, also while streaming.  |
 
 ## Known limits
 
@@ -244,6 +316,7 @@ sequenceDiagram
 - The video starts when the sampler reports `live`, which can be up to about 10 s after the phone starts (retry wait, D-042).
 - The video needs `LAN_IP` in `.env` to be this Mac's current address. When it is out of date the signalling works and no video arrives, so the page keeps saying "Trying again" and names `LAN_IP`.
 - Watching from another device on the Wi-Fi has not been tested.
+- The session list in the search filter loads only while the socket is connected. If the Search tab is opened with the socket down, the list holds only "All sessions". A search can still be sent if the API answers.
 - Search results are a snapshot (D-058). A frame deleted later stays in the list, and its thumbnail shows as broken if it had not loaded yet, until the next search. New frames appear only on the next search.
 - A search returns at most 50 rows. Semantic search usually returns about 40 at most, because the HNSW index looks at about 40 candidates (D-032).
 - Those 40 candidates can be picked before the session and time filters apply, so a narrow filter on a semantic search can return fewer matches than really exist.

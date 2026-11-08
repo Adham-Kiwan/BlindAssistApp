@@ -250,3 +250,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: `docs/services/web.md` (status, diagram, files, algorithms, limits), `streaming.md`, `database.md`, `.env.example`, +6 DEFENSE answers, D-059.
 - Verified: `scripts/smoke/phase5.js` 191 PASS in headless Brave, FAILs on the seven planted faults one at a time; `ECO_MODE=banana` stops the API at startup; the user confirmed the tab with the iPhone and the new diagram; `make verify PHASE=5`: 682 PASS, 0 FAIL/SKIP (wipes the dev DB), run from a 1-minute limit and eco on. Only `PROGRESS.md` and this log changed after that run.
 - Next: P5-T09 docs, then tag `phase-5`.
+
+## 2026-11-08 — Session 24: P5-T09 dashboard docs, Phase 5 closed
+
+- P5-T09: `docs/services/web.md` audited line by line against `apps/web/src`. Fixed: the status line, a garbled sentence, "the socket plays no part" (true of the search, but the session list in its filter loads only while the socket is connected), reads and changes listed together, the smoke description (restarts twice and recreates twice), and an overstatement about `useLoadedValue` (it ignores replies from before a `reloadKey` change, but does not compare two timer loads with the same key). Added `apps/web/index.html` and `apps/web/Dockerfile` to the file table, and the sections "Dashboard at a glance", "From camera to screen" (new diagram) and "Decisions".
+- `docs/DEFENSE.md`: +8 big-picture Dashboard answers.
+- `scripts/verify.sh`: doc check in `verify_phase_5`, copied from P4-T08, plus the other direction: every file under `apps/web/src` must be named in `web.md`. No app code changed and no new decision.
+- Verified: doc check 9/9, FAILs on a planted fake path, a removed heading and an undocumented source file, one at a time; the user confirmed all 7 Mermaid diagrams draw in the preview (no tool parsed them); `make verify PHASE=5`: 691 PASS, 0 FAIL/SKIP (wipes the dev DB). No new iPhone stream, because each feature was confirmed with the phone in its own task and no app code changed since P5-T07. Only `PROGRESS.md` and this log changed after that run.
+- Still untested: watching the dashboard from another device on the Wi-Fi.
+- Tagged `phase-5`. Next: P6-T01 time-window parser.

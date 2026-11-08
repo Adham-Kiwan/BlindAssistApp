@@ -385,6 +385,27 @@ verify_phase_5() {
   for f in apps/web/src/components/SettingsPanel.jsx apps/web/src/components/RetentionSetting.jsx \
     apps/web/src/components/EcoSetting.jsx apps/web/src/components/DeleteAllSetting.jsx \
     scripts/smoke/phase5-settings.js; do check_file "$f"; done
+  # P5-T09: the dashboard doc has its required parts and every path it names still exists
+  # (same idea as the P4-T08 mobile check).
+  doc=docs/services/web.md
+  for needle in '## Dashboard at a glance' '## From camera to screen' '## Decisions' '## Known limits' \
+    'sequenceDiagram' '/live/whep'; do
+    grep -qF -- "$needle" "$doc" && pass "web.md mentions '$needle'" || fail "web.md is missing '$needle'"
+  done
+  missing=""
+  for p in $(grep -oE '`(apps|packages|scripts|services|infra|docs)/[^` ]+`' "$doc" | tr -d '`' | sort -u); do
+    [ -e "$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] && pass "every path named in web.md exists" || fail "web.md names missing paths:$missing"
+  # The other direction: no code without documentation, so a new source file must be named in the doc.
+  unnamed=""
+  for f in $(find apps/web/src -type f | sort) apps/web/vite.config.js; do
+    grep -qF -- "\`$f\`" "$doc" || unnamed="$unnamed $f"
+  done
+  [ -z "$unnamed" ] && pass "every dashboard source file is named in web.md" || fail "web.md does not name:$unnamed"
+  grep -qF -- '- Dashboard (details' docs/DEFENSE.md && pass "DEFENSE.md has a Dashboard block" \
+    || fail "DEFENSE.md has no Dashboard block"
+
   # The dashboard and the API it calls must be the current code. Neither has a bind mount.
   docker compose build api web >/dev/null 2>&1 && docker compose up -d --no-deps --wait api web >/dev/null 2>&1 \
     && pass "api and web images rebuilt from the current code" || fail "api or web image did not build or start"

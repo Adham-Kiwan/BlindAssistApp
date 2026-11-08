@@ -11,7 +11,7 @@
 | 2     | Multimedia database & search                        | ✅     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ✅     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ✅     |
-| 5     | Web dashboard                                       | 🟨     |
+| 5     | Web dashboard                                       | ✅     |
 | 6     | AI assistant backend                                | ⬜     |
 | 7     | Mobile voice experience                             | ⬜     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
@@ -20,11 +20,11 @@
 
 ## Current focus
 
-Phase 5 (web dashboard) is in progress. P5-T01 to P5-T05 and P5-T07 are done: the page frame, the API client, the live socket, the live video, the status panel, the frame timeline, the search tab and the settings tab work at http://localhost:5173. Order agreed with the user: T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
+Phase 5 (web dashboard) is complete and tagged `phase-5`: the live video, status panel, timeline, search and settings work at http://localhost:5173. Phase 6 (AI assistant backend) is next. P5-T06 and P5-T08 are now P6-T13 and P6-T14, at the end of Phase 6 (D-053).
 
 ## Next up (in order)
 
-1. P5-T09 docs, then tag `phase-5`.
+1. P6-T01 EN/FR time-window parser (read Phase 6 in `docs/PLAN.md` first).
 
 ## Blockers / needs user
 
@@ -142,7 +142,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P5-T04 Frame timeline (thumbnail, time, OCR text, object chips; D-057) — verify: `scripts/smoke/phase5.js` 105/105 in headless Brave (row within 3 s of an upload, contents match `GET /api/frames/:id`, thumbnail loaded, order follows capture time, deleted frames leave with no event, rows stay with a warning while offline, a frame missed while offline appears within 3 s of reconnecting), FAILs on five planted faults (no reload on `frame_stored`, loading while the socket is down, no 10 s timer, no reload on reconnect, chips not counted); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (585 PASS, 0 FAIL/SKIP)
 - [x] P5-T05 Search UI (time / text / semantic, with session and time filters in every mode; `from`/`to` added to text and semantic search, D-058) — verify: `scripts/smoke/phase5.js` 142/142 in headless Brave (37 search checks: rows match the API in each mode, both filters in each mode, a window typed in local time, EN and FR queries, shown similarity, blank words and from-after-to send no request, a failed search, a slow older reply cannot replace a newer one, form and rows survive a tab change), FAILs on five planted faults (session filter not sent, route ignoring `from`/`to`, no UTC conversion, no stale-reply guard, similarity hidden); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (627 PASS, 0 FAIL/SKIP) on the second run, after the first failed only the Phase 2 semantic "no cutoff" check because the by-eye stream's frames were in the DB
 - [x] P5-T07 Settings (retention until the API restarts, eco mode, delete all with a two-step confirm; `ECO_MODE` in `.env` now works, D-059) — verify: `scripts/smoke/phase5.js` 191 PASS in headless Brave (bad minutes send no request, a frame past a new limit is gone at once, eco follows the socket and keeps the session while live, `ECO_MODE=true` read from the environment, a restart returns to `.env`, controls off while the socket is down, Cancel deletes nothing, delete-all clears the search rows, stream carries on in a new session with the note shown), FAILs on seven planted faults run one at a time (`coerce.boolean`, sampler ignoring `ECO_MODE`, job reading `config`, no run after a change, checkbox with no API call, no confirm step, search rows not cleared); `ECO_MODE=banana` stops the API at startup; by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (682 PASS, 0 FAIL/SKIP), starting from a 1-minute limit and eco on
-- [ ] P5-T09 Docs: `docs/services/web.md`, DEFENSE Q&A
+- [x] P5-T09 Docs: `docs/services/web.md` (audited against the code: drifts fixed; + "Dashboard at a glance", "From camera to screen", "Decisions"), DEFENSE +8 big-picture answers, doc check in verify — verify: doc check 9/9 and FAILs on a planted fake path, a removed heading and an undocumented source file; all 7 Mermaid diagrams draw (confirmed by the user in the preview; no tool parsed them); `make verify PHASE=5` (691 PASS, 0 FAIL/SKIP). Not tested: watching from another device on the Wi-Fi
       (verify for each: manual check against live stream + `make verify PHASE=5`. P5-T06 and P5-T08 moved to P6-T13 and P6-T14, D-053)
 
 ## Phase 6 — AI assistant backend
