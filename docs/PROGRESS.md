@@ -26,10 +26,9 @@ Phase 3 (streaming & live pipeline) is **done** and tagged `phase-3` (2026-11-07
 
 Phase 4 planned with the user (D-045). Order changed: the first device build (P4-T06) comes right after P4-T03, before the WHIP code, so signing problems are found before streaming problems.
 
-1. P4-T02 Expo app scaffold (JavaScript) in `apps/mobile` — run under Node 22 (`nvm use`).
-2. P4-T03 native deps + `app.json` (bundle ID `com.adhamkiwan.blindassist`, `ios.appleTeamId` = `SGV4T3XA5A`, permission strings, `NSAllowsLocalNetworking`).
-3. P4-T06 first device build (`npx expo run:ios --device`; needs the iPhone plugged in + unlocked).
-4. P4-T04 WHIP client → P4-T05 camera/reconnect/status + settings screen → P4-T07 → P4-T08.
+1. P4-T03 native deps + `app.json` (bundle ID `com.adhamkiwan.blindassist`, `ios.appleTeamId` = `SGV4T3XA5A`, permission strings, `NSAllowsLocalNetworking`) — run under Node 22 (`nvm use`).
+2. P4-T06 first device build (`npx expo run:ios --device`; needs the iPhone plugged in + unlocked).
+3. P4-T04 WHIP client → P4-T05 camera/reconnect/status + settings screen → P4-T07 → P4-T08.
 
 ## Blockers / needs user
 
@@ -38,6 +37,8 @@ Phase 4 planned with the user (D-045). Order changed: the first device build (P4
 - [ ] (P4-T06) Be at the Mac with the iPhone (cable, unlocked) for the first device build; on first install trust the developer cert: iPhone Settings → General → VPN & Device Management.
 
 ## Notes for the next session
+
+- Mobile (P4-T02, D-047): `apps/mobile` is on **Expo SDK 57** (RN 0.86.3), not 56: `expo-doctor` fails SDK 56 on a Hermes memory regression. Run everything there under Node 22 (`source ~/.nvm/nvm.sh && nvm use`). `@config-plugins/react-native-webrtc` 15.0.2 allows SDK 57 but its table ends at 56, so P4-T03 + P4-T06 are the real test of that pairing. Add libraries with `npx expo install`. `create-expo-app` also writes an `AGENTS.md` and `.claude/settings.json`; they were removed on purpose (they contradict D-002/D-004).
 
 - iOS setup (P4-T01): `scripts/ios-check.sh` re-checks Xcode, CocoaPods, Node 22, the signing cert (prints the Team ID) and the iPhone (paired + Developer Mode). It ignores simulators. Xcode 27 has no "Window → Devices and Simulators": use the run-destination button → **Manage Devices…** (⇧⌘2). The iPhone must be plugged **directly into the Mac** with a data cable (through the monitor hub it was not seen). Device UDID `00008030-0005348102DB402E`.
 
@@ -117,7 +118,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 ## Phase 4 — Mobile: iPhone dev build + WebRTC publish
 
 - [x] P4-T01 One-time Xcode/iPhone setup (Xcode 27.2 selected, CocoaPods 1.17.0, Apple Development cert → Team ID `SGV4T3XA5A`, iPhone 11 "KiPhone" iOS 26.5 paired, Developer Mode on; `scripts/ios-check.sh` + `verify_phase_4`, D-045) — verify: `scripts/ios-check.sh` 7/7
-- [ ] P4-T02 Expo app scaffold (JavaScript) in `apps/mobile` — verify: `npx expo-doctor`
+- [x] P4-T02 Expo app scaffold (JavaScript, SDK 57, D-046/D-047; linted from the root config) — verify: `npx expo-doctor` 21/21, iOS JS bundle exports, deliberate lint error in `App.js` caught, `make verify PHASE=4` (405 PASS, 0 FAIL/SKIP)
 - [ ] P4-T03 `react-native-webrtc` + `expo-dev-client` + config plugin, iOS permission strings, `ios.appleTeamId` — verify: prebuild succeeds
 - [ ] P4-T04 WHIP client (offer → POST SDP → answer) — verify: stream reaches MediaMTX
 - [ ] P4-T05 Camera 640×480/15 fps no audio, keep-awake, reconnect, status UI — verify: on device

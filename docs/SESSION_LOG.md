@@ -125,3 +125,14 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - `make verify PHASE=3`: 389 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Phase 3 committed, tagged `phase-3`, pushed.
 - Next: plan Phase 4 with the user; P4-T01 needs the user (Xcode + iPhone).
+
+## 2026-11-08 — Session 11: P4-T02 Expo app scaffold
+
+- Planned P4-T02 (plan approved) with Expo SDK 56, the newest SDK in the WebRTC config plugin's compatibility table (D-046).
+- Scaffolded `apps/mobile` from `blank@sdk-56`. Removed the generator's `AGENTS.md` (recommends EAS, Expo Router, TypeScript; contradicts D-002/D-004) and `.claude/settings.json` (turned on an editor plugin). Trimmed `package.json`, replaced the template text in `App.js`.
+- Finding: `expo-doctor` failed SDK 56 on a known Hermes V1 memory regression (fixed from Expo 57.0.9). Not excluded: logged D-047 and upgraded to SDK 57 (`expo ~57.0.32`, RN 0.86.3) with `npx expo install expo@~57.0.32 --fix`. The WebRTC plugin allows SDK 57 but does not document it, so P4-T03 + P4-T06 are the real test.
+- Mobile is now linted and formatted from the root config. `verify_phase_4` gained file checks, a nested-git check and `expo-doctor` under Node 22.
+- Docs: `docs/services/mobile.md` started from the template (scaffold state), +3 Mobile DEFENSE answers.
+- Verified: `npx expo-doctor` 21/21; `expo export --platform ios` bundles; a deliberate lint error in `App.js` was caught, then removed; `make verify PHASE=4`: 405 PASS, 0 FAIL/SKIP (wipes the dev DB). After that run only Prettier reformatted `app.json`; doctor and eslint were re-run and pass.
+- Not checked: the app has not been compiled or opened on the iPhone (P4-T06).
+- Next: P4-T03 native deps + `app.json`.

@@ -290,6 +290,22 @@ verify_phase_4() {
   else
     fail "iOS setup — see the FAIL lines above (scripts/ios-check.sh)"
   fi
+
+  # P4-T02: the Expo project exists and is healthy (D-046).
+  for f in package.json package-lock.json app.json index.js App.js; do check_file "apps/mobile/$f"; done
+  # create-expo-app can start its own git repo; a nested one would hide apps/mobile from this repo.
+  [ ! -e apps/mobile/.git ] && pass "apps/mobile has no nested git repo" || fail "apps/mobile/.git exists — remove it"
+  if [ -d apps/mobile/node_modules ]; then
+    # A subshell, so that Node 22 and the cd apply to this check only. Expo tooling needs Node 22
+    # and the shell may default to 23. nvm is not written for `set -u`, so that is turned off here.
+    if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && cd apps/mobile && npx --no-install expo-doctor); then
+      pass "expo-doctor (apps/mobile)"
+    else
+      fail "expo-doctor (apps/mobile) — see its output above"
+    fi
+  else
+    skip "expo-doctor (run: cd apps/mobile && npm ci)"
+  fi
 }
 
 case "$PHASE" in

@@ -2,5 +2,7 @@ node_modules
 dist
 data
 package-lock.json
-apps/mobile
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/.expo
 docs/site
