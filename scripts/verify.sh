@@ -358,12 +358,31 @@ verify_phase_4() {
   fi
 }
 
+verify_phase_5() {
+  verify_phase_4
+  echo "== Phase 5: web dashboard =="
+  # P5-T01: the shell, the API client, the socket hook and the service doc (D-054).
+  for f in apps/web/src/api/client.js apps/web/src/api/useLiveEvents.js apps/web/src/styles.css \
+    scripts/smoke/browser.js scripts/smoke/phase5.js docs/services/web.md; do check_file "$f"; done
+  # The dashboard container must be the current code. It has no bind mount, so rebuild it first.
+  docker compose build web >/dev/null 2>&1 && docker compose up -d --no-deps --wait web >/dev/null 2>&1 \
+    && pass "web image rebuilt from the current code" || fail "web image did not build or start"
+
+  node scripts/smoke/phase5.js
+  case $? in
+    0) pass "dashboard proxy and browser checks (scripts/smoke/phase5.js)" ;;
+    3) skip "dashboard browser checks: install Brave or Chrome (scripts/smoke/phase5.js)" ;;
+    *) fail "dashboard — see the FAIL lines above (scripts/smoke/phase5.js)" ;;
+  esac
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
   2) verify_phase_2 ;;
   3) verify_phase_3 ;;
   4) verify_phase_4 ;;
+  5) verify_phase_5 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

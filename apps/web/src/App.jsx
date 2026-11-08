@@ -1,9 +1,62 @@
-// Placeholder for Phase 0. The real dashboard (live view, timeline, Q&A history) is built in Phase 5.
+import { useState } from 'react';
+import { useLiveEvents } from './api/useLiveEvents.js';
+import Panel from './components/Panel.jsx';
+import StatusBadge from './components/StatusBadge.jsx';
+import StatusPanel from './components/StatusPanel.jsx';
+import TabBar from './components/TabBar.jsx';
+
+const TABS = [
+  { id: 'timeline', label: 'Timeline' },
+  { id: 'search', label: 'Search' },
+  { id: 'settings', label: 'Settings' },
+];
+
+// The dashboard's frame (D-054). The left column is always on the page, so the video will keep its
+// connection while the tabs change. The right side shows the one selected tab.
 export default function App() {
+  const [activeTab, setActiveTab] = useState('timeline');
+  const { connection, streamStatus, recentFrames } = useLiveEvents();
+
+  // While the socket is down the last state may be out of date, so the page does not repeat it.
+  const streamState = connection === 'connected' && streamStatus ? streamStatus.state : 'unknown';
+
   return (
-    <main style={{ fontFamily: 'sans-serif', padding: 24 }}>
-      <h1>BlindAssist dashboard</h1>
-      <p>Phase 0 placeholder: the web container is up.</p>
-    </main>
+    <div className="app">
+      <header className="app-header">
+        <h1>BlindAssist dashboard</h1>
+        <div className="badges" aria-live="polite">
+          <StatusBadge label="Socket" value={connection} />
+          <StatusBadge label="Stream" value={streamState} />
+        </div>
+      </header>
+
+      <main className="layout">
+        <div className="column">
+          <Panel title="Live video">
+            <div className="video-placeholder">The video player comes in P5-T02.</div>
+          </Panel>
+          <StatusPanel connection={connection} />
+        </div>
+
+        <div className="column">
+          <TabBar tabs={TABS} activeId={activeTab} onSelect={setActiveTab} />
+          {activeTab === 'timeline' && (
+            <Panel title="Timeline">
+              <p>Frames stored since this page opened: {recentFrames.length}</p>
+            </Panel>
+          )}
+          {activeTab === 'search' && (
+            <Panel title="Search">
+              <p>Search comes in P5-T05.</p>
+            </Panel>
+          )}
+          {activeTab === 'settings' && (
+            <Panel title="Settings">
+              <p>Settings come in P5-T07.</p>
+            </Panel>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

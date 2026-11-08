@@ -121,6 +121,8 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    environment:
+      API_PROXY_TARGET: http://api:3000 # Vite forwards /api and /ws here (D-054)
     ports:
       - '5173:5173'
     depends_on:

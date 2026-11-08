@@ -142,7 +142,12 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **When do you need an Xcode rebuild, and when is a JavaScript reload enough?** JavaScript changes reach the phone from Metro with no rebuild. A rebuild is needed when native code or native settings change, such as a library with native code or a permission text in `app.json`, and when the 7-day profile expires.
   - **How did you test the phone without unit tests?** With three scripts. `scripts/smoke/phase4.js` checks the native settings and that the password is not in the source, and runs in `make verify`. `scripts/smoke/phase4-stream.js` and `scripts/smoke/phase4-reconnect.js` check the real stream from the server's side while a person taps Start, turns the Wi-Fi off or locks the phone. Those two need a person, so `make verify` does not run them.
   - **What about battery and heat on the phone?** Not measured yet; that is P9-T08. What the design does to limit them: 640×480 at 15 fps, no camera preview, no audio track, and the camera is off when the app is not on screen.
-- Dashboard: _(Phase 5)_
+- Dashboard (details in `docs/services/web.md`):
+  - **Why a proxy instead of CORS?** The page and the API are on different ports, so the browser treats them as different sites and blocks the calls unless the API allows them. With Vite forwarding `/api` and `/ws`, the browser sees one address. The API needs no extra code, and relative picture addresses such as `/api/frames/7/thumb` work as they are, also from another device on the Wi-Fi (D-054).
+  - **Why validate the replies in the browser if your own API sent them?** The API and the page are built and restarted separately, so they can disagree. The same Zod schema from `packages/shared` is used on both sides, and a wrong shape then gives a clear error at the boundary instead of an empty panel.
+  - **Why no router library?** The dashboard has three tabs on one page and no addresses to share. One piece of React state does the job and can be explained in a sentence (D-054).
+  - **Why does the video column stay on the page when the tabs change?** Removing a video player from the page ends its WebRTC connection, and it would have to connect again at every tab change. Only the right side changes, so the video is never interrupted (D-054).
+  - **What does the page show when it loses the server?** The socket badge says `reconnecting` and the stream says `unknown`. It does not repeat the last known state, because that could be false by then. It retries after 2, 4, 8 and then every 10 s, and the server sends a fresh status as soon as it is back.
 - Assistant: _(Phase 6)_
 - Bonus: _(Phase 8)_
 - Evaluation: _(Phase 9)_

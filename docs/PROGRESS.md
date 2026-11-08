@@ -11,7 +11,7 @@
 | 2     | Multimedia database & search                        | ✅     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ✅     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ✅     |
-| 5     | Web dashboard                                       | ⬜     |
+| 5     | Web dashboard                                       | 🟨     |
 | 6     | AI assistant backend                                | ⬜     |
 | 7     | Mobile voice experience                             | ⬜     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
@@ -20,11 +20,14 @@
 
 ## Current focus
 
-Phase 4 (iPhone dev build + WebRTC publish) is done and tagged `phase-4`. The iPhone app has saved settings, Start/Stop, status, keep-awake, automatic reconnect and pause in the background; setup is in `docs/MOBILE_SETUP.md` and the app is explained in `docs/services/mobile.md`. Phase 5 (web dashboard) has not been planned yet.
+Phase 5 (web dashboard) is in progress. P5-T01 is done: the page frame, the API client and the live socket work at http://localhost:5173. Order agreed with the user: P5-T02, T03, T04, T05, T07, T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
 
 ## Next up (in order)
 
-1. Plan Phase 5 with the user, then P5-T01 app layout + API client + WebSocket hook.
+1. P5-T02 WHEP live view. WHEP from the dashboard's address (port 5173) has never been tested; replace the placeholder in the always-mounted left column of `App.jsx`.
+2. P5-T03 status panel. `counts.stored` is sampler-only and resets on restart, so sum `frame_count` from `GET /api/sessions`; `fps` is the requested rate, so measure it from events; latency = `frame_stored.at − captured_at`; the provider needs a small API addition (the API never reads `VLM_PROVIDER`).
+3. P5-T04 timeline: reload after a reconnect, because missed `frame_stored` events are not replayed.
+4. Then P5-T05, P5-T07 (also fix `ECO_MODE`, and decide whether retention minutes can be changed at runtime), P5-T09.
 
 ## Blockers / needs user
 
@@ -33,6 +36,8 @@ Phase 4 (iPhone dev build + WebRTC publish) is done and tagged `phase-4`. The iP
 - [ ] The app's free provisioning profile **expires 2026-11-15 at 11:38 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
+
+- Dashboard (P5-T01, D-054): the `web` container holds a copy of the code, so after an edit run `docker compose build web && docker compose up -d --no-deps web` (`verify_phase_5` does this itself), or run `npm run dev -w apps/web` on the Mac for live reload on port 5174. `node scripts/smoke/phase5.js` needs the stream offline and restarts the API container once. `make verify PHASE=5` also runs `scripts/ios-check.sh`, so the iPhone must be connected. Carried to Phase 6: `qa_log.provider` is NOT NULL, so abstaining needs a value such as `none`; Q&A text outlives frame retention (D-034), so say so in the privacy notes; the audio fallback must not persist audio.
 
 - Setup guide (P4-T07): removing the local profile and building with `-allowProvisioningUpdates` made Apple issue a new profile, so the renewal path works; a profile that has really expired has not been seen yet. Deleting the app does not clear its Keychain entry, so saved settings return after a reinstall, and the trust step had to be repeated. The build ran without stopping and no `codesign` dialog was reported. With the caches filled, `npm ci` + `prebuild` took about 35 s and the first `xcodebuild` 51 s.
 
@@ -132,16 +137,14 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 5 — Web dashboard
 
-- [ ] P5-T01 App layout + API client + WebSocket hook
+- [x] P5-T01 App layout + API client + WebSocket hook (D-053, D-054) — verify: `scripts/smoke/phase5.js` 25/25 in headless Brave (proxy, schema-checked `/ws`, tabs with the video column kept, `ApiError`, live/offline with no reload, `frame_stored` reaches the page, reconnect after an API restart, no console errors), FAILs against a Vite with a wrong proxy target; by-eye check with the iPhone confirmed by the user (badge followed Start/Stop, tabs switch, both Mermaid diagrams draw); `make verify PHASE=5` (495 PASS, 0 FAIL/SKIP)
 - [ ] P5-T02 WHEP live view
 - [ ] P5-T03 Status panel (stream, fps, frames stored, latency, provider)
 - [ ] P5-T04 Frame timeline (thumbnail, time, OCR text, object chips)
 - [ ] P5-T05 Search UI (time / text / semantic)
-- [ ] P5-T06 Q&A history with evidence frames + 👍/👎 feedback
-- [ ] P5-T07 Settings (retention, eco mode, delete all)
-- [ ] P5-T08 Text-question box (calls the assistant)
+- [ ] P5-T07 Settings (retention, eco mode, delete all); also make `ECO_MODE` in `.env` work (the API never reads it today)
 - [ ] P5-T09 Docs: `docs/services/web.md`, DEFENSE Q&A
-      (verify for each: manual check against live stream + `make verify PHASE=5`)
+      (verify for each: manual check against live stream + `make verify PHASE=5`. P5-T06 and P5-T08 moved to P6-T13 and P6-T14, D-053)
 
 ## Phase 6 — AI assistant backend
 
@@ -157,6 +160,8 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] P6-T10 `qa_log` with per-stage latency
 - [ ] P6-T11 Rate-limit/backoff for free-tier limits
 - [ ] P6-T12 Docs: `docs/services/assistant.md`, DEFENSE Q&A
+- [ ] P6-T13 Dashboard: Q&A history with evidence frames + 👍/👎 feedback (was P5-T06, D-053). Frames can be gone after retention, so a missing evidence frame must not break the view
+- [ ] P6-T14 Dashboard: text-question box that calls the assistant (was P5-T08, D-053)
       (verify: smoke script with mock provider; "Is it safe to cross?" never says safe)
 
 ## Phase 7 — Mobile voice experience

@@ -1,0 +1,171 @@
+/* Colours live in one place, so the dark theme only has to change these values. */
+:root {
+  color-scheme: light dark;
+  --page: #f4f5f7;
+  --surface: #ffffff;
+  --text: #1c2024;
+  --muted: #5c6670;
+  --border: #d9dde3;
+  --accent: #1f5fbf;
+  --good-bg: #dcf3e4;
+  --good-text: #14622f;
+  --waiting-bg: #fdf0d2;
+  --waiting-text: #7a5200;
+  --neutral-bg: #e6e9ed;
+  --neutral-text: #434b54;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14171b;
+    --surface: #1e2329;
+    --text: #e8ebee;
+    --muted: #a0a9b3;
+    --border: #343b44;
+    --accent: #7fb0f5;
+    --good-bg: #173c26;
+    --good-text: #9be3b5;
+    --waiting-bg: #46350f;
+    --waiting-text: #f4d58d;
+    --neutral-bg: #2d343c;
+    --neutral-text: #c6ced6;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+.app {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+p {
+  margin: 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.badge[data-tone='good'] {
+  background: var(--good-bg);
+  color: var(--good-text);
+}
+
+.badge[data-tone='waiting'] {
+  background: var(--waiting-bg);
+  color: var(--waiting-text);
+}
+
+.badge[data-tone='neutral'] {
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+}
+
+/* Two columns on a laptop. minmax(0, …) lets a column shrink instead of overflowing the page. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* The phone's stream is portrait (480×640), so the box has that shape. */
+.video-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 4;
+  max-height: 60vh;
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-current='page'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

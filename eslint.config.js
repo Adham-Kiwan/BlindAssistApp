@@ -27,7 +27,13 @@ export default [
   },
   {
     // Server-side code runs in Node.
-    files: ['apps/api/**/*.js', 'packages/shared/**/*.js', 'scripts/**/*.js', '*.js'],
+    files: [
+      'apps/api/**/*.js',
+      'apps/web/vite.config.js',
+      'packages/shared/**/*.js',
+      'scripts/**/*.js',
+      '*.js',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

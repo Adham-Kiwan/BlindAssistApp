@@ -199,3 +199,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Next: confirm the 4 diagrams in `docs/services/mobile.md`, tick P4-T08, tag `phase-4`, push. Then plan Phase 5.
 - Closed: the user confirmed in the Markdown preview that all 4 diagrams in `docs/services/mobile.md` draw. P4-T08 ticked, Phase 4 committed, tagged `phase-4`, pushed. Only `PROGRESS.md` and this log changed after the `make verify` run above, so it was not repeated.
 - Next: plan Phase 5 with the user.
+
+## 2026-11-08 — Session 18: review of Phases 0–4, Phase 5 plan, P5-T01
+
+- Reviewed Phases 0–4 by reading the docs and code and probing live endpoints. Documented routes all exist; no leftover stubs, face recognition, stored audio or committed secrets. One bug: `ECO_MODE` is never read by the API (to fix in P5-T07). Gaps for the status panel and retention setting are listed in PROGRESS "Next up".
+- User decisions: P5-T06 and P5-T08 move to P6-T13 and P6-T14 (D-053); video and status always on the left, tabs on the right (D-054).
+- P5-T01: Vite forwards `/api` and `/ws`, so the API needed no change. New `apps/web/src/api/client.js`, `useLiveEvents.js`, four components, `styles.css`. New `docs/services/web.md`, DEFENSE Dashboard block, `scripts/smoke/browser.js`, `scripts/smoke/phase5.js`, `verify_phase_5`.
+- Verified: `scripts/smoke/phase5.js` 25/25 in headless Brave, FAILs against a Vite with a wrong proxy target; the user confirmed the badge with the iPhone, the tabs and both Mermaid diagrams; `make verify PHASE=5`: 495 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
+- Not checked: the dashboard from another device on the LAN.
+- Next: P5-T02 WHEP live view.
