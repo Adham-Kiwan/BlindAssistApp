@@ -6,7 +6,7 @@ import { apiGet } from './client.js';
  * @param {string} path
  * @param {{ parse: (value: unknown) => any }} schema
  * @param {boolean} active  false = do not load (the socket is down)
- * @param {number | undefined} reloadKey  a new value loads again at once
+ * @param {number | string | undefined} reloadKey  a new value loads again at once
  * @param {number} [everyMs]  also load again on this timer
  */
 export function useLoadedValue(path, schema, active, reloadKey, everyMs) {

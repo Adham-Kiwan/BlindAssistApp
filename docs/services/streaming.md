@@ -221,7 +221,7 @@ After a live stream drops, the first wait is 2 s (the phone may just have had a 
 
 ### Eco mode and changing the settings
 
-`POST /api/stream/settings` with `{ "eco": true }` makes the sampler take 0.33 frames per second (one every ~3 s) instead of `SAMPLE_FPS`; `{ "fps": 2 }` changes the normal rate (max 5). The fps is a flag on ffmpeg's command line, so the sampler stops ffmpeg (`SIGTERM`) and starts it again at once — no backoff wait, no "offline", and the new run **continues the same session** (D-042), so switching eco on in the middle of a walk does not cut the walk in two. Settings are kept in memory only: restarting the API goes back to `.env`. Eco mode means fewer vision runs, so the Mac stays cooler and the phone's stream is analysed less often.
+`POST /api/stream/settings` with `{ "eco": true }` makes the sampler take 0.33 frames per second (one every ~3 s) instead of `SAMPLE_FPS`; `{ "fps": 2 }` changes the normal rate (max 5). The fps is a flag on ffmpeg's command line, so the sampler stops ffmpeg (`SIGTERM`) and starts it again at once — no backoff wait, no "offline", and the new run **continues the same session** (D-042), so switching eco on in the middle of a walk does not cut the walk in two. Settings are kept in memory only: restarting the API goes back to `.env` (`SAMPLE_FPS` and `ECO_MODE`, D-059). The dashboard's Settings tab sends the same request. Eco mode means fewer vision runs, so the Mac stays cooler and the phone's stream is analysed less often.
 
 ### What happens when vision is slower than the camera
 
@@ -255,6 +255,7 @@ A phone that locks or loses Wi-Fi often does not close its socket properly; the 
 | Sampler status                         | `GET http://localhost:3000/api/stream` → `{ state, session_id, fps, eco, retry_delay_ms, connected_at, last_frame_at, counts, last_error }` (D-041, D-042) |
 | Sampler settings                       | `POST http://localhost:3000/api/stream/settings` body `{ "fps"?: 0 < n ≤ 5, "eco"?: true/false }` → the status; bad body → 400                             |
 | `.env`: `SAMPLE_FPS`                   | starting frames per second (default 1, max 5); change it at runtime with `POST /api/stream/settings` (back to this on restart)                             |
+| `.env`: `ECO_MODE`                     | `true` or `false` (default `false`; anything else stops the API at startup): whether the sampler starts in eco mode (D-059); back to this on restart       |
 | Live events                            | `ws://<host>:3000/ws`, server → client JSON `{ type, at, data }` (D-043); anything clients send is ignored; any other path is refused                      |
 | ↳ `stream_status`                      | `data` = the `GET /api/stream` object; sent on connect and after every change                                                                              |
 | ↳ `frame_stored`                       | `data` = `{ frame_id, session_id, captured_at, ocr_text, labels, thumb_url }`; sent when ingest keeps a frame (stream or upload)                           |

@@ -19,6 +19,12 @@ const envSchema = z.object({
   // second the sampler takes from it. Vision needs up to ~1 s per kept frame, so more than a few is waste.
   MEDIAMTX_RTSP_URL: z.string().startsWith('rtsp://').default('rtsp://mediamtx:8554'),
   SAMPLE_FPS: z.coerce.number().positive().max(5).default(1),
+  // Start the sampler in eco mode (D-038, D-059). Not z.coerce.boolean(): that turns any non-empty
+  // string into true, so ECO_MODE=false would switch eco mode on.
+  ECO_MODE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   // Which AI service answers questions (D-009). Only reported for now (D-056); Phase 6 uses it.
   VLM_PROVIDER: vlmProviderSchema.default('mock'),
 });

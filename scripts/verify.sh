@@ -91,6 +91,10 @@ check_sql() { # description query expected-output
 verify_phase_2() {
   verify_phase_1
   echo "== Phase 2: database & search =="
+  # The dashboard can change retention and eco mode until the API restarts (D-059). The checks below
+  # expect the .env values, so start from them: a 1-minute limit would delete their "new" frames.
+  docker compose up -d --force-recreate --no-deps --wait api >/dev/null 2>&1 \
+    && pass "API recreated, so settings are back to .env" || fail "API did not start"
   for f in apps/api/migrations/001_sessions.sql apps/api/migrations/002_frames.sql \
     apps/api/migrations/003_qa_log.sql apps/api/migrations/004_alerts.sql \
     apps/api/src/db/migrate.js apps/api/src/storage/frameFiles.js \
@@ -377,6 +381,10 @@ verify_phase_5() {
   for f in apps/web/src/api/searchRequest.js apps/web/src/api/useSearch.js \
     apps/web/src/components/SearchForm.jsx apps/web/src/components/SearchPanel.jsx \
     scripts/smoke/phase5-search.js; do check_file "$f"; done
+  # P5-T07: the settings tab (D-059).
+  for f in apps/web/src/components/SettingsPanel.jsx apps/web/src/components/RetentionSetting.jsx \
+    apps/web/src/components/EcoSetting.jsx apps/web/src/components/DeleteAllSetting.jsx \
+    scripts/smoke/phase5-settings.js; do check_file "$f"; done
   # The dashboard and the API it calls must be the current code. Neither has a bind mount.
   docker compose build api web >/dev/null 2>&1 && docker compose up -d --no-deps --wait api web >/dev/null 2>&1 \
     && pass "api and web images rebuilt from the current code" || fail "api or web image did not build or start"

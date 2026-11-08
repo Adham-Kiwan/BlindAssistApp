@@ -20,7 +20,7 @@ const RETRY_MIN_MS = 2000; // first wait after a failed or dropped connection
 const RETRY_MAX_MS = 10000; // the wait never grows past this, so a returning phone is seen within ~10 s
 
 /** Runtime settings (POST /api/stream/settings). In memory only: an API restart goes back to .env. */
-const settings = { fps: config.SAMPLE_FPS, eco: false };
+const settings = { fps: config.SAMPLE_FPS, eco: config.ECO_MODE };
 
 /** Counters since the API started, plus the state of the current connection. */
 const status = {

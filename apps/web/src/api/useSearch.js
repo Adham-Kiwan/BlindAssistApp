@@ -44,5 +44,11 @@ export function useSearch() {
     }
   }
 
-  return { form, setField, run, ...outcome };
+  /** Forget the rows, and any reply still on its way, after the frames behind them are erased. */
+  function clear() {
+    latestSearch.current += 1;
+    setOutcome(NO_OUTCOME);
+  }
+
+  return { form, setField, run, clear, ...outcome };
 }

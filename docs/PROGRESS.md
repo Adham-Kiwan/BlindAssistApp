@@ -20,12 +20,11 @@
 
 ## Current focus
 
-Phase 5 (web dashboard) is in progress. P5-T01 to P5-T05 are done: the page frame, the API client, the live socket, the live video, the status panel, the frame timeline and the search tab work at http://localhost:5173. Order agreed with the user: P5-T07, T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
+Phase 5 (web dashboard) is in progress. P5-T01 to P5-T05 and P5-T07 are done: the page frame, the API client, the live socket, the live video, the status panel, the frame timeline, the search tab and the settings tab work at http://localhost:5173. Order agreed with the user: T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
 
 ## Next up (in order)
 
-1. P5-T07 settings (retention, eco mode, delete all; also fix `ECO_MODE`, and decide whether retention minutes can be changed at runtime).
-2. Then P5-T09 docs, then tag `phase-5`.
+1. P5-T09 docs, then tag `phase-5`.
 
 ## Blockers / needs user
 
@@ -34,6 +33,8 @@ Phase 5 (web dashboard) is in progress. P5-T01 to P5-T05 are done: the page fram
 - [ ] The app's free provisioning profile **expires 2026-11-15 at 11:38 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
+
+- Settings (P5-T07, D-059): `node scripts/smoke/phase5.js` now ends by pressing Delete all, so it **erases the dev DB** even when run alone. Retention and eco mode changed on the page stay in the API's memory until it restarts, so `verify_phase_2` recreates the API first: a 1-minute limit left from a by-eye check made the Phase 2 and 3 checks fail (14 FAILs). The smoke check recreates the API with `ECO_MODE=true` to test it; `docker compose restart` would keep the old environment.
 
 - Dashboard (P5-T01, D-054): the `web` container holds a copy of the code, so after an edit run `docker compose build web && docker compose up -d --no-deps web` (`verify_phase_5` does this itself), or run `npm run dev -w apps/web` on the Mac for live reload on port 5174. `node scripts/smoke/phase5.js` needs the stream offline and restarts the API container twice. The video needs `LAN_IP` in `.env` to be the Mac's current address (D-055). `make verify PHASE=5` also runs `scripts/ios-check.sh`, so the iPhone must be connected. Carried to Phase 6: `qa_log.provider` is NOT NULL, so abstaining needs a value such as `none`; Q&A text outlives frame retention (D-034), so say so in the privacy notes; the audio fallback must not persist audio.
 
@@ -140,7 +141,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P5-T03 Status panel (stream, fps, frames stored, latency, provider; `GET /api/provider`, D-056) — verify: `scripts/smoke/phase5.js` 61/61 in headless Brave (measured 1.08 fps against 1 requested, delay 1255 ms, "—" when offline or with the socket down, frames stored follows a delete with no event), FAILs when the provider is hard-coded, when frames stored is replaced by the session count, and when the session filter is removed from the delay; `VLM_PROVIDER=gemini` shows on the page and `banana` stops the API at startup; by-eye check with the iPhone confirmed by the user; `make verify PHASE=5` (537 PASS, 0 FAIL/SKIP), which now also rebuilds `api`
 - [x] P5-T04 Frame timeline (thumbnail, time, OCR text, object chips; D-057) — verify: `scripts/smoke/phase5.js` 105/105 in headless Brave (row within 3 s of an upload, contents match `GET /api/frames/:id`, thumbnail loaded, order follows capture time, deleted frames leave with no event, rows stay with a warning while offline, a frame missed while offline appears within 3 s of reconnecting), FAILs on five planted faults (no reload on `frame_stored`, loading while the socket is down, no 10 s timer, no reload on reconnect, chips not counted); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (585 PASS, 0 FAIL/SKIP)
 - [x] P5-T05 Search UI (time / text / semantic, with session and time filters in every mode; `from`/`to` added to text and semantic search, D-058) — verify: `scripts/smoke/phase5.js` 142/142 in headless Brave (37 search checks: rows match the API in each mode, both filters in each mode, a window typed in local time, EN and FR queries, shown similarity, blank words and from-after-to send no request, a failed search, a slow older reply cannot replace a newer one, form and rows survive a tab change), FAILs on five planted faults (session filter not sent, route ignoring `from`/`to`, no UTC conversion, no stale-reply guard, similarity hidden); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (627 PASS, 0 FAIL/SKIP) on the second run, after the first failed only the Phase 2 semantic "no cutoff" check because the by-eye stream's frames were in the DB
-- [ ] P5-T07 Settings (retention, eco mode, delete all); also make `ECO_MODE` in `.env` work (the API never reads it today)
+- [x] P5-T07 Settings (retention until the API restarts, eco mode, delete all with a two-step confirm; `ECO_MODE` in `.env` now works, D-059) — verify: `scripts/smoke/phase5.js` 191 PASS in headless Brave (bad minutes send no request, a frame past a new limit is gone at once, eco follows the socket and keeps the session while live, `ECO_MODE=true` read from the environment, a restart returns to `.env`, controls off while the socket is down, Cancel deletes nothing, delete-all clears the search rows, stream carries on in a new session with the note shown), FAILs on seven planted faults run one at a time (`coerce.boolean`, sampler ignoring `ECO_MODE`, job reading `config`, no run after a change, checkbox with no API call, no confirm step, search rows not cleared); `ECO_MODE=banana` stops the API at startup; by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (682 PASS, 0 FAIL/SKIP), starting from a 1-minute limit and eco on
 - [ ] P5-T09 Docs: `docs/services/web.md`, DEFENSE Q&A
       (verify for each: manual check against live stream + `make verify PHASE=5`. P5-T06 and P5-T08 moved to P6-T13 and P6-T14, D-053)
 

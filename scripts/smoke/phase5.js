@@ -1,6 +1,7 @@
 // Phase 5 smoke check: the dashboard, first through its proxy, then in a real headless browser.
 // Exit code: 0 = all passed, 1 = something failed, 3 = no browser installed (verify shows a SKIP).
-// It publishes short test streams, deletes the sessions it made, and restarts the API container twice.
+// It publishes short test streams and restarts or recreates the API container a few times.
+// WARNING: it ends by pressing Delete all, which erases EVERY session and frame in the dev database.
 // WEB_URL points it at another dashboard (used to prove that a broken proxy makes it fail).
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -14,6 +15,7 @@ import {
 } from '@blindassist/shared';
 import { findBrowser, openPage } from './browser.js';
 import { checkSearch } from './phase5-search.js';
+import { checkSettings } from './phase5-settings.js';
 import {
   API,
   FIXTURES_DIR,
@@ -623,6 +625,16 @@ async function checkBrowser(browserPath) {
     await checkVideo(page);
     await checkLiveStream(page);
     await checkReconnect(page);
+    await checkSettings(page, {
+      check,
+      createSmokeSession,
+      deleteSession,
+      uploadFixture,
+      metric,
+      headerHas,
+      framesInDatabase,
+      run,
+    });
     check(
       page.pageErrors.length === 0,
       `no console errors (${page.pageErrors.join(' | ') || 'none'})`,

@@ -4,6 +4,7 @@ import { useSearch } from './api/useSearch.js';
 import LiveVideo from './components/LiveVideo.jsx';
 import Panel from './components/Panel.jsx';
 import SearchPanel from './components/SearchPanel.jsx';
+import SettingsPanel from './components/SettingsPanel.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
 import StatusPanel from './components/StatusPanel.jsx';
 import TabBar from './components/TabBar.jsx';
@@ -21,6 +22,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('timeline');
   const { connection, streamStatus, recentFrames, fps } = useLiveEvents();
   const search = useSearch(); // here so the form and its results survive a tab change (D-058)
+  // Goes up when this page deletes frames. Deletes send no event, so the status panel needs this.
+  const [dataVersion, setDataVersion] = useState(0);
+  const dataChanged = () => setDataVersion((version) => version + 1);
 
   // While the socket is down the last state may be out of date, so the page does not repeat it.
   const streamState = connection === 'connected' && streamStatus ? streamStatus.state : 'unknown';
@@ -46,6 +50,7 @@ export default function App() {
             streamStatus={streamStatus}
             recentFrames={recentFrames}
             fps={fps}
+            dataVersion={dataVersion}
           />
         </div>
 
@@ -62,9 +67,16 @@ export default function App() {
             />
           )}
           {activeTab === 'settings' && (
-            <Panel title="Settings">
-              <p>Settings come in P5-T07.</p>
-            </Panel>
+            <SettingsPanel
+              connection={connection}
+              streamState={streamState}
+              streamStatus={streamStatus}
+              onRetentionChanged={dataChanged}
+              onAllDeleted={() => {
+                dataChanged();
+                search.clear(); // its rows are a snapshot of frames that no longer exist (D-059)
+              }}
+            />
           )}
         </div>
       </main>

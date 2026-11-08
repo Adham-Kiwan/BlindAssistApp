@@ -241,3 +241,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: `docs/services/web.md` (status, diagram, files, algorithms, limits), `docs/services/database.md` (endpoints), +5 DEFENSE answers, D-058.
 - Verified: `scripts/smoke/phase5.js` 142/142 in headless Brave, FAILs on the five planted faults; the user confirmed the tab with the iPhone and the new diagram. First `make verify PHASE=5` failed only the Phase 2 semantic "no cutoff" check (3/4 seeded frames) because the by-eye stream's frames were in the DB, the known limit in PROGRESS; that run wiped the DB and the second passed with the check unchanged: 627 PASS, 0 FAIL/SKIP. Only `PROGRESS.md` and this log changed after that run.
 - Next: P5-T07 settings.
+
+## 2026-11-08 — Session 23: P5-T07 settings tab
+
+- P5-T07: new `apps/web/src/components/SettingsPanel.jsx`, `RetentionSetting.jsx`, `EcoSetting.jsx`, `DeleteAllSetting.jsx`, `scripts/smoke/phase5-settings.js`; `POST /api/retention/settings`; `ECO_MODE` is now read, strictly `true` or `false`, and sets the sampler's starting state. The user chose runtime retention kept in memory until the API restarts, and a delete-all that also works while streaming (D-059).
+- `useSearch` gained `clear()` and `App` a `dataVersion` counter, so a delete-all clears the search rows and "Frames stored" changes at once.
+- Problems found and fixed: the first planted-fault run had a bug in the throwaway runner, so faults piled up in the working tree; they were removed by hand and all seven rerun one at a time. The first `make verify PHASE=5` failed with 14 FAILs because the by-eye check left a 1-minute limit and eco on in the API's memory. No check was changed: `verify_phase_2` now recreates the API first, so settings return to `.env`.
+- Docs: `docs/services/web.md` (status, diagram, files, algorithms, limits), `streaming.md`, `database.md`, `.env.example`, +6 DEFENSE answers, D-059.
+- Verified: `scripts/smoke/phase5.js` 191 PASS in headless Brave, FAILs on the seven planted faults one at a time; `ECO_MODE=banana` stops the API at startup; the user confirmed the tab with the iPhone and the new diagram; `make verify PHASE=5`: 682 PASS, 0 FAIL/SKIP (wipes the dev DB), run from a 1-minute limit and eco on. Only `PROGRESS.md` and this log changed after that run.
+- Next: P5-T09 docs, then tag `phase-5`.

@@ -16,17 +16,26 @@ const sessionListSchema = sessionSchema.array();
  *   streamStatus: import('@blindassist/shared').StreamStatus | null,
  *   recentFrames: { frame_id: number, session_id: number, captured_at: string, stored_at: string }[],
  *   fps: number | null,
+ *   dataVersion: number,
  * }} props
  */
-export default function StatusPanel({ connection, streamState, streamStatus, recentFrames, fps }) {
+export default function StatusPanel({
+  connection,
+  streamState,
+  streamStatus,
+  recentFrames,
+  fps,
+  dataVersion,
+}) {
   const online = connection === 'connected';
   const live = streamState === 'live';
-  // Reloaded on each stored frame as well as on the timer, so the total follows the stream.
+  // Reloaded on each stored frame and after a delete on this page, as well as on the timer, so the
+  // total follows the stream and never contradicts a "deleted" message next to it (D-059).
   const sessions = useLoadedValue(
     '/api/sessions',
     sessionListSchema,
     online,
-    recentFrames[0]?.frame_id,
+    `${recentFrames[0]?.frame_id}:${dataVersion}`,
     RELOAD_SESSIONS_MS,
   );
   // Only .env sets it, so it can only change with an API restart, which also drops the socket.

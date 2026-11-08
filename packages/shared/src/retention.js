@@ -17,6 +17,16 @@ export const retentionStatusSchema = z.object({
   last_run: retentionRunSchema.nullable(),
 });
 
+/**
+ * Body of POST /api/retention/settings (D-059). At most one day, because the rule is to keep only
+ * what is needed. Strict, so a typo in the key is refused instead of being ignored.
+ */
+export const retentionSettingsSchema = z
+  .object({
+    retention_minutes: z.number().int().min(1).max(1440),
+  })
+  .strict();
+
 /** Reply of DELETE /api/data ("delete all now"): how many sessions and frames were removed. */
 export const deleteAllResultSchema = z.object({
   sessions: z.number().int().nonnegative(),

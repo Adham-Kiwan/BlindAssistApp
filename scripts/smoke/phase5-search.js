@@ -9,12 +9,12 @@ const ALERT = `(${SEARCH}.querySelector('[role="alert"]')?.innerText ?? '')`;
 const EMPTY = `(${SEARCH}.querySelector('.search-empty')?.innerText ?? '')`;
 
 /** The ids of the rows on the page, top first. */
-const rowIds = (page) =>
+export const rowIds = (page) =>
   page.evaluate(
     `[...${SEARCH}.querySelectorAll('[data-frame-id]')].map((row) => Number(row.dataset.frameId))`,
   );
 
-const clickTab = (page, title) =>
+export const clickTab = (page, title) =>
   page.evaluate(
     `[...document.querySelectorAll('nav button')].find((b) => b.innerText === ${JSON.stringify(title)}).click()`,
   );
@@ -23,13 +23,15 @@ const clickTab = (page, title) =>
  * Change one form field the way typing does. React remembers the last value it saw on an input,
  * so the value has to be written with the browser's own setter for React to notice the change.
  */
-const setField = (page, name, value) =>
+export const setFieldIn = (page, section, name, value) =>
   page.evaluate(`(() => {
-    const field = ${SEARCH}.querySelector('[name=${JSON.stringify(name)}]');
+    const field = ${section}.querySelector('[name=${JSON.stringify(name)}]');
     const prototype = field instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(prototype.prototype, 'value').set.call(field, ${JSON.stringify(value)});
     field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
   })()`);
+
+const setField = (page, name, value) => setFieldIn(page, SEARCH, name, value);
 
 const setMode = (page, mode) =>
   page.evaluate(`${SEARCH}.querySelector('input[name="mode"][value="${mode}"]').click()`);
@@ -46,7 +48,7 @@ async function search(page) {
 }
 
 /** Fill the form and search. Fields left out are cleared, so one search cannot affect the next. */
-async function searchFor(page, { mode, q = '', session = '', from = '', to = '' }) {
+export async function searchFor(page, { mode, q = '', session = '', from = '', to = '' }) {
   await setMode(page, mode);
   if (mode !== 'time') {
     await page.waitFor(`!!${SEARCH}.querySelector('[name="q"]')`, 3);
