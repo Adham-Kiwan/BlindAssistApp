@@ -20,12 +20,12 @@
 
 ## Current focus
 
-Phase 5 (web dashboard) is in progress. P5-T01 to P5-T04 are done: the page frame, the API client, the live socket, the live video, the status panel and the frame timeline work at http://localhost:5173. Order agreed with the user: P5-T05, T07, T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
+Phase 5 (web dashboard) is in progress. P5-T01 to P5-T05 are done: the page frame, the API client, the live socket, the live video, the status panel, the frame timeline and the search tab work at http://localhost:5173. Order agreed with the user: P5-T07, T09, then tag `phase-5`. P5-T06 and P5-T08 moved to the end of Phase 6 (D-053).
 
 ## Next up (in order)
 
-1. P5-T05 search UI (time / text / semantic, plus the filters from PLAN.md's Phase 5 paragraph). Reuse `FrameRow.jsx`, which takes the API's `Frame` shape.
-2. Then P5-T07 (also fix `ECO_MODE`, and decide whether retention minutes can be changed at runtime), P5-T09.
+1. P5-T07 settings (retention, eco mode, delete all; also fix `ECO_MODE`, and decide whether retention minutes can be changed at runtime).
+2. Then P5-T09 docs, then tag `phase-5`.
 
 ## Blockers / needs user
 
@@ -39,7 +39,7 @@ Phase 5 (web dashboard) is in progress. P5-T01 to P5-T04 are done: the page fram
 
 - Setup guide (P4-T07): removing the local profile and building with `-allowProvisioningUpdates` made Apple issue a new profile, so the renewal path works; a profile that has really expired has not been seen yet. Deleting the app does not clear its Keychain entry, so saved settings return after a reinstall, and the trust step had to be repeated. The build ran without stopping and no `codesign` dialog was reported. With the caches filled, `npm ci` + `prebuild` took about 35 s and the first `xcodebuild` 51 s.
 
-- Device check (P4-T05, D-051, D-052): `node scripts/smoke/phase4-reconnect.js` needs a person and takes about 8 minutes, so `make verify` does not run it. It leaves several hundred phone frames in the dev DB, which make the Phase 2 semantic "no cutoff" check fail on the next `make verify`; that run wipes the DB and the following run passes. Metro stops receiving the phone's log lines after the app has been in the background, so use the MediaMTX and API logs for those moments.
+- Device check (P4-T05, D-051, D-052): `node scripts/smoke/phase4-reconnect.js` needs a person and takes about 8 minutes, so `make verify` does not run it. It leaves several hundred phone frames in the dev DB, which make the Phase 2 semantic "no cutoff" check fail on the next `make verify`; that run wipes the DB and the following run passes. A short by-eye stream did the same in P5-T05, so expect one failed run after any by-eye check with the phone. Metro stops receiving the phone's log lines after the app has been in the background, so use the MediaMTX and API logs for those moments.
 
 - Phone stream (P4-T04, D-050): `node scripts/smoke/phase4-stream.js` needs a person to tap Start and Stop, so `make verify` does not run it. Tap Stop about 45 s after Start: it counts as a failure if Stop comes after about 90 s. The stream arrives as **480×640 and upright** with the phone held in portrait (seen on a saved frame), so no rotation fix is needed. The library announces `closed` a moment after `peer.close()`, and that is why `whip.js` stops reporting states once it closes the connection itself.
 
@@ -139,7 +139,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P5-T02 WHEP live view (D-055) — verify: `scripts/smoke/phase5.js` 39/39 in headless Brave (offer goes through the dashboard's address, 640 px test stream plays with time advancing, same `<video>` kept across tabs, video keeps playing through an API restart, back to waiting after the stream stops), FAILs against a Vite with a wrong `MEDIAMTX_PROXY_TARGET`; "Trying again" message seen with a broken proxy; by-eye check with the iPhone confirmed by the user (upright, tabs, Stop, Start again); `make verify PHASE=5` (512 PASS, 0 FAIL/SKIP). Not tested: watching from another device on the Wi-Fi
 - [x] P5-T03 Status panel (stream, fps, frames stored, latency, provider; `GET /api/provider`, D-056) — verify: `scripts/smoke/phase5.js` 61/61 in headless Brave (measured 1.08 fps against 1 requested, delay 1255 ms, "—" when offline or with the socket down, frames stored follows a delete with no event), FAILs when the provider is hard-coded, when frames stored is replaced by the session count, and when the session filter is removed from the delay; `VLM_PROVIDER=gemini` shows on the page and `banana` stops the API at startup; by-eye check with the iPhone confirmed by the user; `make verify PHASE=5` (537 PASS, 0 FAIL/SKIP), which now also rebuilds `api`
 - [x] P5-T04 Frame timeline (thumbnail, time, OCR text, object chips; D-057) — verify: `scripts/smoke/phase5.js` 105/105 in headless Brave (row within 3 s of an upload, contents match `GET /api/frames/:id`, thumbnail loaded, order follows capture time, deleted frames leave with no event, rows stay with a warning while offline, a frame missed while offline appears within 3 s of reconnecting), FAILs on five planted faults (no reload on `frame_stored`, loading while the socket is down, no 10 s timer, no reload on reconnect, chips not counted); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (585 PASS, 0 FAIL/SKIP)
-- [ ] P5-T05 Search UI (time / text / semantic)
+- [x] P5-T05 Search UI (time / text / semantic, with session and time filters in every mode; `from`/`to` added to text and semantic search, D-058) — verify: `scripts/smoke/phase5.js` 142/142 in headless Brave (37 search checks: rows match the API in each mode, both filters in each mode, a window typed in local time, EN and FR queries, shown similarity, blank words and from-after-to send no request, a failed search, a slow older reply cannot replace a newer one, form and rows survive a tab change), FAILs on five planted faults (session filter not sent, route ignoring `from`/`to`, no UTC conversion, no stale-reply guard, similarity hidden); by-eye check with the iPhone and the new Mermaid diagram confirmed by the user; `make verify PHASE=5` (627 PASS, 0 FAIL/SKIP) on the second run, after the first failed only the Phase 2 semantic "no cutoff" check because the by-eye stream's frames were in the DB
 - [ ] P5-T07 Settings (retention, eco mode, delete all); also make `ECO_MODE` in `.env` work (the API never reads it today)
 - [ ] P5-T09 Docs: `docs/services/web.md`, DEFENSE Q&A
       (verify for each: manual check against live stream + `make verify PHASE=5`. P5-T06 and P5-T08 moved to P6-T13 and P6-T14, D-053)

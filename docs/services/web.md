@@ -1,10 +1,10 @@
 # Web dashboard
 
-> Status: **P5-T01 to P5-T03 done** (page frame, API client, live socket, live video, status panel). Timeline, search and settings arrive in P5-T04 to P5-T07. The Q&A views arrive in Phase 6 (D-053).
+> Status: **P5-T01 to P5-T05 done** (page frame, API client, live socket, live video, status panel, timeline, search). Settings arrive in P5-T07. The Q&A views arrive in Phase 6 (D-053).
 
 ## What it does (2–3 sentences)
 
-The dashboard is the sighted person's view of the system: an instructor, a tester or the developer. It shows the live video, whether the stream is live and, as the tasks arrive, the stored frames and the settings. The blind user never needs it, because the phone is the product.
+The dashboard is the sighted person's view of the system: an instructor, a tester or the developer. It shows the live video, whether the stream is live and, the stored frames with a search over them and, as the tasks arrive, the settings. The blind user never needs it, because the phone is the product.
 
 ## Where it sits (diagram)
 
@@ -85,6 +85,32 @@ sequenceDiagram
   A-->>P: the list without the deleted frames
 ```
 
+What one search does (D-058). It runs only when Search is pressed, and the socket plays no part:
+
+```mermaid
+sequenceDiagram
+  participant F as Search form (useSearch)
+  participant B as buildSearchRequest
+  participant A as API
+  participant V as Vision service
+  participant D as Postgres
+  F->>B: mode, words, session, from, to
+  alt blank words, or from after to
+    B-->>F: a plain message, nothing is sent
+  else the form is fine
+    B-->>F: path, schema and query, times in UTC
+    F->>A: GET /api/search/semantic?q&session_id&from&to&limit=50
+    A->>V: turn the words into a vector
+    V-->>A: 512 numbers
+    A->>D: closest pictures above the cutoff, with the filters
+    D-->>A: rows and their similarity
+    A-->>F: frames with similarity
+    Note over F: shown only if no newer search started
+  end
+```
+
+Time and text search follow the same path without the vision service.
+
 ## File-by-file walkthrough
 
 | File                                      | Job                                                                                                                                                                                                        |
@@ -105,7 +131,11 @@ sequenceDiagram
 | `apps/web/src/api/useLoadedValue.js`      | React hook that loads one API value while the socket is up, again when `reloadKey` changes and on a timer, and ignores a reply that a newer request has replaced. Used by the status box and the timeline. |
 | `apps/web/src/api/frameChips.js`          | `objectChips`: one entry per object class with its count, as a plain function with no React.                                                                                                               |
 | `apps/web/src/components/Timeline.jsx`    | The Timeline tab: the newest 50 stored frames, with loading, empty, error and "may be out of date" messages (D-057).                                                                                       |
-| `apps/web/src/components/FrameRow.jsx`    | One stored frame: thumbnail, time, session, OCR text and object chips. Takes the API's `Frame` shape.                                                                                                      |
+| `apps/web/src/components/FrameRow.jsx`    | One stored frame: thumbnail, time, session, OCR text, object chips and, on semantic results, the similarity. Takes the API's `Frame` shape.                                                                |
+| `apps/web/src/api/searchRequest.js`       | `buildSearchRequest`: turns the form into the path, schema and query of one API call, or a plain message when the form cannot be sent. Converts the local times to UTC. No React.                          |
+| `apps/web/src/api/useSearch.js`           | React hook called from `App`: the form values, `run()` and the last result. Ignores a reply that a newer search has replaced.                                                                              |
+| `apps/web/src/components/SearchForm.jsx`  | The mode, words, session and time fields. Holds no state of its own.                                                                                                                                       |
+| `apps/web/src/components/SearchPanel.jsx` | The Search tab: the form, the loading, error and "nothing found" messages, and the result rows. Loads the session list for the filter.                                                                     |
 | `apps/api/src/routes/provider.js`         | `GET /api/provider`: which AI service `VLM_PROVIDER` in `.env` selects. The value is checked in `apps/api/src/config.js` with the schema in `packages/shared/src/provider.js`.                             |
 | `apps/web/src/styles.css`                 | Colour values for light and dark, the two-column grid, one column below 800 px.                                                                                                                            |
 
@@ -137,9 +167,17 @@ sequenceDiagram
 
 **Object chips.** A frame's objects are grouped by class, in the order each class first appears, so three people make one chip, "person ×3". Only the class name is shown. Nothing identifies who a person is.
 
+**Local time to UTC.** A date field holds the viewer's local time with no zone, for example `2026-11-08T14:05:00`. `new Date(value)` reads that as local time, and `toISOString()` writes the same moment in UTC, which is what the API stores and compares. The seconds can be set, because otherwise a "to" of 14:05 would mean 14:05:00 and drop the rest of that minute.
+
+**Only the newest search counts.** Every search takes the next number from a counter that is kept outside React's state. When a reply arrives, its number is compared with the counter, and a reply that is no longer the latest is thrown away. Without this, a slow semantic search could replace the result of a quicker search started after it. Changing the mode also moves the counter, because a reply on its way belongs to the old mode.
+
+**Filters.** Session and time range are sent the same way in every mode, and the SQL applies them in the database. Filtering in the browser would be wrong, because the 50 rows have already been picked by then.
+
+**Similarity on a row.** A number from -1 to 1 saying how close the picture's CLIP vector is to the words' vector. It is shown with two decimals on semantic results only. Frames under the cutoff (0.24, D-032) are not returned, so "No frame looks close enough" can appear even though a nearest frame always exists.
+
 ## Inputs, outputs, config
 
-- **Reads:** `GET /api/sessions`, `GET /api/provider` and `GET /api/search/time` now, the other endpoints as their tasks arrive; thumbnails from each frame's `thumb_url`; `/ws` messages `stream_status` and `frame_stored` (schemas in `packages/shared/src/events.js`).
+- **Reads:** `GET /api/sessions`, `GET /api/provider`, `GET /api/search/time`, `/text` and `/semantic`, the other endpoints as their tasks arrive; thumbnails from each frame's `thumb_url`; `/ws` messages `stream_status` and `frame_stored` (schemas in `packages/shared/src/events.js`).
 - **Config:** `API_PROXY_TARGET`, the real address of the API. `docker-compose.yml` sets it to `http://api:3000`; on the Mac it defaults to `http://localhost:3000`. `MEDIAMTX_PROXY_TARGET`, the real address of MediaMTX's WebRTC port: `http://mediamtx:8889` in Docker, `http://localhost:8889` on the Mac.
 - **Video:** `POST /live/whep` with an SDP offer and `DELETE` on the returned `Location`, no password (D-036). The packets use port 8189, which is published by the `mediamtx` container.
 
@@ -148,7 +186,7 @@ sequenceDiagram
 - With `make up`, open http://localhost:5173, or `http://<Mac LAN IP>:5173` from another device on the same Wi-Fi.
 - The container holds a copy of the code. After an edit, run `docker compose build web && docker compose up -d --no-deps web`.
 - For fast editing, run `npm run dev -w apps/web` on the Mac. Vite takes the next free port (5174) and reloads the page by itself.
-- `node scripts/smoke/phase5.js` checks the proxy, then drives a real headless Brave or Chrome through `scripts/smoke/browser.js`: tabs, API client errors, timeline rows for uploaded fixtures (arrival, content, order, deletion), the video playing a test stream and surviving tab changes and an API restart, a test stream turning the page live and offline, and an API restart that holds the page offline while a frame is stored. It deletes the test sessions it made and restarts the API container twice. The stream must be offline when it starts, and a run stopped halfway can leave a session whose fixtures then come back as `already_stored`: delete that session and run it again.
+- `node scripts/smoke/phase5.js` checks the proxy, then drives a real headless Brave or Chrome through `scripts/smoke/browser.js`: tabs, API client errors, timeline rows for uploaded fixtures (arrival, content, order, deletion), the search tab (`scripts/smoke/phase5-search.js`: each mode, both filters, messages, a failed search, a slow older reply, tab changes), the video playing a test stream and surviving tab changes and an API restart, a test stream turning the page live and offline, and an API restart that holds the page offline while a frame is stored. It deletes the test sessions it made and restarts the API container twice. The stream must be offline when it starts, and a run stopped halfway can leave a session whose fixtures then come back as `already_stored`: delete that session and run it again.
 - `WEB_URL=http://localhost:5199 node scripts/smoke/phase5.js` points the check at another dashboard. Used against a Vite with a wrong `API_PROXY_TARGET` or `MEDIAMTX_PROXY_TARGET`, it must fail.
 
 ## Known limits
@@ -166,6 +204,10 @@ sequenceDiagram
 - The video starts when the sampler reports `live`, which can be up to about 10 s after the phone starts (retry wait, D-042).
 - The video needs `LAN_IP` in `.env` to be this Mac's current address. When it is out of date the signalling works and no video arrives, so the page keeps saying "Trying again" and names `LAN_IP`.
 - Watching from another device on the Wi-Fi has not been tested.
+- Search results are a snapshot (D-058). A frame deleted later stays in the list, and its thumbnail shows as broken if it had not loaded yet, until the next search. New frames appear only on the next search.
+- A search returns at most 50 rows. Semantic search usually returns about 40 at most, because the HNSW index looks at about 40 candidates (D-032).
+- Those 40 candidates can be picked before the session and time filters apply, so a narrow filter on a semantic search can return fewer matches than really exist.
+- Text search needs every word, and accents matter (D-021, D-031): `sortie` finds SORTIE, but a misread word on the sign will not match.
 
 ## Likely instructor questions
 

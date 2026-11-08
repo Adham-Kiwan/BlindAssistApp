@@ -233,3 +233,11 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Docs: `docs/services/web.md` (diagram, files, algorithms, limits), +4 DEFENSE answers, D-057.
 - Verified: `scripts/smoke/phase5.js` 105/105 in headless Brave, FAILs on the five planted faults; the user confirmed the timeline with the iPhone and the new diagram; `make verify PHASE=5`: 585 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
 - Next: P5-T05 search UI.
+
+## 2026-11-08 — Session 22: P5-T05 search tab
+
+- P5-T05: new `apps/web/src/api/searchRequest.js`, `useSearch.js`, `apps/web/src/components/SearchForm.jsx`, `SearchPanel.jsx`, `scripts/smoke/phase5-search.js`; `FrameRow.jsx` shows the similarity on semantic results. The user chose session and time filters in all three modes, so `/api/search/text` and `/semantic` now accept `from`/`to` (D-058); the SQL already supported them, and the Zod schemas were silently dropping them. Hybrid search and an object-class filter are left out.
+- Changed from the plan: the API's 400 reply only says "invalid request", so blank words and from-after-to are stopped in the page with a plain message and no request.
+- Docs: `docs/services/web.md` (status, diagram, files, algorithms, limits), `docs/services/database.md` (endpoints), +5 DEFENSE answers, D-058.
+- Verified: `scripts/smoke/phase5.js` 142/142 in headless Brave, FAILs on the five planted faults; the user confirmed the tab with the iPhone and the new diagram. First `make verify PHASE=5` failed only the Phase 2 semantic "no cutoff" check (3/4 seeded frames) because the by-eye stream's frames were in the DB, the known limit in PROGRESS; that run wiped the DB and the second passed with the check unchanged: 627 PASS, 0 FAIL/SKIP. Only `PROGRESS.md` and this log changed after that run.
+- Next: P5-T07 settings.

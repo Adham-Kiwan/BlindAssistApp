@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useLiveEvents } from './api/useLiveEvents.js';
+import { useSearch } from './api/useSearch.js';
 import LiveVideo from './components/LiveVideo.jsx';
 import Panel from './components/Panel.jsx';
+import SearchPanel from './components/SearchPanel.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
 import StatusPanel from './components/StatusPanel.jsx';
 import TabBar from './components/TabBar.jsx';
@@ -18,6 +20,7 @@ const TABS = [
 export default function App() {
   const [activeTab, setActiveTab] = useState('timeline');
   const { connection, streamStatus, recentFrames, fps } = useLiveEvents();
+  const search = useSearch(); // here so the form and its results survive a tab change (D-058)
 
   // While the socket is down the last state may be out of date, so the page does not repeat it.
   const streamState = connection === 'connected' && streamStatus ? streamStatus.state : 'unknown';
@@ -52,9 +55,11 @@ export default function App() {
             <Timeline connection={connection} latestFrameId={recentFrames[0]?.frame_id} />
           )}
           {activeTab === 'search' && (
-            <Panel title="Search">
-              <p>Search comes in P5-T05.</p>
-            </Panel>
+            <SearchPanel
+              search={search}
+              connection={connection}
+              latestFrameId={recentFrames[0]?.frame_id}
+            />
           )}
           {activeTab === 'settings' && (
             <Panel title="Settings">

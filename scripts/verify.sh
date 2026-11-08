@@ -373,6 +373,10 @@ verify_phase_5() {
   # P5-T04: the timeline (D-057).
   for f in apps/web/src/api/useLoadedValue.js apps/web/src/api/frameChips.js \
     apps/web/src/components/FrameRow.jsx apps/web/src/components/Timeline.jsx; do check_file "$f"; done
+  # P5-T05: the search tab (D-058).
+  for f in apps/web/src/api/searchRequest.js apps/web/src/api/useSearch.js \
+    apps/web/src/components/SearchForm.jsx apps/web/src/components/SearchPanel.jsx \
+    scripts/smoke/phase5-search.js; do check_file "$f"; done
   # The dashboard and the API it calls must be the current code. Neither has a bind mount.
   docker compose build api web >/dev/null 2>&1 && docker compose up -d --no-deps --wait api web >/dev/null 2>&1 \
     && pass "api and web images rebuilt from the current code" || fail "api or web image did not build or start"

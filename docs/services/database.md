@@ -262,7 +262,7 @@ LIMIT $4
 
 ### Search by OCR text (P2-T05, D-031)
 
-`GET /api/search/text?q=…&session_id=…&limit=…` answers "where did I see the word _sortie_?". It reads the text the vision service found on each frame (Tesseract, P1-T04). It feeds the dashboard search box and the full-text list of hybrid search (P2-T07).
+`GET /api/search/text?q=…&session_id=…&from=…&to=…&limit=…` answers "where did I see the word _sortie_?". It reads the text the vision service found on each frame (Tesseract, P1-T04). It feeds the dashboard search box and the full-text list of hybrid search (P2-T07).
 
 ```mermaid
 sequenceDiagram
@@ -299,7 +299,7 @@ LIMIT $3
 
 ### Semantic search (P2-T06, D-032)
 
-`GET /api/search/semantic?q=…&session_id=…&limit=…&min_similarity=…` answers "when did I see a flower?" — in English **or French** — even when the frame has no text on it. It feeds the dashboard search box and the vector list of hybrid search (P2-T07).
+`GET /api/search/semantic?q=…&session_id=…&from=…&to=…&limit=…&min_similarity=…` answers "when did I see a flower?" — in English **or French** — even when the frame has no text on it. It feeds the dashboard search box and the vector list of hybrid search (P2-T07).
 
 ```mermaid
 sequenceDiagram
@@ -430,8 +430,8 @@ All bodies are validated with the Zod schemas in `packages/shared/src/`; errors 
 | `GET /api/frames/:id`                        | —                                                                                                                                               | frame: time, size, quality numbers, `enhanced`, `ocr_text`, `ocr_conf`, `objects`, `image_url`, `thumb_url` (no embedding, no file paths)                                                                                    |
 | `GET /api/frames/:id/image`, `/thumb`        | —                                                                                                                                               | the JPEG/PNG file, the 320-px JPEG thumbnail                                                                                                                                                                                 |
 | `GET /api/search/time`                       | query: `from?`, `to?` (ISO-8601, inclusive), `session_id?` (missing = all sessions), `limit?` (1–100, default 20)                               | 200 `{results: Frame[]}` newest first · 400 bad date / `from > to` / bad limit · 404 unknown session                                                                                                                         |
-| `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `limit?` (1–100, default 20)                                   | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                  |
-| `GET /api/search/semantic`                   | query: `q` (1–200 chars, EN or FR), `session_id?`, `limit?` (1–100, default 20), `min_similarity?` (-1–1)                                       | 200 `{results: (Frame & {similarity})[]}` most similar first, only ≥ cutoff · 400 bad `q`/limit/cutoff · 404 unknown session · 502 vision unreachable                                                                        |
+| `GET /api/search/text`                       | query: `q` (1–200 chars; words ANDed, `or`, `-word`, `"phrase"`), `session_id?`, `from?`, `to?` (D-058), `limit?` (1–100, default 20)           | 200 `{results: Frame[]}` best match first (ties → newest) · 400 missing/blank/too long `q`, bad limit · 404 unknown session                                                                                                  |
+| `GET /api/search/semantic`                   | query: `q` (1–200 chars, EN or FR), `session_id?`, `from?`, `to?` (D-058), `limit?` (1–100, default 20), `min_similarity?` (-1–1)               | 200 `{results: (Frame & {similarity})[]}` most similar first, only ≥ cutoff · 400 bad `q`/limit/cutoff · 404 unknown session · 502 vision unreachable                                                                        |
 | `GET /api/search/hybrid`                     | query: `q` (1–200 chars, EN or FR), `session_id?`, `from?`, `to?` (ISO-8601, inclusive), `limit?` (1–100, default 20), `min_similarity?` (-1–1) | 200 `{results: (Frame & {score, similarity\|null, matched_by})[]}` best fused score first; `[]` when neither list finds anything · 400 bad `q`/dates/`from > to`/limit/cutoff · 404 unknown session · 502 vision unreachable |
 | `GET /api/retention`                         | —                                                                                                                                               | 200 `{retention_minutes, interval_seconds, last_run: {at, cutoff, deleted}\|null}`                                                                                                                                           |
 | `POST /api/retention/run`                    | —                                                                                                                                               | 200 `{at, cutoff, deleted}` (frames captured before `cutoff` are gone, rows + files)                                                                                                                                         |

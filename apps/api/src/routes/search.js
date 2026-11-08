@@ -34,31 +34,35 @@ searchRouter.get('/time', async (req, res) => {
   res.json(searchResultSchema.parse({ results: rows.map(toApiFrame) }));
 });
 
-// GET /api/search/text?q=&session_id=&limit=  → { results: Frame[] }, best OCR-text match first (D-031).
+// GET /api/search/text?q=&session_id=&from=&to=&limit=  → { results: Frame[] }, best OCR-text match first (D-031).
 searchRouter.get('/text', async (req, res) => {
-  const query = textSearchQuerySchema.parse(req.query); // missing/blank/too long q, bad limit → 400
+  const query = textSearchQuerySchema.parse(req.query); // missing/blank/too long q, bad dates/limit, from > to → 400
   if (query.session_id && !(await getSession(query.session_id)))
     throw new HttpError(404, 'session not found');
 
   const rows = await framesMatchingText({
     q: query.q,
+    from: query.from ? new Date(query.from) : undefined,
+    to: query.to ? new Date(query.to) : undefined,
     sessionId: query.session_id,
     limit: query.limit,
   });
   res.json(searchResultSchema.parse({ results: rows.map(toApiFrame) }));
 });
 
-// GET /api/search/semantic?q=&session_id=&limit=&min_similarity=
+// GET /api/search/semantic?q=&session_id=&from=&to=&limit=&min_similarity=
 //   → { results: (Frame & { similarity })[] }, most similar picture first (D-032).
 // The text (EN or FR) becomes a CLIP vector in the vision service, then Postgres compares it with
 // every frame's image vector.
 searchRouter.get('/semantic', async (req, res) => {
-  const query = semanticSearchQuerySchema.parse(req.query); // missing/blank q, bad limit/cutoff → 400
+  const query = semanticSearchQuerySchema.parse(req.query); // missing/blank q, bad dates/limit/cutoff, from > to → 400
   if (query.session_id && !(await getSession(query.session_id)))
     throw new HttpError(404, 'session not found');
 
   const rows = await framesSimilarTo({
     vector: await embedText(query.q),
+    from: query.from ? new Date(query.from) : undefined,
+    to: query.to ? new Date(query.to) : undefined,
     sessionId: query.session_id,
     minSimilarity: query.min_similarity ?? config.SEMANTIC_MIN_SIMILARITY,
     limit: query.limit,

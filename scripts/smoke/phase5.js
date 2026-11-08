@@ -13,6 +13,7 @@ import {
   wsMessageSchema,
 } from '@blindassist/shared';
 import { findBrowser, openPage } from './browser.js';
+import { checkSearch } from './phase5-search.js';
 import {
   API,
   FIXTURES_DIR,
@@ -618,6 +619,7 @@ async function checkBrowser(browserPath) {
     await checkTabs(page);
     await checkClient(page);
     await checkTimeline(page);
+    await checkSearch(page, { check, createSmokeSession, deleteSession, uploadFixture });
     await checkVideo(page);
     await checkLiveStream(page);
     await checkReconnect(page);
