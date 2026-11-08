@@ -197,3 +197,5 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: doc check passes clean, and FAILs on a planted path and on a removed heading; prettier clean; `make verify PHASE=4`: 462 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Not checked: Mermaid rendering. The planned parser check in headless Brave was refused by the session's permission mode because it downloads Mermaid from a CDN, so it did not run. P4-T08 stays open, and `phase-4` is neither tagged nor pushed, until the diagrams are confirmed.
 - Next: confirm the 4 diagrams in `docs/services/mobile.md`, tick P4-T08, tag `phase-4`, push. Then plan Phase 5.
+- Closed: the user confirmed in the Markdown preview that all 4 diagrams in `docs/services/mobile.md` draw. P4-T08 ticked, Phase 4 committed, tagged `phase-4`, pushed. Only `PROGRESS.md` and this log changed after the `make verify` run above, so it was not repeated.
+- Next: plan Phase 5 with the user.
