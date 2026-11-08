@@ -38,14 +38,18 @@ else
   fail "Node 22 not found — run: nvm install 22"
 fi
 
-# 5. An "Apple Development" signing certificate exists. Its OU field is the Team ID that
-#    goes into app.json as ios.appleTeamId (P4-T03).
+# 5. A VALID "Apple Development" signing identity exists. Its OU field is the Team ID that
+#    goes into app.json as ios.appleTeamId (P4-T03). A certificate that merely exists is not
+#    enough: without its private key or Apple's intermediate certificate, Xcode cannot sign (P4-T06).
 team_id="$(security find-certificate -c "Apple Development" -p 2>/dev/null \
   | openssl x509 -noout -subject 2>/dev/null | sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p' | head -1)"
-if [ -n "$team_id" ]; then
-  pass "Apple Development certificate found — Team ID: $team_id"
-else
+valid_identities="$(security find-identity -v -p codesigning 2>/dev/null | grep -c '"Apple Development')"
+if [ -z "$team_id" ]; then
   fail "no Apple Development certificate — Xcode → Settings → Accounts → your Apple ID → Manage Certificates… → + → Apple Development"
+elif [ "$valid_identities" -lt 1 ]; then
+  fail "Apple Development certificate is not a valid signing identity — if Apple's intermediate is missing, get AppleWWDRCAG3.cer from https://www.apple.com/certificateauthority/ and run: security import AppleWWDRCAG3.cer -k ~/Library/Keychains/login.keychain-db"
+else
+  pass "valid Apple Development signing identity — Team ID: $team_id"
 fi
 
 # 6 + 7. The iPhone is paired and Developer Mode is on (devicectl ships with Xcode 15+).

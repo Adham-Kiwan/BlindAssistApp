@@ -1,6 +1,6 @@
 # Mobile app (`apps/mobile`)
 
-> Status: native libraries and iOS settings are in place (P4-T03), but nothing has been compiled yet. The app still shows one placeholder screen. The first device build is P4-T06, the WHIP client P4-T04, the camera P4-T05. P4-T08 completes this document.
+> Status: the app compiles and runs on the iPhone (P4-T06). It still shows one placeholder screen, which also proves the WebRTC library works on the phone. The WHIP client is P4-T04, the camera P4-T05. P4-T08 completes this document.
 
 ## What it does (2–3 sentences)
 
@@ -24,9 +24,13 @@ sequenceDiagram
   participant iOS
   participant Index as index.js
   participant App as App.js
+  participant RTC as react-native-webrtc
   iOS->>Index: load the JavaScript bundle
   Index->>App: registerRootComponent(App)
   App-->>iOS: draw the "BlindAssist" screen
+  App->>RTC: enumerateDevices()
+  RTC-->>App: list of devices
+  App-->>iOS: show "WebRTC OK: N devices"
 ```
 
 ## File-by-file walkthrough
@@ -34,7 +38,7 @@ sequenceDiagram
 | File                            | Job                                | Key idea                                                                                                                                                                                        |
 | ------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/mobile/index.js`          | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                     |
-| `apps/mobile/App.js`            | The one screen                     | A placeholder that proves the app starts; P4-T05 replaces it.                                                                                                                                   |
+| `apps/mobile/App.js`            | The one screen                     | A placeholder that proves the app starts and that WebRTC's native code answers: it lists the devices without opening the camera. P4-T05 replaces it.                                            |
 | `apps/mobile/app.json`          | Expo's description of the app      | Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. `expo prebuild` turns this file into the Xcode project (see "Native setup").                                   |
 | `apps/mobile/package.json`      | Dependencies and scripts           | Expo SDK 57 (D-047). It has no `"type": "module"`, unlike the repo root, because Expo's config tooling expects CommonJS there; the app source still uses `import`. Android/web scripts removed. |
 | `apps/mobile/package-lock.json` | Exact installed versions           | The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard's.                                                                        |
@@ -95,7 +99,30 @@ npx expo-doctor              # expected: 21/21 checks passed
 
 From the repo root, `node scripts/smoke/phase4.js` checks the native settings: first what Expo predicts for `Info.plist`, then the real generated files if `ios/` exists. `make verify PHASE=4` runs that script, `expo-doctor`, the file checks, and `eslint .` (which covers `apps/mobile`).
 
-The app cannot be opened on the iPhone yet. That comes with the first device build (P4-T06).
+To build, install and open the app on the iPhone (plugged into the Mac, unlocked, same Wi-Fi):
+
+```bash
+npx expo run:ios --device 00008030-0005348102DB402E   # the iPhone's UDID; skips the device picker
+```
+
+The expected screen is "BlindAssist" and "WebRTC OK: N devices" (5 on the iPhone 11). The command stays running as the JavaScript server (Metro).
+
+## Signing on a free Apple account
+
+Three things must exist before iOS will run our app. All three came up during the first build (P4-T06).
+
+| Needed                   | What it is                                                     | How we got it                                                                                                                                                                    |
+| ------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A valid signing identity | Our certificate, its private key, and Apple's chain above them | The certificate was issued by Apple's WWDR **G3** intermediate, which was missing from the keychain, so we imported `AppleWWDRCAG3.cer`. `scripts/ios-check.sh` now checks this. |
+| A provisioning profile   | Apple's permission for this app ID on this iPhone              | Created by one `xcodebuild` run with `-allowProvisioningUpdates` (below). It lasts **7 days** on a free account.                                                                 |
+| Trust on the phone       | The user's approval of the developer                           | Settings → General → VPN & Device Management → Trust. Until then iOS refuses to launch the app ("profile has not been explicitly trusted").                                      |
+
+Expo only passes `-allowProvisioningUpdates` when it has to set up signing itself. Our project already names a team, so Expo skips that, and the build stops with "No profiles for 'com.adhamkiwan.blindassist' were found". When that message appears (first build, or after the profile expires), run this once from `apps/mobile/ios`, then use the normal Expo command:
+
+```bash
+xcodebuild -workspace BlindAssist.xcworkspace -scheme BlindAssist -configuration Debug \
+  -destination id=00008030-0005348102DB402E -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+```
 
 ## Likely instructor questions
 

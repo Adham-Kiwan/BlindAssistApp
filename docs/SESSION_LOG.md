@@ -147,3 +147,14 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: `npx expo prebuild -p ios` succeeded with pods (JitsiWebRTC 124.0.2, about 25 min on the slow network); smoke `phase4.js` 25/25; negative tests fail as expected; `expo-doctor` 21/21; `expo export --platform ios` bundles; `make verify PHASE=4`: 432 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Not checked: nothing has been compiled. P4-T06 is the first real test of the library on SDK 57 / RN 0.86.3 / Xcode 27.2.
 - Next: P4-T06 first device build (needs the user at the Mac with the iPhone).
+
+## 2026-11-08 — Session 13: P4-T06 first device build
+
+- Planned P4-T06 (plan approved). The app compiles, installs and runs on the iPhone 11; `react-native-webrtc` 124.0.8 works on SDK 57 / RN 0.86.3 / Xcode 27.2, so D-048/D-049 stand.
+- Finding: `security find-identity -v` showed 0 valid identities because Apple's WWDR G3 intermediate was missing; only the expired 2023 one was in the keychains. `scripts/ios-check.sh` passed anyway because it only tested that the certificate existed. The check now requires a valid identity. G3 was imported into the login keychain. Apple publishes no fingerprint for it, so it was checked by chaining it to the Apple Root CA in macOS.
+- Finding: the plan assumed Expo passes `-allowProvisioningUpdates`. It does not when the project already names a team, so the first build stopped with "No profiles for…". One `xcodebuild` run with that flag created the profile, and that run compiled the whole app (about 75 s).
+- `App.js` now imports `react-native-webrtc` and shows the result of `enumerateDevices()`, so the build tests the library at runtime and not only that it links.
+- Docs: `docs/services/mobile.md` (+ "Signing on a free Apple account"), DEFENSE +2.
+- Verified: `expo run:ios --device` Build Succeeded with 0 errors; `devicectl` shows the app installed and running; Metro served the bundle; user confirmed "BlindAssist / WebRTC OK: 5 devices"; `ios-check.sh` FAIL before the G3 import, 7/7 after; `make verify PHASE=4`: 432 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Not checked: no video has been sent from the phone yet (P4-T04, P4-T05). Renewing the profile after it expires has not been tried; the profile expires 2026-11-15.
+- Next: P4-T04 WHIP client.

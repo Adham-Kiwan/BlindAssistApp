@@ -20,22 +20,22 @@
 
 ## Current focus
 
-Phase 3 (streaming & live pipeline) is **done** and tagged `phase-3` (2026-11-07). Phone → WHIP → MediaMTX 1.21.2 → RTSP → ffmpeg sampler in the API (latest-frame slot, backoff 2→10 s, eco) → ingest → `/ws` events; stream delay p50 134 ms, pipeline p95 ≤ 1.2 s; decisions D-035…D-044; everything explained in `docs/services/streaming.md` (now with "Streaming at a glance", "One picture's journey", "Decisions"). `make verify PHASE=3`: 389 PASS, 0 FAIL/SKIP. Next is **Phase 4** (iPhone dev build + WebRTC publish): plan it with the user first; P4-T01 needs the user at the Mac with the iPhone.
+Phase 4 (iPhone dev build + WebRTC publish) is in progress. The app now compiles, installs and runs on the iPhone 11 (P4-T06), and `react-native-webrtc` 124.0.8 answers on the phone, so D-048/D-049 stand. The app does not stream yet. Phase 3 is done and tagged `phase-3`.
 
 ## Next up (in order)
 
-Phase 4 planned with the user (D-045). Order changed: the first device build (P4-T06) comes right after P4-T03, before the WHIP code, so signing problems are found before streaming problems.
-
-1. P4-T06 first device build (`npx expo run:ios --device`, under Node 22; needs the iPhone plugged in + unlocked). This is the first real compile of `react-native-webrtc` 124.0.8 on SDK 57 / RN 0.86.3 / Xcode 27.2. If it fails to compile or crashes at start because of the library, reopen D-048/D-049 (first try `155.0.1`).
-2. P4-T04 WHIP client → P4-T05 camera/reconnect/status + settings screen → P4-T07 → P4-T08.
+1. P4-T04 WHIP client (offer → POST SDP → answer) — verify: stream reaches MediaMTX.
+2. P4-T05 camera/reconnect/status + settings screen → P4-T07 → P4-T08.
 
 ## Blockers / needs user
 
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
-- [ ] (P4-T06) Be at the Mac with the iPhone (cable, unlocked) for the first device build; on first install trust the developer cert: iPhone Settings → General → VPN & Device Management.
+- [ ] The app's free provisioning profile **expires 2026-11-15** (7 days). After that, rebuild with the steps in `docs/services/mobile.md` → "Signing on a free Apple account". This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
+
+- First device build (P4-T06), for `docs/MOBILE_SETUP.md` (P4-T07): the first full compile took about 75 s, with no Mac keychain dialog. Three steps had to be done once. (1) Import Apple's WWDR G3 intermediate certificate: without it the certificate exists but `find-identity -v` shows 0 valid identities. (2) Run `xcodebuild … -allowProvisioningUpdates -allowProvisioningDeviceRegistration build` once to create the profile: `expo run:ios` does not pass that flag when the project already names a team, and stops with "No profiles for…". (3) Trust the developer on the iPhone, then run `expo run:ios --device` again (the first launch is refused with a "not been explicitly trusted" error). The first launch also asks for Local Network. Exact commands are in `docs/services/mobile.md`. Xcode prints one harmless warning about the "[Expo Dev Launcher] Strip Local Network Keys for Release" script.
 
 - Mobile (P4-T02, D-047): `apps/mobile` is on **Expo SDK 57** (RN 0.86.3), not 56: `expo-doctor` fails SDK 56 on a Hermes memory regression. Run everything there under Node 22 (`source ~/.nvm/nvm.sh && nvm use`). `@config-plugins/react-native-webrtc` 15.0.2 allows SDK 57 but its table ends at 56: prebuild and pods pass (P4-T03), P4-T06 is the real test. `apps/mobile/ios/` exists locally (generated, ignored by git, 1.6 GB of pods; a fresh prebuild re-downloads ~20+ min unless the CocoaPods cache is there). While `ios/` exists, `expo config --type introspect` reads permission texts back from it, so a text removed from `app.json` only shows after `npx expo prebuild -p ios --clean`. Add libraries with `npx expo install`. `create-expo-app` also writes an `AGENTS.md` and `.claude/settings.json`; they were removed on purpose (they contradict D-002/D-004).
 
@@ -121,7 +121,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P4-T03 `react-native-webrtc` 124.0.8 + `expo-dev-client` + config plugin + `expo-keep-awake` + `expo-secure-store`, iOS permission strings, bundle ID, `ios.appleTeamId`, local-only plain HTTP (D-048, D-049) — verify: `npx expo prebuild -p ios` succeeds with pods installed, smoke `phase4.js` 25/25 (negative tests: arbitrary loads on and default camera text both FAIL), `expo-doctor` 21/21 with one narrow exclusion, iOS bundle exports, `make verify PHASE=4` (432 PASS, 0 FAIL/SKIP). Not proven yet: compiling (P4-T06)
 - [ ] P4-T04 WHIP client (offer → POST SDP → answer) — verify: stream reaches MediaMTX
 - [ ] P4-T05 Camera 640×480/15 fps no audio, keep-awake, reconnect, status UI — verify: on device
-- [ ] P4-T06 First device build: `npx expo run:ios --device` — verify: app opens on iPhone
+- [x] P4-T06 First device build: `npx expo run:ios --device` (Build Succeeded, 0 errors; WWDR G3 intermediate imported, profile created, D-045 order) — verify: app installed and running on iPhone 11 "KiPhone" per `devicectl`, Metro served the bundle, user confirmed the screen "BlindAssist / WebRTC OK: 5 devices"; `scripts/ios-check.sh` now requires a valid signing identity (FAIL before the G3 import, 7/7 after); `make verify PHASE=4` (432 PASS, 0 FAIL/SKIP)
 - [ ] P4-T07 `docs/MOBILE_SETUP.md` (exact steps) — verify: followed from scratch
 - [ ] P4-T08 Docs: `docs/services/mobile.md`, DEFENSE Q&A
 
