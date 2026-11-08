@@ -1,13 +1,22 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "BlindAssist",
+    "slug": "blindassist",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.adhamkiwan.blindassist",
+      "appleTeamId": "SGV4T3XA5A",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "BlindAssist sends your camera video to your own computer on this Wi-Fi network.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -20,6 +29,21 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-status-bar"]
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "BlindAssist uses the camera to see what is around you so it can answer your questions.",
+          "microphonePermission": "BlindAssist uses the microphone to hear the questions you ask out loud."
+        }
+      ]
+    ]
   }
 }

@@ -136,3 +136,14 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: `npx expo-doctor` 21/21; `expo export --platform ios` bundles; a deliberate lint error in `App.js` was caught, then removed; `make verify PHASE=4`: 405 PASS, 0 FAIL/SKIP (wipes the dev DB). After that run only Prettier reformatted `app.json`; doctor and eslint were re-run and pass.
 - Not checked: the app has not been compiled or opened on the iPhone (P4-T06).
 - Next: P4-T03 native deps + `app.json`.
+
+## 2026-11-08 — Session 12: P4-T03 native dependencies and iOS settings
+
+- Planned P4-T03 (plan approved). Logged D-048: `react-native-webrtc` pinned to 124.0.8 (155.x is the fallback), `expo-keep-awake` and `expo-secure-store` installed now so the first device build holds every Phase 4 native module, no Face ID, plain HTTP allowed for local addresses only.
+- `app.json`: name, slug, bundle ID, Team ID, permission texts, App Transport Security. Expo's default allowed arbitrary loads, which contradicted D-045, so it is now off explicitly.
+- New check `scripts/smoke/phase4.js` (in `verify_phase_4`): what Expo predicts for `Info.plist`, then the generated project and `Podfile.lock`.
+- Finding: `expo-doctor` failed 20/21, "Untested on New Architecture: react-native-webrtc". Asked the user; decision D-049 excludes only that package from only that check. Known risk: the library relies on React Native's compatibility layer, which a later RN may remove.
+- Finding: while `ios/` exists, Expo's introspection reads permission texts back from it. The negative test for a removed camera text therefore needed `ios/` moved aside; it then failed as it should.
+- Verified: `npx expo prebuild -p ios` succeeded with pods (JitsiWebRTC 124.0.2, about 25 min on the slow network); smoke `phase4.js` 25/25; negative tests fail as expected; `expo-doctor` 21/21; `expo export --platform ios` bundles; `make verify PHASE=4`: 432 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Not checked: nothing has been compiled. P4-T06 is the first real test of the library on SDK 57 / RN 0.86.3 / Xcode 27.2.
+- Next: P4-T06 first device build (needs the user at the Mac with the iPhone).

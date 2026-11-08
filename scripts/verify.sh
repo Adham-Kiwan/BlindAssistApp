@@ -306,6 +306,18 @@ verify_phase_4() {
   else
     skip "expo-doctor (run: cd apps/mobile && npm ci)"
   fi
+
+  # P4-T03: bundle ID, Team ID, permission strings, local-network rules, WebRTC pods (D-045, D-048).
+  check_file scripts/smoke/phase4.js
+  if [ -d apps/mobile/node_modules ]; then
+    if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && node scripts/smoke/phase4.js); then
+      pass "native configuration (scripts/smoke/phase4.js)"
+    else
+      fail "native configuration — see the FAIL lines above (scripts/smoke/phase4.js)"
+    fi
+  else
+    skip "native configuration (run: cd apps/mobile && npm ci)"
+  fi
 }
 
 case "$PHASE" in
