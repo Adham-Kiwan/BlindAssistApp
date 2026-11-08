@@ -315,6 +315,22 @@ verify_phase_4() {
   # P4-T05: the app shell and the guided device check (needs a person, so not run here).
   for f in settings.js camera.js publisher.js SettingsScreen.js StreamScreen.js; do check_file "apps/mobile/src/$f"; done
   check_file scripts/smoke/phase4-reconnect.js
+
+  # P4-T07: the setup guide has its sections and every path it names still exists
+  # (same idea as the P3-T07 streaming check).
+  doc=docs/MOBILE_SETUP.md
+  check_file "$doc"
+  for needle in '## 2. One-time setup' '## 3. Start the server' '## 4. First build' '## 5. Check that it works' \
+    '## 6. Every day' '## 7. Every 7 days' '## 8. When something goes wrong' \
+    'scripts/ios-check.sh' '-allowProvisioningUpdates' 'expo run:ios --device'; do
+    grep -qF -- "$needle" "$doc" && pass "MOBILE_SETUP.md mentions '$needle'" || fail "MOBILE_SETUP.md is missing '$needle'"
+  done
+  missing=""
+  for p in $(grep -oE '(^|[ `])(apps|packages|scripts|services|infra|docs)/[A-Za-z0-9_./-]+' "$doc" | tr -d ' `' | sed 's/[.]$//' | sort -u); do
+    [ -e "$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] && pass "every path named in MOBILE_SETUP.md exists" || fail "MOBILE_SETUP.md names missing paths:$missing"
+
   if [ -d apps/mobile/node_modules ]; then
     if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && node scripts/smoke/phase4.js); then
       pass "native configuration (scripts/smoke/phase4.js)"

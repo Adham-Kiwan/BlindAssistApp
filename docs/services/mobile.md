@@ -181,12 +181,7 @@ Three things must exist before iOS will run our app. All three came up during th
 | A provisioning profile   | Apple's permission for this app ID on this iPhone              | Created by one `xcodebuild` run with `-allowProvisioningUpdates` (below). It lasts **7 days** on a free account.                                                                 |
 | Trust on the phone       | The user's approval of the developer                           | Settings → General → VPN & Device Management → Trust. Until then iOS refuses to launch the app ("profile has not been explicitly trusted").                                      |
 
-Expo only passes `-allowProvisioningUpdates` when it has to set up signing itself. Our project already names a team, so Expo skips that, and the build stops with "No profiles for 'com.adhamkiwan.blindassist' were found". When that message appears (first build, or after the profile expires), run this once from `apps/mobile/ios`, then use the normal Expo command:
-
-```bash
-xcodebuild -workspace BlindAssist.xcworkspace -scheme BlindAssist -configuration Debug \
-  -destination id=00008030-0005348102DB402E -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
-```
+Expo only passes `-allowProvisioningUpdates` when it has to set up signing itself. Our project already names a team, so Expo skips that, and the build stops with "No profiles for 'com.adhamkiwan.blindassist' were found". That message appears on the first build and after the profile expires. The exact steps for both are in `docs/MOBILE_SETUP.md`.
 
 ## Likely instructor questions
 

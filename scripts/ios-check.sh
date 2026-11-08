@@ -68,7 +68,7 @@ else
           dev.deviceProperties?.developerModeStatus].join("\t"));
       }' "$json" 2>/dev/null)"
     if [ -z "$phones" ]; then
-      fail "no iPhone seen — plug it in by USB, unlock it, tap Trust, then in Xcode click the run destination ('My Mac') → Manage Run Destinations… (or ⇧⌘2)"
+      fail "no iPhone seen — plug it in by USB, unlock it, tap Trust, then in Xcode click the run destination ('My Mac') → Manage Devices… (or ⇧⌘2)"
     else
       while IFS=$'\t' read -r id name pairing devmode; do
         [ "$pairing" = "paired" ] && pass "iPhone '$name' paired" \

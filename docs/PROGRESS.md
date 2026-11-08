@@ -20,20 +20,21 @@
 
 ## Current focus
 
-Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone app is now the real shell: saved settings, Start/Stop, status, keep-awake, automatic reconnect, pause in the background (P4-T05). Left in this phase: setup guide and final docs. Phase 3 is done and tagged `phase-3`.
+Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone app is now the real shell: saved settings, Start/Stop, status, keep-awake, automatic reconnect, pause in the background (P4-T05). The setup guide `docs/MOBILE_SETUP.md` is done (P4-T07). Left in this phase: final docs. Phase 3 is done and tagged `phase-3`.
 
 ## Next up (in order)
 
-1. P4-T07 `docs/MOBILE_SETUP.md` — verify: followed from scratch. The profile expires 2026-11-15, so include or follow the renewal.
-2. P4-T08 docs, then commit, tag `phase-4`, push.
+1. P4-T08 docs, then commit, tag `phase-4`, push.
 
 ## Blockers / needs user
 
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
-- [ ] The app's free provisioning profile **expires 2026-11-15** (7 days). After that, rebuild with the steps in `docs/services/mobile.md` → "Signing on a free Apple account". This needs the iPhone plugged in and unlocked.
+- [ ] The app's free provisioning profile **expires 2026-11-15 at 11:38 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
+
+- Setup guide (P4-T07): removing the local profile and building with `-allowProvisioningUpdates` made Apple issue a new profile, so the renewal path works; a profile that has really expired has not been seen yet. Deleting the app does not clear its Keychain entry, so saved settings return after a reinstall, and the trust step had to be repeated. The build ran without stopping and no `codesign` dialog was reported. With the caches filled, `npm ci` + `prebuild` took about 35 s and the first `xcodebuild` 51 s.
 
 - Device check (P4-T05, D-051, D-052): `node scripts/smoke/phase4-reconnect.js` needs a person and takes about 8 minutes, so `make verify` does not run it. It leaves several hundred phone frames in the dev DB, which make the Phase 2 semantic "no cutoff" check fail on the next `make verify`; that run wipes the DB and the following run passes. Metro stops receiving the phone's log lines after the app has been in the background, so use the MediaMTX and API logs for those moments.
 
@@ -126,7 +127,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P4-T04 WHIP client (`apps/mobile/src/whip.js`, temporary test screen, D-050) — verify: `scripts/smoke/phase4-stream.js` on the iPhone all PASS (sampler live, session opened, MediaMTX carries h264 480×640, frames 714 → 724 in 10 s, offline after Stop; saved frame upright), wrong password and wrong address show the right message on the phone, password-in-source check FAILs when planted, `make verify PHASE=4` (435 PASS, 0 FAIL/SKIP)
 - [x] P4-T05 Camera 640×480/15 fps no audio, keep-awake, reconnect, status UI, saved settings (D-051, D-052) — verify: `scripts/smoke/phase4-reconnect.js` on the iPhone 0 FAIL (h264 480×640, video only, 15.2 fps, live 60 s untouched at 30 s Auto-Lock, back after MediaMTX restart, Wi-Fi drop, background and lock, no reconnect after Stop); first run failed the background step, which led to D-052; by-eye checks confirmed by the user (settings saved, invalid address refused, WHEP playback, auto-lock after Stop, wrong password, camera permission); server log shows one 401 for the wrong password; password-in-source check FAILs when planted; iOS bundle exports; `make verify PHASE=4` (441 PASS, 0 FAIL/SKIP)
 - [x] P4-T06 First device build: `npx expo run:ios --device` (Build Succeeded, 0 errors; WWDR G3 intermediate imported, profile created, D-045 order) — verify: app installed and running on iPhone 11 "KiPhone" per `devicectl`, Metro served the bundle, user confirmed the screen "BlindAssist / WebRTC OK: 5 devices"; `scripts/ios-check.sh` now requires a valid signing identity (FAIL before the G3 import, 7/7 after); `make verify PHASE=4` (432 PASS, 0 FAIL/SKIP)
-- [ ] P4-T07 `docs/MOBILE_SETUP.md` (exact steps) — verify: followed from scratch
+- [x] P4-T07 `docs/MOBILE_SETUP.md` (exact steps) — verify: followed from a fresh `git clone` with the app removed from the iPhone and the local profile moved aside: `npm ci`, prebuild, new profile from Apple, build, install, launch refused until trust as written, launch OK; `scripts/smoke/phase4-stream.js` all PASS on that build (h264 480×640, frames 1704 → 1714 in 10 s, offline after Stop); daily loop from the normal checkout with no rebuild (Metro served the bundle, session 456 live and ended, user confirmed); doc check FAILs on a planted path; `scripts/ios-check.sh` 7/7; `make verify PHASE=4` (453 PASS, 0 FAIL/SKIP). Limits: the one-time Mac and iPhone setup (section 2) was confirmed by `ios-check.sh` and earlier tasks, not redone; section 3 ran on the existing server; a truly expired profile has not been seen (rehearsed by moving the profile aside)
 - [ ] P4-T08 Docs: `docs/services/mobile.md`, DEFENSE Q&A
 
 ## Phase 5 — Web dashboard

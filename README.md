@@ -31,7 +31,7 @@ For live streaming, put the Mac's Wi-Fi address in `.env` (`LAN_IP=$(scripts/lan
 
 ## Mobile app (iPhone)
 
-Runs on the phone as an Expo development build, not in Docker. Exact steps will be in `docs/MOBILE_SETUP.md` (created in Phase 4).
+Runs on the phone as an Expo development build, not in Docker. Exact steps are in [`docs/MOBILE_SETUP.md`](docs/MOBILE_SETUP.md).
 
 ## Repository layout
 

@@ -178,3 +178,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: the guided check on the iPhone with 0 FAIL after D-052; by-eye checks confirmed by the user; one 401 in the server log for the wrong password; planted password FAILs `phase4.js`; iOS bundle exports; `make verify PHASE=4`: 441 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Not checked: `scripts/smoke/phase4-stream.js` was not re-run on the new UI (the guided check covers live, h264 and frames; the API logged a clean `offline` after Stop from live). Battery and heat over a long walk were not measured (P9-T08).
 - Next: P4-T07 `docs/MOBILE_SETUP.md`, then P4-T08. The profile expires 2026-11-15.
+
+## 2026-11-08 — Session 16: P4-T07 setup guide
+
+- Planned P4-T07 (plan approved). New `docs/MOBILE_SETUP.md`: one-time setup, server, first build, check, daily loop, 7-day renewal, troubleshooting. `verify_phase_4` checks its sections and named paths. `scripts/ios-check.sh` now names Xcode 27's real menu item, "Manage Devices…". `mobile.md` keeps the why of signing and links to the guide for the steps.
+- From-scratch test: fresh `git clone`, app removed from the iPhone, local profile moved aside. Apple issued a new profile (expires 2026-11-15 11:38 UTC). The launch was refused until the developer was trusted, as the guide says.
+- Found during the test: the Keychain kept the saved settings through the app's deletion, so the first launch skipped Settings. The guide now says so.
+- Verified: `scripts/smoke/phase4-stream.js` all PASS on the build from the clone; daily loop from the normal checkout with no rebuild (Metro served the bundle, session 456 live then ended, user confirmed); doc check FAILs on a planted path; `make verify PHASE=4`: 453 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Not checked: section 2 (one-time Mac and iPhone setup) was confirmed by `scripts/ios-check.sh` and earlier tasks, not redone. Section 3 ran on the existing server, so a first `make up` was not repeated. A truly expired profile has not been seen. The empty Settings screen and first-run Local Network and camera prompts were not observed in this test.
+- Next: P4-T08 docs, then tag `phase-4` and push.
