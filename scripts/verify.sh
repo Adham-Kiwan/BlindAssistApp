@@ -280,11 +280,24 @@ verify_phase_3() {
   fi
 }
 
+verify_phase_4() {
+  verify_phase_3
+  echo "== Phase 4: iPhone dev build + WebRTC publish =="
+  check_file scripts/ios-check.sh
+  # P4-T01: Xcode, CocoaPods, Node 22, signing certificate, iPhone paired + Developer Mode (D-045).
+  if scripts/ios-check.sh; then
+    pass "iOS setup (scripts/ios-check.sh)"
+  else
+    fail "iOS setup — see the FAIL lines above (scripts/ios-check.sh)"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
   2) verify_phase_2 ;;
   3) verify_phase_3 ;;
+  4) verify_phase_4 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

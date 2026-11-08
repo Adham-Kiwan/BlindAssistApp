@@ -10,7 +10,7 @@
 | 1     | Vision core (offline)                               | ✅     |
 | 2     | Multimedia database & search                        | ✅     |
 | 3     | Streaming server & live pipeline (webcam-tested)    | ✅     |
-| 4     | Mobile: iPhone dev build + WebRTC publish           | ⬜     |
+| 4     | Mobile: iPhone dev build + WebRTC publish           | 🟨     |
 | 5     | Web dashboard                                       | ⬜     |
 | 6     | AI assistant backend                                | ⬜     |
 | 7     | Mobile voice experience                             | ⬜     |
@@ -24,16 +24,22 @@ Phase 3 (streaming & live pipeline) is **done** and tagged `phase-3` (2026-11-07
 
 ## Next up (in order)
 
-1. Plan Phase 4 with the user (task breakdown in `docs/PLAN.md` Phase 4; log decisions before coding).
-2. P4-T01 One-time Xcode/iPhone setup (needs the user: Xcode installed, iPhone plugged in, Developer Mode on).
+Phase 4 planned with the user (D-045). Order changed: the first device build (P4-T06) comes right after P4-T03, before the WHIP code, so signing problems are found before streaming problems.
+
+1. P4-T02 Expo app scaffold (JavaScript) in `apps/mobile` — run under Node 22 (`nvm use`).
+2. P4-T03 native deps + `app.json` (bundle ID `com.adhamkiwan.blindassist`, `ios.appleTeamId` = `SGV4T3XA5A`, permission strings, `NSAllowsLocalNetworking`).
+3. P4-T06 first device build (`npx expo run:ios --device`; needs the iPhone plugged in + unlocked).
+4. P4-T04 WHIP client → P4-T05 camera/reconnect/status + settings screen → P4-T07 → P4-T08.
 
 ## Blockers / needs user
 
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
-- [ ] (Phase 4) One-time Xcode/iPhone setup — exact commands in `docs/PLAN.md` Phase 4 and later `docs/MOBILE_SETUP.md`.
+- [ ] (P4-T06) Be at the Mac with the iPhone (cable, unlocked) for the first device build; on first install trust the developer cert: iPhone Settings → General → VPN & Device Management.
 
 ## Notes for the next session
+
+- iOS setup (P4-T01): `scripts/ios-check.sh` re-checks Xcode, CocoaPods, Node 22, the signing cert (prints the Team ID) and the iPhone (paired + Developer Mode). It ignores simulators. Xcode 27 has no "Window → Devices and Simulators": use the run-destination button → **Manage Devices…** (⇧⌘2). The iPhone must be plugged **directly into the Mac** with a data cable (through the monitor hub it was not seen). Device UDID `00008030-0005348102DB402E`.
 
 - `make verify PHASE=2` now ends with `DELETE /api/data` (D-034): it **erases every session and frame** in the dev DB. Don't keep data you care about there while running verify.
 
@@ -110,7 +116,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 4 — Mobile: iPhone dev build + WebRTC publish
 
-- [ ] P4-T01 One-time Xcode/iPhone setup (needs user) — verify: `xcodebuild -version`, Developer Mode on
+- [x] P4-T01 One-time Xcode/iPhone setup (Xcode 27.2 selected, CocoaPods 1.17.0, Apple Development cert → Team ID `SGV4T3XA5A`, iPhone 11 "KiPhone" iOS 26.5 paired, Developer Mode on; `scripts/ios-check.sh` + `verify_phase_4`, D-045) — verify: `scripts/ios-check.sh` 7/7
 - [ ] P4-T02 Expo app scaffold (JavaScript) in `apps/mobile` — verify: `npx expo-doctor`
 - [ ] P4-T03 `react-native-webrtc` + `expo-dev-client` + config plugin, iOS permission strings, `ios.appleTeamId` — verify: prebuild succeeds
 - [ ] P4-T04 WHIP client (offer → POST SDP → answer) — verify: stream reaches MediaMTX
