@@ -29,7 +29,7 @@ Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone app is no
 
 ## Blockers / needs user
 
-- [ ] **Diagram check for P4-T08:** open `docs/services/mobile.md` in the VS Code or GitHub Markdown preview and confirm its 3 Mermaid diagrams draw without an error. No tool has checked them: the scripted parser check was refused by the session's permission mode because it downloads Mermaid from a CDN.
+- [ ] **Diagram check for P4-T08:** open `docs/services/mobile.md` in the VS Code or GitHub Markdown preview and confirm its 4 Mermaid diagrams draw without an error. No tool has checked them: the scripted parser check was refused by the session's permission mode because it downloads Mermaid from a CDN.
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
 - [ ] The app's free provisioning profile **expires 2026-11-15 at 11:38 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
