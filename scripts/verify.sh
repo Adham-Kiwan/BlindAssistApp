@@ -367,9 +367,12 @@ verify_phase_5() {
   # P5-T02: the video player (D-055).
   for f in apps/web/src/api/whep.js apps/web/src/api/useWhepPlayer.js \
     apps/web/src/components/LiveVideo.jsx; do check_file "$f"; done
-  # The dashboard container must be the current code. It has no bind mount, so rebuild it first.
-  docker compose build web >/dev/null 2>&1 && docker compose up -d --no-deps --wait web >/dev/null 2>&1 \
-    && pass "web image rebuilt from the current code" || fail "web image did not build or start"
+  # P5-T03: the status panel's sums and the provider route (D-056).
+  for f in apps/web/src/api/liveStats.js apps/api/src/routes/provider.js \
+    packages/shared/src/provider.js; do check_file "$f"; done
+  # The dashboard and the API it calls must be the current code. Neither has a bind mount.
+  docker compose build api web >/dev/null 2>&1 && docker compose up -d --no-deps --wait api web >/dev/null 2>&1 \
+    && pass "api and web images rebuilt from the current code" || fail "api or web image did not build or start"
 
   node scripts/smoke/phase5.js
   case $? in

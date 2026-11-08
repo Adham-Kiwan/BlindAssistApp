@@ -153,6 +153,28 @@ p {
   text-align: center;
 }
 
+/* One label-and-value line per measurement in the status box. */
+.status-list {
+  margin: 0;
+}
+
+.status-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.status-list dt {
+  color: var(--muted);
+}
+
+.status-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 .tabs {
   display: flex;
   gap: 4px;

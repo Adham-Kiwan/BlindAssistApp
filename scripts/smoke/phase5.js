@@ -4,7 +4,12 @@
 // WEB_URL points it at another dashboard (used to prove that a broken proxy makes it fail).
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { sessionSchema, streamStatusSchema, wsMessageSchema } from '@blindassist/shared';
+import {
+  providerStatusSchema,
+  sessionSchema,
+  streamStatusSchema,
+  wsMessageSchema,
+} from '@blindassist/shared';
 import { findBrowser, openPage } from './browser.js';
 import {
   API,
@@ -68,6 +73,13 @@ async function checkProxy() {
     // reported by the check below
   }
   check(streamOk, '/api/stream through the proxy matches the shared schema');
+
+  const provider = await web('/api/provider');
+  const providerBody = await provider?.json().catch(() => null);
+  check(
+    providerStatusSchema.safeParse(providerBody).success,
+    `/api/provider through the proxy matches the shared schema (${JSON.stringify(providerBody)})`,
+  );
 
   // The API's own JSON error shows the request reached Express and not Vite's HTML fallback.
   const missing = await web('/api/frames/999999999');
@@ -140,6 +152,88 @@ async function checkClient(page) {
     const reply = await apiGet('/api/search/time', ${anySchema}, { limit: 1, session_id: undefined });
     return Array.isArray(reply.results) && reply.results.length <= 1; })()`);
   check(query === true, 'client sends query values and leaves out undefined ones');
+}
+
+/** The text of one row of the status box (as a browser expression). */
+const metric = (id) => `(document.querySelector('[data-metric=${id}]')?.innerText ?? '')`;
+const NOTHING = '—';
+
+/** Sum of frame_count over every session, straight from the API. */
+const framesInDatabase = async () =>
+  sessionSchema
+    .array()
+    .parse(await (await fetch(`${API}/api/sessions`)).json())
+    .reduce((total, session) => total + session.frame_count, 0);
+
+async function checkLiveStats(page) {
+  // Known inputs with known answers, run inside the page on the real module.
+  const load = `const s = await import('/src/api/liveStats.js');`;
+  const live = `(received, at) => ({ state: 'live', last_frame_at: at, counts: { received } })`;
+  const results = await page.evaluate(`(async () => { ${load}
+    const live = ${live};
+    const t = (seconds) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds)).toISOString();
+    let samples = [];
+    for (const [received, second] of [[1, 0], [2, 2], [3, 4], [4, 6]]) {
+      samples = s.nextFpsSamples(samples, live(received, t(second)));
+    }
+    const repeated = s.nextFpsSamples(samples, live(4, t(6)));
+    let longRun = [];
+    for (let i = 0; i <= 15; i += 1) longRun = s.nextFpsSamples(longRun, live(i, t(i * 2)));
+    const frame = (session_id, delay) => ({
+      session_id,
+      captured_at: t(0),
+      stored_at: new Date(Date.parse(t(0)) + delay).toISOString(),
+    });
+    return {
+      fps: s.measuredFps(samples),
+      oneSample: s.measuredFps(samples.slice(0, 1)),
+      repeatedKept: repeated.length,
+      window: longRun.length,
+      restart: s.nextFpsSamples(samples, live(1, t(8))).length,
+      offline: s.nextFpsSamples(samples, { ...live(5, t(8)), state: 'offline' }).length,
+      medianOdd: s.medianDelayMs([frame(1, 900), frame(1, 100), frame(1, 300)], 1),
+      medianEven: s.medianDelayMs([frame(1, 100), frame(1, 300)], 1),
+      otherSession: s.medianDelayMs([frame(1, 200), frame(2, 999999)], 1),
+      noFrames: s.medianDelayMs([frame(2, 200)], 1),
+      total: s.totalStoredFrames([{ frame_count: 2 }, { frame_count: 5 }]),
+    }; })()`);
+  const expected = {
+    fps: 0.5,
+    oneSample: null,
+    repeatedKept: 4,
+    window: 6,
+    restart: 0,
+    offline: 0,
+    medianOdd: 300,
+    medianEven: 200,
+    otherSession: 200,
+    noFrames: null,
+    total: 7,
+  };
+  for (const [name, value] of Object.entries(expected)) {
+    check(results?.[name] === value, `liveStats ${name} = ${value} (got ${results?.[name]})`);
+  }
+}
+
+async function checkStatusOffline(page) {
+  const provider = providerStatusSchema.parse(
+    await (await fetch(`${API}/api/provider`)).json(),
+  ).provider;
+  check(
+    await page.waitFor(`${metric('provider')} === ${JSON.stringify(provider)}`, 5),
+    `Status shows the API's provider (${provider})`,
+  );
+  check(
+    await page.waitFor(`${metric('stream')} === 'offline'`, 5),
+    'Status shows the stream as offline',
+  );
+  check((await page.evaluate(metric('fps'))) === NOTHING, 'fps shows — with no stream');
+  check((await page.evaluate(metric('delay'))) === NOTHING, 'delay shows — with no stream');
+  const total = await framesInDatabase();
+  check(
+    await page.waitFor(`${metric('frames')} === '${total}'`, 15),
+    `frames stored matches the database (${total})`,
+  );
 }
 
 const VIDEO = `document.querySelector('section[aria-label="Live video"] video')`;
@@ -225,15 +319,45 @@ async function checkLiveStream(page) {
       ),
       'frame_stored events reach the page',
     );
+    await checkStatusLive(page);
     if (SCREENSHOT) await page.screenshot(SCREENSHOT);
   } finally {
     const { session_id: sessionId } = await streamStatus();
     await stopPublisher(publisher);
     check(await page.waitFor(headerHas('Stream: offline'), 30), 'page turns to Stream: offline');
     check(await page.evaluate('window.__notReloaded === true'), 'the page did not reload');
+    check(
+      await page.waitFor(
+        `${metric('fps')} === '${NOTHING}' && ${metric('delay')} === '${NOTHING}'`,
+        5,
+      ),
+      'fps and delay return to — after the stream stops',
+    );
     await waitStatus((status) => status.state === 'offline', 15);
     if (sessionId) await fetch(`${API}/api/sessions/${sessionId}`, { method: 'DELETE' });
+    // No event announces a delete, so only the panel's timer can bring this number back in line.
+    const total = await framesInDatabase();
+    check(
+      await page.waitFor(`${metric('frames')} === '${total}'`, 15),
+      `frames stored follows a delete with no event (${total})`,
+    );
   }
+}
+
+async function checkStatusLive(page) {
+  const { fps: requested } = await streamStatus();
+  // ffmpeg hands over extra frames as it joins a stream (measured: 4 frames in the first 1.6 s). They
+  // are real, but they say nothing about the steady rate, so wait until the 10 s window is past them.
+  await sleep(11000);
+  const hasFps = await page.waitFor(`parseFloat(${metric('fps')}) > 0`, 15);
+  const shownFps = await page.evaluate(`parseFloat(${metric('fps')})`);
+  check(
+    hasFps && shownFps >= requested * 0.5 && shownFps <= requested * 1.5,
+    `measured fps is close to the requested rate (${shownFps} against ${requested})`,
+  );
+  const hasDelay = await page.waitFor(`parseInt(${metric('delay')}, 10) > 0`, 15);
+  const shownDelay = await page.evaluate(`parseInt(${metric('delay')}, 10)`);
+  check(hasDelay && shownDelay < 2500, `pipeline delay is under 2500 ms (${shownDelay} ms)`);
 }
 
 async function checkReconnect(page) {
@@ -245,6 +369,10 @@ async function checkReconnect(page) {
     20,
   );
   check(dropped, 'page shows Socket: reconnecting and Stream: unknown when the API goes away');
+  check(
+    await page.waitFor(`${metric('frames')} === '${NOTHING}'`, 2),
+    'frames stored shows — while the socket is down',
+  );
   check(await page.waitFor(headerHas('Socket: connected'), 40), 'socket reconnects by itself');
   check(
     await page.waitFor(headerHas('Stream: offline'), 10),
@@ -275,12 +403,11 @@ async function checkBrowser(browserPath) {
 
     const sessions = sessionSchema.array().parse(await (await fetch(`${API}/api/sessions`)).json());
     check(
-      await page.waitFor(
-        `document.querySelector('section[aria-label="Status"]').innerText.includes('Saved sessions: ${sessions.length}')`,
-        5,
-      ),
+      await page.waitFor(`${metric('sessions')} === '${sessions.length}'`, 5),
       `Status panel matches the database (${sessions.length} sessions)`,
     );
+    await checkLiveStats(page);
+    await checkStatusOffline(page);
 
     check(
       await page.evaluate(`!!document.querySelector('main') && !!document.querySelector('nav')`),

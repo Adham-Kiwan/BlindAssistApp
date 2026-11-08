@@ -1,6 +1,6 @@
 # Web dashboard
 
-> Status: **P5-T01 and P5-T02 done** (page frame, API client, live socket, live video). Status details, timeline, search and settings arrive in P5-T03 to P5-T07. The Q&A views arrive in Phase 6 (D-053).
+> Status: **P5-T01 to P5-T03 done** (page frame, API client, live socket, live video, status panel). Timeline, search and settings arrive in P5-T04 to P5-T07. The Q&A views arrive in Phase 6 (D-053).
 
 ## What it does (2–3 sentences)
 
@@ -72,14 +72,16 @@ sequenceDiagram
 | `apps/web/src/main.jsx`                   | Puts `App` on the page and loads the stylesheet.                                                                                                                                          |
 | `apps/web/src/App.jsx`                    | The page frame: header with the two badges, the left column that always stays, the tab bar and the one selected tab. Decides that the stream state is `unknown` while the socket is down. |
 | `apps/web/src/api/client.js`              | The only place that calls `fetch`. `apiGet`, `apiPost` and `apiDelete` check each reply with a Zod schema and throw `ApiError` with the server's message.                                 |
-| `apps/web/src/api/useLiveEvents.js`       | React hook that keeps the socket open, checks each message and retries after a drop. Returns `connection`, `streamStatus` and `recentFrames`.                                             |
+| `apps/web/src/api/useLiveEvents.js`       | React hook that keeps the socket open, checks each message and retries after a drop. Returns `connection`, `streamStatus`, `recentFrames` (each with `stored_at`) and the measured `fps`. |
+| `apps/web/src/api/liveStats.js`           | The status panel's sums as plain functions with no React: `nextFpsSamples`, `measuredFps`, `medianDelayMs`, `totalStoredFrames`.                                                          |
 | `apps/web/src/api/whep.js`                | One WHEP connection, with no React: makes the offer, POSTs it, applies the answer. Its `stop()` sends `DELETE` and closes the connection.                                                 |
 | `apps/web/src/api/useWhepPlayer.js`       | React hook that decides when the video should run: starts on `live`, stops on `offline`, restarts a connection that is lost. Returns `phase`, `stream` and `error`.                       |
 | `apps/web/src/components/LiveVideo.jsx`   | The `<video>` element and the message over it. The element stays on the page in every phase.                                                                                              |
 | `apps/web/src/components/Panel.jsx`       | A titled box, built on a labelled `<section>`.                                                                                                                                            |
 | `apps/web/src/components/StatusBadge.jsx` | "Label: value" pill. The word is always written, colour only supports it.                                                                                                                 |
 | `apps/web/src/components/TabBar.jsx`      | Tab buttons; `aria-current` marks the selected one.                                                                                                                                       |
-| `apps/web/src/components/StatusPanel.jsx` | First version of the status box: the number of saved sessions, loaded with the API client. Reloaded after each reconnect.                                                                 |
+| `apps/web/src/components/StatusPanel.jsx` | The status box: stream state, measured fps, frames stored, saved sessions, pipeline delay and AI provider. Shows "—" for anything unknown or out of date (D-056).                         |
+| `apps/api/src/routes/provider.js`         | `GET /api/provider`: which AI service `VLM_PROVIDER` in `.env` selects. The value is checked in `apps/api/src/config.js` with the schema in `packages/shared/src/provider.js`.            |
 | `apps/web/src/styles.css`                 | Colour values for light and dark, the two-column grid, one column below 800 px.                                                                                                           |
 
 ## Algorithms explained simply
@@ -96,9 +98,17 @@ sequenceDiagram
 
 **A stream that ends during the POST.** The cleanup runs while the request is still waiting, so it has nothing to close yet. When the request returns, the code sees that the player was stopped and closes the new connection at once. React's StrictMode, which mounts everything twice in development, goes through this path on every load.
 
+**Measured frames per second.** `GET /api/stream` reports `fps`, but that is only the rate ffmpeg was asked for. Each `stream_status` message carries a running count of frames received and the time of the last one. The page keeps the arrivals of the last 10 s and divides: frames between the first and last arrival, over the seconds between them. A message that did not add a frame is skipped, because `stream_status` is also sent for other changes. The list empties when the stream is not `live`, or when the count goes backwards, which means the API restarted. 10 s still holds about 3 frames in eco mode.
+
+**Frames stored.** The sum of `frame_count` over `GET /api/sessions`, which counts rows in the database. `counts.stored` would be wrong: it only counts stream frames and starts at zero on every API restart. The list reloads on each stored frame and every 10 s, because the retention job and deletes change the total without sending an event.
+
+**Pipeline delay.** For each stored frame, `frame_stored.at` minus `captured_at`: the time from the API receiving the picture to the frame being analysed and saved, including any wait in the latest-frame slot. The panel shows the median of the last 20 frames of the current session. The median is used because one slow OCR run would pull an average up. Other sessions are left out because an upload can carry a `captured_at` from long ago. Both times come from the API's clock, so a wrong clock on the viewer's computer changes nothing.
+
+**"—" instead of an old number.** While the socket is down, every measurement shows "—", the same rule as the stream state (D-054). Fps and delay also show "—" when the stream is not `live`. A failed reload clears the number and shows the error.
+
 ## Inputs, outputs, config
 
-- **Reads:** `GET /api/sessions` now, the other endpoints as their tasks arrive; `/ws` messages `stream_status` and `frame_stored` (schemas in `packages/shared/src/events.js`).
+- **Reads:** `GET /api/sessions` and `GET /api/provider` now, the other endpoints as their tasks arrive; `/ws` messages `stream_status` and `frame_stored` (schemas in `packages/shared/src/events.js`).
 - **Config:** `API_PROXY_TARGET`, the real address of the API. `docker-compose.yml` sets it to `http://api:3000`; on the Mac it defaults to `http://localhost:3000`. `MEDIAMTX_PROXY_TARGET`, the real address of MediaMTX's WebRTC port: `http://mediamtx:8889` in Docker, `http://localhost:8889` on the Mac.
 - **Video:** `POST /live/whep` with an SDP offer and `DELETE` on the returned `Location`, no password (D-036). The packets use port 8189, which is published by the `mediamtx` container.
 
@@ -115,7 +125,11 @@ sequenceDiagram
 - The page is served by Vite's development server, which is enough for a local demo. A production build would need something else to forward `/api`, `/ws` and `/live/whep`.
 - Anyone on the same Wi-Fi can open the dashboard: the API and `/ws` have no login (D-036, D-043).
 - Frames stored while the socket was down are not replayed. The timeline (P5-T04) has to load them again after a reconnect.
-- The saved-sessions number only updates on load and on reconnect until P5-T03.
+- Measured fps reads high for the first seconds of a stream, because ffmpeg hands over extra frames as it joins (measured with the test stream: 4 frames in the first 1.6 s). The 10 s window clears this by itself.
+- During a stall, fps keeps its last value until the next frame or until the state leaves `live`.
+- Frames stored can be up to 10 s behind after a retention run or a delete.
+- Pipeline delay ends when the frame is saved. It does not include the trip from the camera to the API, or from the API to the screen.
+- The AI provider row shows what `.env` selects. It does not prove that the API key works, and nothing uses the provider until Phase 6.
 - The video starts when the sampler reports `live`, which can be up to about 10 s after the phone starts (retry wait, D-042).
 - The video needs `LAN_IP` in `.env` to be this Mac's current address. When it is out of date the signalling works and no video arrives, so the page keeps saying "Trying again" and names `LAN_IP`.
 - Watching from another device on the Wi-Fi has not been tested.

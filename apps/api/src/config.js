@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { vlmProviderSchema } from '@blindassist/shared';
 
 // All settings come from environment variables (set in docker-compose.yml / .env).
 // Zod checks them once at startup, so a missing or malformed value stops the API
@@ -18,6 +19,8 @@ const envSchema = z.object({
   // second the sampler takes from it. Vision needs up to ~1 s per kept frame, so more than a few is waste.
   MEDIAMTX_RTSP_URL: z.string().startsWith('rtsp://').default('rtsp://mediamtx:8554'),
   SAMPLE_FPS: z.coerce.number().positive().max(5).default(1),
+  // Which AI service answers questions (D-009). Only reported for now (D-056); Phase 6 uses it.
+  VLM_PROVIDER: vlmProviderSchema.default('mock'),
 });
 
 /** @typedef {z.infer<typeof envSchema>} Config */

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { wsMessageSchema } from '@blindassist/shared';
+import { measuredFps, nextFpsSamples } from './liveStats.js';
 
 // The dashboard's live connection to the API (P5-T01, D-043, D-054). The API pushes two kinds of
 // message over /ws: `stream_status` (once on connect, then on every change) and `frame_stored`.
@@ -29,13 +30,16 @@ function parseMessage(text) {
  * @returns {{
  *   connection: 'connecting'|'connected'|'reconnecting',
  *   streamStatus: import('@blindassist/shared').StreamStatus | null,
- *   recentFrames: import('@blindassist/shared').FrameStored[],
- * }} recentFrames is newest first. Frames sent while the socket was down are not replayed (D-043).
+ *   recentFrames: (import('@blindassist/shared').FrameStored & { stored_at: string })[],
+ *   fps: number | null,
+ * }} recentFrames is newest first; `stored_at` is when the API announced the frame. Frames sent while
+ * the socket was down are not replayed (D-043). `fps` is measured, null until two frames arrived.
  */
 export function useLiveEvents() {
   const [connection, setConnection] = useState('connecting');
   const [streamStatus, setStreamStatus] = useState(null);
   const [recentFrames, setRecentFrames] = useState([]);
+  const [fpsSamples, setFpsSamples] = useState([]);
 
   useEffect(() => {
     let socket;
@@ -51,10 +55,14 @@ export function useLiveEvents() {
       };
       socket.onmessage = (event) => {
         const message = parseMessage(event.data);
-        if (message?.type === 'stream_status') setStreamStatus(message.data);
+        if (message?.type === 'stream_status') {
+          setStreamStatus(message.data);
+          setFpsSamples((samples) => nextFpsSamples(samples, message.data));
+        }
         if (message?.type === 'frame_stored') {
+          const frame = { ...message.data, stored_at: message.at };
           // The function form always starts from the latest list, so a burst of frames loses none.
-          setRecentFrames((frames) => [message.data, ...frames].slice(0, RECENT_FRAMES_KEPT));
+          setRecentFrames((frames) => [frame, ...frames].slice(0, RECENT_FRAMES_KEPT));
         }
       };
       // A failed attempt also ends in `close`, so this one place handles drops and refused retries.
@@ -75,5 +83,5 @@ export function useLiveEvents() {
     };
   }, []);
 
-  return { connection, streamStatus, recentFrames };
+  return { connection, streamStatus, recentFrames, fps: measuredFps(fpsSamples) };
 }

@@ -16,7 +16,7 @@ const TABS = [
 // connection while the tabs change. The right side shows the one selected tab.
 export default function App() {
   const [activeTab, setActiveTab] = useState('timeline');
-  const { connection, streamStatus, recentFrames } = useLiveEvents();
+  const { connection, streamStatus, recentFrames, fps } = useLiveEvents();
 
   // While the socket is down the last state may be out of date, so the page does not repeat it.
   const streamState = connection === 'connected' && streamStatus ? streamStatus.state : 'unknown';
@@ -36,7 +36,13 @@ export default function App() {
           <Panel title="Live video">
             <LiveVideo streamState={streamState} />
           </Panel>
-          <StatusPanel connection={connection} />
+          <StatusPanel
+            connection={connection}
+            streamState={streamState}
+            streamStatus={streamStatus}
+            recentFrames={recentFrames}
+            fps={fps}
+          />
         </div>
 
         <div className="column">

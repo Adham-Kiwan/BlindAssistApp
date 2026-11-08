@@ -216,3 +216,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: `scripts/smoke/phase5.js` 39/39 in headless Brave, FAILs against a Vite with a wrong `MEDIAMTX_PROXY_TARGET`; the "Trying again" message was seen with that broken proxy; the user confirmed the iPhone video (upright, tabs, Stop, Start again); `make verify PHASE=5`: 512 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
 - Not checked: watching from another device on the Wi-Fi; recovery from a stale `LAN_IP` on a real network.
 - Next: P5-T03 status panel.
+
+## 2026-11-08 — Session 20: P5-T03 status panel
+
+- P5-T03: new `apps/web/src/api/liveStats.js`, `apps/api/src/routes/provider.js`, `packages/shared/src/provider.js`; `StatusPanel.jsx` rewritten; `useLiveEvents.js` now returns the measured `fps` and keeps `stored_at` on each frame. `VLM_PROVIDER` is now read and checked at API startup (D-056).
+- `verify_phase_5` now rebuilds `api` as well as `web`: it rebuilt only `web`, so a new API route would have been missing.
+- The first smoke run FAILED on fps (1.9 against 1). Logging each arrival showed the number was true: ffmpeg hands over extra frames as it joins a stream (4 frames in the first 1.6 s). The limit stayed at 0.5–1.5×; the check now waits 11 s so the window is past those frames. Not explained: the test stream also gave about 1.2 fps after start-up (an extra frame every 4 s or so); the phone's earlier runs measured 1 fps.
+- Docs: `docs/services/web.md` (files, algorithms, limits), +4 DEFENSE answers, D-056.
+- Verified: `scripts/smoke/phase5.js` 61/61 in headless Brave, FAILs on the three planted faults; `VLM_PROVIDER=gemini` shows on the page, `banana` stops the API at startup; the user confirmed the panel with the iPhone; `make verify PHASE=5`: 537 PASS, 0 FAIL/SKIP (wipes the dev DB). Only `PROGRESS.md` and this log changed after that run.
+- Next: P5-T04 frame timeline.

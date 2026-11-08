@@ -153,6 +153,10 @@ Short, honest answers to questions an instructor is likely to ask, grouped by se
   - **Why is the video muted?** The stream has no audio, because the phone never sends any. Browsers also only start a video by themselves when it is muted.
   - **Why go through the proxy for the video if MediaMTX allows other origins?** To keep one rule: the browser only calls its own address (D-054). Only the offer, the answer and the `DELETE` pass through Vite, a few kilobytes in all. The video does not, so the proxy adds no delay to the picture.
   - **Why does the player wait for `live` instead of asking MediaMTX directly?** The page already gets the stream state over the socket. Asking MediaMTX would mean polling and collecting 404s while nobody streams. The cost is that the video can start up to about 10 s after the phone (D-055).
+  - **Why not show the sampler's `counts.stored` as frames stored?** It only counts stream frames and goes back to zero when the API restarts, and it never goes down when old frames are deleted. The panel adds up `frame_count` from `GET /api/sessions`, which counts what is in the database now (D-056).
+  - **Why measure the fps when the API already reports one?** The API's `fps` is what ffmpeg was asked for. If frames stop arriving or come late, that number stays the same. The panel divides real arrivals by the time they took over the last 10 s and shows the requested rate beside it (D-056).
+  - **Why the median for the delay?** A frame with a lot of text can take much longer in OCR than the others. One such frame would pull an average up, while the median shows the typical frame (D-056).
+  - **What does the pipeline delay include?** From the moment the API receives the picture from ffmpeg until the frame is analysed and saved, including any wait for the previous frame to finish. It does not include the trip from the camera to the API, or the delay of the video on the screen. Both times come from the API's clock (D-044, D-056).
 - Assistant: _(Phase 6)_
 - Bonus: _(Phase 8)_
 - Evaluation: _(Phase 9)_
