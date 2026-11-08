@@ -187,3 +187,13 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: `scripts/smoke/phase4-stream.js` all PASS on the build from the clone; daily loop from the normal checkout with no rebuild (Metro served the bundle, session 456 live then ended, user confirmed); doc check FAILs on a planted path; `make verify PHASE=4`: 453 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Not checked: section 2 (one-time Mac and iPhone setup) was confirmed by `scripts/ios-check.sh` and earlier tasks, not redone. Section 3 ran on the existing server, so a first `make up` was not repeated. A truly expired profile has not been seen. The empty Settings screen and first-run Local Network and camera prompts were not observed in this test.
 - Next: P4-T08 docs, then tag `phase-4` and push.
+
+## 2026-11-08 — Session 17: P4-T08 mobile docs
+
+- Planned P4-T08 (plan approved): audit and finishing pass, done the same way as P3-T07. No app code changes, and the audit found no bug in the app.
+- `docs/services/mobile.md`: stale text fixed (status line, "will film", the WHEP branch in the diagram, the `inactive` state, why `zod` is a direct dependency). New sections: "Mobile at a glance", "From tap to stored frame", "Decisions", "Known limits".
+- DEFENSE: +10 Mobile answers (tap to video, Stop during connect, the 8 s limit, H264 and 640×480, encryption, no recognition on the phone, Zod, rebuild or reload, testing, battery). Stale "will do" and "comes in Phase 4" wording fixed there and in `streaming.md`.
+- verify: doc check in `verify_phase_4` (7 required items, every named path exists, DEFENSE block). `apps/mobile/ios/` is skipped because it is generated and absent on a fresh clone.
+- Verified: doc check passes clean, and FAILs on a planted path and on a removed heading; prettier clean; `make verify PHASE=4`: 462 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Not checked: Mermaid rendering. The planned parser check in headless Brave was refused by the session's permission mode because it downloads Mermaid from a CDN, so it did not run. P4-T08 stays open, and `phase-4` is neither tagged nor pushed, until the diagrams are confirmed.
+- Next: confirm the 3 diagrams in `docs/services/mobile.md`, tick P4-T08, tag `phase-4`, push. Then plan Phase 5.

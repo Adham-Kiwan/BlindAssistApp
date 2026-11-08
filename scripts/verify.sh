@@ -331,6 +331,22 @@ verify_phase_4() {
   done
   [ -z "$missing" ] && pass "every path named in MOBILE_SETUP.md exists" || fail "MOBILE_SETUP.md names missing paths:$missing"
 
+  # P4-T08: the mobile doc has its required parts and every path it names still exists
+  # (same idea as the P3-T07 streaming check). apps/mobile/ios/ is skipped: it is generated and
+  # git-ignored, so it does not exist on a fresh clone.
+  doc=docs/services/mobile.md
+  for needle in '## Mobile at a glance' '## From tap to stored frame' '## Decisions' '## Known limits' \
+    'sequenceDiagram' 'stateDiagram-v2' '/live/whip'; do
+    grep -qF -- "$needle" "$doc" && pass "mobile.md mentions '$needle'" || fail "mobile.md is missing '$needle'"
+  done
+  missing=""
+  for p in $(grep -oE '`(apps|packages|scripts|services|infra|docs)/[^` ]+`' "$doc" | tr -d '`' | grep -v '^apps/mobile/ios/' | sort -u); do
+    [ -e "$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] && pass "every path named in mobile.md exists" || fail "mobile.md names missing paths:$missing"
+  grep -qF -- '- Mobile (details' docs/DEFENSE.md && pass "DEFENSE.md has a Mobile block" \
+    || fail "DEFENSE.md has no Mobile block"
+
   if [ -d apps/mobile/node_modules ]; then
     if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && node scripts/smoke/phase4.js); then
       pass "native configuration (scripts/smoke/phase4.js)"

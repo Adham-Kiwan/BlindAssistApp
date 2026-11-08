@@ -20,14 +20,16 @@
 
 ## Current focus
 
-Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone app is now the real shell: saved settings, Start/Stop, status, keep-awake, automatic reconnect, pause in the background (P4-T05). The setup guide `docs/MOBILE_SETUP.md` is done (P4-T07). Left in this phase: final docs. Phase 3 is done and tagged `phase-3`.
+Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone app is now the real shell: saved settings, Start/Stop, status, keep-awake, automatic reconnect, pause in the background (P4-T05). The setup guide `docs/MOBILE_SETUP.md` is done (P4-T07). The final docs are written and committed (P4-T08); only the diagram check is left before Phase 4 can be closed. Phase 3 is done and tagged `phase-3`.
 
 ## Next up (in order)
 
-1. P4-T08 docs, then commit, tag `phase-4`, push.
+1. P4-T08: confirm the diagrams in `docs/services/mobile.md` render (see "Blockers / needs user"), tick the task, mark Phase 4 ✅, commit, tag `phase-4`, push `main` and the tag.
+2. Plan Phase 5 with the user.
 
 ## Blockers / needs user
 
+- [ ] **Diagram check for P4-T08:** open `docs/services/mobile.md` in the VS Code or GitHub Markdown preview and confirm its 3 Mermaid diagrams draw without an error. No tool has checked them: the scripted parser check was refused by the session's permission mode because it downloads Mermaid from a CDN.
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
 - [ ] The app's free provisioning profile **expires 2026-11-15 at 11:38 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
@@ -128,7 +130,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P4-T05 Camera 640×480/15 fps no audio, keep-awake, reconnect, status UI, saved settings (D-051, D-052) — verify: `scripts/smoke/phase4-reconnect.js` on the iPhone 0 FAIL (h264 480×640, video only, 15.2 fps, live 60 s untouched at 30 s Auto-Lock, back after MediaMTX restart, Wi-Fi drop, background and lock, no reconnect after Stop); first run failed the background step, which led to D-052; by-eye checks confirmed by the user (settings saved, invalid address refused, WHEP playback, auto-lock after Stop, wrong password, camera permission); server log shows one 401 for the wrong password; password-in-source check FAILs when planted; iOS bundle exports; `make verify PHASE=4` (441 PASS, 0 FAIL/SKIP)
 - [x] P4-T06 First device build: `npx expo run:ios --device` (Build Succeeded, 0 errors; WWDR G3 intermediate imported, profile created, D-045 order) — verify: app installed and running on iPhone 11 "KiPhone" per `devicectl`, Metro served the bundle, user confirmed the screen "BlindAssist / WebRTC OK: 5 devices"; `scripts/ios-check.sh` now requires a valid signing identity (FAIL before the G3 import, 7/7 after); `make verify PHASE=4` (432 PASS, 0 FAIL/SKIP)
 - [x] P4-T07 `docs/MOBILE_SETUP.md` (exact steps) — verify: followed from a fresh `git clone` with the app removed from the iPhone and the local profile moved aside: `npm ci`, prebuild, new profile from Apple, build, install, launch refused until trust as written, launch OK; `scripts/smoke/phase4-stream.js` all PASS on that build (h264 480×640, frames 1704 → 1714 in 10 s, offline after Stop); daily loop from the normal checkout with no rebuild (Metro served the bundle, session 456 live and ended, user confirmed); doc check FAILs on a planted path; `scripts/ios-check.sh` 7/7; `make verify PHASE=4` (453 PASS, 0 FAIL/SKIP). Limits: the one-time Mac and iPhone setup (section 2) was confirmed by `ios-check.sh` and earlier tasks, not redone; section 3 ran on the existing server; a truly expired profile has not been seen (rehearsed by moving the profile aside)
-- [ ] P4-T08 Docs: `docs/services/mobile.md`, DEFENSE Q&A
+- [ ] P4-T08 Docs: `docs/services/mobile.md`, DEFENSE Q&A — written and committed; doc check PASS and FAILs on a planted path and on a removed heading; `make verify PHASE=4` (462 PASS, 0 FAIL/SKIP). Open: Mermaid rendering not confirmed
 
 ## Phase 5 — Web dashboard
 

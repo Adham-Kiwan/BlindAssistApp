@@ -1,19 +1,68 @@
 # Mobile app (`apps/mobile`)
 
-> Status: the app streams from the iPhone, reconnects by itself and saves its settings (P4-T05). P4-T08 completes this document.
+> Status: Phase 4 complete. The app streams from the iPhone, reconnects by itself, pauses in the background and saves its settings. The voice experience comes in Phase 7.
 
 ## What it does (2–3 sentences)
 
-The iPhone app is the blind user's device: it will film with the rear camera and publish the video to the server over WebRTC, and in Phase 7 it adds the voice questions and spoken answers. It is an Expo **dev build** written in plain JavaScript, compiled locally by Xcode. It runs on the phone, so it lives outside Docker and outside the root npm workspaces (D-004).
+The iPhone app is the blind user's device: it films with the rear camera and publishes the video to the server over WebRTC, and in Phase 7 it adds the voice questions and spoken answers. It is an Expo **dev build** written in plain JavaScript, compiled locally by Xcode. It runs on the phone, so it lives outside Docker and outside the root npm workspaces (D-004).
 
 ## Where it sits (diagram)
 
 ```mermaid
 flowchart LR
-  P[iPhone app<br/>apps/mobile] -- "WebRTC / WHIP (P4-T04)" --> M[MediaMTX<br/>Docker on the Mac]
+  P[iPhone app<br/>apps/mobile] -- "WebRTC / WHIP" --> M[MediaMTX<br/>Docker on the Mac]
   M -- RTSP --> A[API sampler]
   A --> D[(PostgreSQL + frames)]
+  M -- "WebRTC / WHEP" --> B[Browser<br/>the sighted view]
 ```
+
+## Mobile at a glance
+
+Every fixed value in the app, and the file to open to change it.
+
+| What                     | Value                                                                     | Where                             |
+| ------------------------ | ------------------------------------------------------------------------- | --------------------------------- |
+| Camera                   | Rear, 640×480, 15 fps, no audio track                                     | `apps/mobile/src/camera.js`       |
+| What the server receives | H264, 480×640 and upright with the phone in portrait, 15.2 fps (measured) | Read on the server with `ffprobe` |
+| WHIP address             | `http://<address>:8889/live/whip`                                         | `apps/mobile/src/publisher.js`    |
+| Wait for ICE addresses   | At most 3 s                                                               | `apps/mobile/src/whip.js`         |
+| Limit on the WHIP POST   | 10 s                                                                      | `apps/mobile/src/whip.js`         |
+| Limit on the `DELETE`    | 3 s                                                                       | `apps/mobile/src/whip.js`         |
+| Connection counted lost  | Not `connected` for 8 s, or `failed`                                      | `apps/mobile/src/publisher.js`    |
+| Waits between tries      | 2, 4, 8, then 10 s; back to 2 s after a success                           | `apps/mobile/src/publisher.js`    |
+| Saved settings           | Address, user, password, as one JSON value in the iOS Keychain            | `apps/mobile/src/settings.js`     |
+| Keep-awake               | Only while streaming                                                      | `apps/mobile/src/StreamScreen.js` |
+
+## From tap to stored frame
+
+The whole path of the video, with the phone's part in detail. The server's part is explained step by step in `docs/services/streaming.md` → "One picture's journey".
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant App as iPhone app
+  participant M as MediaMTX
+  participant S as API sampler (ffmpeg)
+  participant V as Vision service
+  participant DB as PostgreSQL + files
+  User->>App: tap Start
+  App->>App: open rear camera, keep the phone awake
+  App->>M: POST /live/whip (offer, Basic auth)
+  M-->>App: 201 answer + Location
+  App->>M: H264 video over WebRTC, port 8189
+  S->>M: read the stream over RTSP
+  M-->>S: H264 video
+  S->>S: decode, keep about 1 JPEG per second
+  S->>V: analyse the JPEG
+  V-->>S: quality, duplicate?, text, objects, vector
+  S->>DB: store a kept frame (file + row)
+  User->>App: tap Stop
+  App->>M: DELETE session
+  M-->>S: stream ends
+  S->>DB: mark the session ended
+```
+
+Measured on the iPhone: H264, 480×640, 15.2 fps. The delays in `docs/services/streaming.md` were measured with ffmpeg publishing from the Mac, so they do not include the phone's camera, encoder or Wi-Fi. The delay with the real phone is measured in Phase 9 (P9-T05).
 
 ## Main flow (sequence diagram)
 
@@ -62,22 +111,22 @@ stateDiagram-v2
 
 ## File-by-file walkthrough
 
-| File                                | Job                                | Key idea                                                                                                                                                                                                                    |
-| ----------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/mobile/index.js`              | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                                                 |
-| `apps/mobile/App.js`                | Chooses the screen                 | Reads the saved settings, then shows Settings (nothing saved, or editing) or the stream screen. Plain state, no navigation library (D-051).                                                                                 |
-| `apps/mobile/src/StreamScreen.js`   | Main screen                        | Very large status text and Start/Stop. Keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. No preview on purpose (D-051).                                     |
-| `apps/mobile/src/SettingsScreen.js` | Settings screen                    | Three fields, shows the first validation error, Save.                                                                                                                                                                       |
-| `apps/mobile/src/settings.js`       | Saves the settings                 | One JSON value in the iOS Keychain, checked with Zod on save and on load. Damaged data counts as "not set up".                                                                                                              |
-| `apps/mobile/src/publisher.js`      | Keeps the video flowing            | The reconnect loop, the pause in the background, and the handling of a Stop that arrives mid-try. No React in it.                                                                                                           |
-| `apps/mobile/src/camera.js`         | Opens the camera                   | Rear, 640×480, 15 fps, no audio. A failure is marked as not worth retrying.                                                                                                                                                 |
-| `apps/mobile/src/whip.js`           | WHIP client                        | `publishWhip()` does the offer → POST → answer exchange and returns `stop()`, whose `DELETE` gives up after 3 s. It never opens the camera, so a reconnect can reuse the same track. A 401 is marked as not worth retrying. |
-| `apps/mobile/app.json`              | Expo's description of the app      | Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. `expo prebuild` turns this file into the Xcode project (see "Native setup").                                                               |
-| `apps/mobile/package.json`          | Dependencies and scripts           | Expo SDK 57 (D-047). It has no `"type": "module"`, unlike the repo root, because Expo's config tooling expects CommonJS there; the app source still uses `import`. Android/web scripts removed.                             |
-| `apps/mobile/package-lock.json`     | Exact installed versions           | The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard's.                                                                                                    |
-| `apps/mobile/assets/`               | Template icons and splash images   | Placeholders from the template.                                                                                                                                                                                             |
-| `apps/mobile/.gitignore`            | Keeps generated files out of git   | `ios/`, `android/`, `.expo/` and `node_modules/` are generated, so they are never committed.                                                                                                                                |
-| `apps/mobile/LICENSE`               | Expo's MIT notice for the template | Kept because the starter files came from Expo's template.                                                                                                                                                                   |
+| File                                | Job                                | Key idea                                                                                                                                                                                                                                                                                                |
+| ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/mobile/index.js`              | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                                                                                                                             |
+| `apps/mobile/App.js`                | Chooses the screen                 | Reads the saved settings, then shows Settings (nothing saved, or editing) or the stream screen. Plain state, no navigation library (D-051).                                                                                                                                                             |
+| `apps/mobile/src/StreamScreen.js`   | Main screen                        | Very large status text and Start/Stop. Keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. No preview on purpose (D-051).                                                                                                                 |
+| `apps/mobile/src/SettingsScreen.js` | Settings screen                    | Three fields, shows the first validation error, Save.                                                                                                                                                                                                                                                   |
+| `apps/mobile/src/settings.js`       | Saves the settings                 | One JSON value in the iOS Keychain, checked with Zod on save and on load. Damaged data counts as "not set up".                                                                                                                                                                                          |
+| `apps/mobile/src/publisher.js`      | Keeps the video flowing            | The reconnect loop, the pause in the background, and the handling of a Stop that arrives mid-try. No React in it.                                                                                                                                                                                       |
+| `apps/mobile/src/camera.js`         | Opens the camera                   | Rear, 640×480, 15 fps, no audio. A failure is marked as not worth retrying.                                                                                                                                                                                                                             |
+| `apps/mobile/src/whip.js`           | WHIP client                        | `publishWhip()` does the offer → POST → answer exchange and returns `stop()`, whose `DELETE` gives up after 3 s. It never opens the camera, so a reconnect can reuse the same track. A 401 is marked as not worth retrying.                                                                             |
+| `apps/mobile/app.json`              | Expo's description of the app      | Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. `expo prebuild` turns this file into the Xcode project (see "Native setup").                                                                                                                                           |
+| `apps/mobile/package.json`          | Dependencies and scripts           | Expo SDK 57 (D-047). It has no `"type": "module"`, unlike the repo root, because Expo's config tooling expects CommonJS there; the app source still uses `import`. Android/web scripts removed. `zod` is listed directly because an app outside the workspaces cannot import `packages/shared` (D-051). |
+| `apps/mobile/package-lock.json`     | Exact installed versions           | The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard's.                                                                                                                                                                                |
+| `apps/mobile/assets/`               | Template icons and splash images   | Placeholders from the template.                                                                                                                                                                                                                                                                         |
+| `apps/mobile/.gitignore`            | Keeps generated files out of git   | `ios/`, `android/`, `.expo/` and `node_modules/` are generated, so they are never committed.                                                                                                                                                                                                            |
+| `apps/mobile/LICENSE`               | Expo's MIT notice for the template | Kept because the starter files came from Expo's template.                                                                                                                                                                                                                                               |
 
 The generator also wrote `AGENTS.md` and `.claude/settings.json`. They were deleted: the first recommends EAS cloud builds, Expo Router and a TypeScript check, which contradict D-002 and D-004, and the second turned on an editor plugin nobody asked for.
 
@@ -121,7 +170,7 @@ Settings in the generated `Info.plist`:
 
 **Every try has a number.** A tap on Stop can arrive while a try is waiting for the server. Each try gets a new number, and Stop, pause or a lost connection moves the number on. When a slow step finishes, it compares its number with the current one. If they differ, it closes what it just opened. Events from an old connection are ignored the same way.
 
-**Pause in the background (D-052).** When the app came back after 15 s on the Home Screen, the old connection recovered and sent packets for 33 s, but no frame could be decoded. It still reported `connected`, so the rule above could not see it. Now the app closes the connection and turns the camera off when iOS puts it in the background, and starts fresh when it is active again.
+**Pause in the background (D-052).** When the app came back after 15 s on the Home Screen, the old connection recovered and sent packets for 33 s, but no frame could be decoded. It still reported `connected`, so the rule above could not see it. Now the app closes the connection and turns the camera off when iOS puts it in the background, and starts fresh when it is active again. The short `inactive` state, such as Control Center or a notification sliding over the app, changes nothing, because the camera keeps working during it.
 
 ## Inputs, outputs, config
 
@@ -182,6 +231,36 @@ Three things must exist before iOS will run our app. All three came up during th
 | Trust on the phone       | The user's approval of the developer                           | Settings → General → VPN & Device Management → Trust. Until then iOS refuses to launch the app ("profile has not been explicitly trusted").                                      |
 
 Expo only passes `-allowProvisioningUpdates` when it has to set up signing itself. Our project already names a team, so Expo skips that, and the build stops with "No profiles for 'com.adhamkiwan.blindassist' were found". That message appears on the first build and after the profile expires. The exact steps for both are in `docs/MOBILE_SETUP.md`.
+
+## Decisions
+
+Full text in `docs/DECISIONS.md`.
+
+| ID    | In one line                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-004 | Expo dev build compiled locally with Xcode, outside Docker and the npm workspaces. Expo Go cannot run WebRTC.                                                       |
+| D-045 | Bundle ID, settings typed on the phone and kept in the Keychain, Node 22, plain HTTP to local addresses only, first device build before any WHIP code.              |
+| D-046 | Linting from the root config and a pinned `expo-doctor` still hold. Its SDK choice was superseded by D-047.                                                         |
+| D-047 | Expo SDK 57, because `expo-doctor` fails SDK 56 on a Hermes memory regression.                                                                                      |
+| D-048 | `react-native-webrtc` pinned to 124.0.8, keep-awake and secure store installed early, arbitrary HTTP loads turned off on purpose.                                   |
+| D-049 | `expo-doctor`'s directory check excludes `react-native-webrtc` only.                                                                                                |
+| D-050 | WHIP client follows the browser page, with the session address built by hand and a 10 s limit on the POST.                                                          |
+| D-051 | Reconnect rule and waits, no retry on a wrong password or camera failure, same camera across reconnects, keep-awake only while streaming, no preview, Zod settings. |
+| D-052 | Pause in the background: close the connection, turn the camera off, start fresh on return.                                                                          |
+
+## Known limits
+
+- **No video in the background.** iOS does not allow camera capture there, so a locked phone or the Home Screen pauses the stream (D-052).
+- **The free Apple profile lasts 7 days and covers one iPhone.** It must be renewed before a demo (`docs/MOBILE_SETUP.md` → section 7). The renewal was rehearsed by moving the profile aside; a profile that has really expired has not been seen yet.
+- **The publish password crosses the Wi-Fi in plain HTTP.** Anyone able to read that network's traffic could capture it. This is accepted for a demo on our own network (D-045).
+- **One stream path, so one phone at a time** (`live`, D-035).
+- **iOS only.** The `android` block in `app.json` is left over from the template, and no Android build exists.
+- **Not usable alone by a blind user yet.** Start is a manual tap until Phase 7, and the first-time settings need a sighted helper.
+- **Icons and splash image are the template's placeholders.**
+- **Retries continue until Stop.** A phone left streaming with no server keeps trying every 10 s.
+- **Saved settings survive deleting the app,** because iOS keeps Keychain entries after an app is removed. Change them on the Settings screen.
+- **A future React Native upgrade must re-check `react-native-webrtc`,** which relies on React Native's compatibility layer (D-049).
+- **Battery and heat over a long walk are not measured yet** (P9-T08).
 
 ## Likely instructor questions
 

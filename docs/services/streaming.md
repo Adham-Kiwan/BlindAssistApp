@@ -75,7 +75,7 @@ sequenceDiagram
 
 ### The browser publisher page (P3-T02)
 
-`http://localhost:3000/dev/publish` is a plain HTML page served by the API (D-037, D-040). It does what the phone app will do in Phase 4, using the laptop webcam: a developer tool, and a backup video source for the demo.
+`http://localhost:3000/dev/publish` is a plain HTML page served by the API (D-037, D-040). It does what the phone app does, using the laptop webcam: a developer tool, and a backup video source for the demo.
 
 ```mermaid
 sequenceDiagram
