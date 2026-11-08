@@ -6,6 +6,7 @@ import { RTCPeerConnection, RTCRtpSender } from 'react-native-webrtc';
 
 const ICE_WAIT_MS = 3000;
 const POST_TIMEOUT_MS = 10000;
+const DELETE_TIMEOUT_MS = 3000;
 
 /** HTTP Basic auth = "user:password" in base64. Only the publisher account may publish (D-036). */
 function basicAuth(user, password) {
@@ -72,6 +73,26 @@ async function postOffer(whipUrl, auth, sdp) {
 }
 
 /**
+ * Tell MediaMTX this session is over. The timeout matters: with the Wi-Fi gone the request would
+ * hang and hold up Stop. If it fails, MediaMTX still notices the closed connection after a few seconds.
+ */
+async function deleteSession(sessionUrl, auth) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DELETE_TIMEOUT_MS);
+  try {
+    await fetch(sessionUrl, {
+      method: 'DELETE',
+      headers: { Authorization: auth },
+      signal: controller.signal,
+    });
+  } catch {
+    // nothing to do, see above
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Publish one video track. Does not open the camera, so a later reconnect can reuse the same track.
  * @param {{ whipUrl: string, user: string, password: string,
  *           track: import('react-native-webrtc').MediaStreamTrack,
@@ -100,7 +121,11 @@ export async function publishWhip({ whipUrl, user, password, track, onConnection
     await waitForIceGathering(peer);
 
     const response = await postOffer(whipUrl, auth, peer.localDescription.sdp);
-    if (response.status === 401) throw new Error('wrong publish user or password (401)');
+    if (response.status === 401) {
+      const error = new Error('wrong publish user or password (401)');
+      error.retryable = false; // trying again with the same password cannot work (D-051)
+      throw error;
+    }
     if (!response.ok) throw new Error(`MediaMTX refused the offer (HTTP ${response.status})`);
 
     let sessionUrl = sessionUrlFrom(response.headers.get('Location'), whipUrl);
@@ -112,8 +137,7 @@ export async function publishWhip({ whipUrl, user, password, track, onConnection
         if (sessionUrl) {
           const url = sessionUrl;
           sessionUrl = null;
-          // If this fails, MediaMTX still notices the closed connection after a few seconds.
-          await fetch(url, { method: 'DELETE', headers: { Authorization: auth } }).catch(() => {});
+          await deleteSession(url, auth);
         }
         closePeer();
       },

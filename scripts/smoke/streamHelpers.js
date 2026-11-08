@@ -25,20 +25,39 @@ export function rtspUrl(path, user = PUBLISH_USER, pass = PUBLISH_PASS) {
   return `rtsp://${auth}${MEDIAMTX_HOST}:8554/${path}`;
 }
 
-/** Run ffprobe on a stream; returns "codec,width,height" or '' when the stream cannot be read. */
-export function probe(url) {
+/** Run ffprobe over RTSP and return what it printed ('' when the stream cannot be read). */
+function runFfprobe(probeArgs, url, killAfterMs) {
   return new Promise((resolve) => {
-    const args = ['-v', 'error', '-rtsp_transport', 'tcp', '-select_streams', 'v:0'];
-    args.push('-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', url);
+    const args = ['-v', 'error', '-rtsp_transport', 'tcp', ...probeArgs, '-of', 'csv=p=0', url];
     const child = spawn('ffprobe', args, { stdio: ['ignore', 'pipe', 'ignore'] });
     let out = '';
     child.stdout.on('data', (chunk) => (out += chunk));
-    const timer = setTimeout(() => child.kill('SIGKILL'), 8000);
+    const timer = setTimeout(() => child.kill('SIGKILL'), killAfterMs);
     child.on('exit', () => {
       clearTimeout(timer);
       resolve(out.trim());
     });
   });
+}
+
+/** Run ffprobe on a stream; returns "codec,width,height" or '' when the stream cannot be read. */
+export function probe(url) {
+  const args = ['-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height'];
+  return runFfprobe(args, url, 8000);
+}
+
+/** The kinds of track in a stream, like ['video'] or ['video', 'audio']; [] if it cannot be read. */
+export async function streamKinds(url) {
+  const out = await runFfprobe(['-show_entries', 'stream=codec_type'], url, 8000);
+  return out === '' ? [] : out.split('\n').map((line) => line.trim().replace(/,$/, ''));
+}
+
+/** Count the video frames in `seconds` of stream time and return frames per second (0 if none). */
+export async function measureFps(url, seconds) {
+  const args = ['-select_streams', 'v:0', '-count_packets'];
+  args.push('-read_intervals', `%+${seconds}`, '-show_entries', 'stream=nb_read_packets');
+  const out = await runFfprobe(args, url, (seconds + 10) * 1000);
+  return (Number.parseInt(out, 10) || 0) / seconds;
 }
 
 /**

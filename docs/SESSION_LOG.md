@@ -168,3 +168,13 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Verified: the first phone run failed one check because Stop was tapped 106 s after Start, after the script stopped waiting (the logs show Stop itself worked). The unchanged script then passed on the second run: live, session opened, h264 480×640, frames 714 → 724 in 10 s, offline after Stop. The saved frame is upright. Wrong password and wrong address showed the right messages. Password check FAILs when planted. `make verify PHASE=4`: 435 PASS, 0 FAIL/SKIP (wipes the dev DB).
 - Not checked: the stream has not been watched through WHEP in a browser yet, and the camera's 15 fps has not been measured (both P4-T05 or the phase acceptance).
 - Next: P4-T05 camera, reconnect, status UI, settings screen.
+
+## 2026-11-08 — Session 15: P4-T05 camera, reconnect, status UI, settings
+
+- Planned P4-T05 (plan approved), logged D-051. The test form is gone: `App.js` switches between `SettingsScreen.js` and `StreamScreen.js`; new `settings.js` (Keychain + Zod), `camera.js`, `publisher.js` (reconnect loop). `whip.js`: 3 s limit on the `DELETE`, 401 marked as not retryable. JavaScript only, no Xcode rebuild.
+- New guided check `scripts/smoke/phase4-reconnect.js`, helpers `measureFps` and `streamKinds` (checked on known 15 fps and 5 fps streams, and on an empty path).
+- Finding: the first phone run failed only the background step. After 15 s away the old connection re-established itself (same MediaMTX session) and packets flowed for 33 s, but ffmpeg decoded no frame, while the connection reported `connected`. Whether the camera or the encoder failed to restart is not known. Fixed by D-052: close and release on `background`, start fresh on `active`. The check was made stricter (the stream must end and return in a new session) and a locked-phone step added.
+- `make verify` failed once, on the Phase 2 semantic "no cutoff" check: the phone frames pushed seeded frames out of the top 20. That run wiped the DB and the unchanged re-run passed.
+- Verified: the guided check on the iPhone with 0 FAIL after D-052; by-eye checks confirmed by the user; one 401 in the server log for the wrong password; planted password FAILs `phase4.js`; iOS bundle exports; `make verify PHASE=4`: 441 PASS, 0 FAIL/SKIP (wipes the dev DB).
+- Not checked: `scripts/smoke/phase4-stream.js` was not re-run on the new UI (the guided check covers live, h264 and frames; the API logged a clean `offline` after Stop from live). Battery and heat over a long walk were not measured (P9-T08).
+- Next: P4-T07 `docs/MOBILE_SETUP.md`, then P4-T08. The profile expires 2026-11-15.

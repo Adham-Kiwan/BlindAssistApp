@@ -20,12 +20,12 @@
 
 ## Current focus
 
-Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone now streams to MediaMTX over WHIP and the sampler reads it (P4-T04), driven by a temporary test screen in `App.js`. Phase 3 is done and tagged `phase-3`.
+Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone app is now the real shell: saved settings, Start/Stop, status, keep-awake, automatic reconnect, pause in the background (P4-T05). Left in this phase: setup guide and final docs. Phase 3 is done and tagged `phase-3`.
 
 ## Next up (in order)
 
-1. P4-T05 camera/reconnect/status + settings screen — verify: on device.
-2. P4-T07 → P4-T08.
+1. P4-T07 `docs/MOBILE_SETUP.md` — verify: followed from scratch. The profile expires 2026-11-15, so include or follow the renewal.
+2. P4-T08 docs, then commit, tag `phase-4`, push.
 
 ## Blockers / needs user
 
@@ -35,7 +35,9 @@ Phase 4 (iPhone dev build + WebRTC publish) is in progress. The iPhone now strea
 
 ## Notes for the next session
 
-- Phone stream (P4-T04, D-050): `node scripts/smoke/phase4-stream.js` needs a person to tap Start and Stop, so `make verify` does not run it. Tap Stop about 45 s after Start: it counts as a failure if Stop comes after about 90 s. The stream arrives as **480×640 and upright** with the phone held in portrait (seen on a saved frame), so no rotation fix is needed; P4-T05 only has to confirm the size and frame rate. The library announces `closed` a moment after `peer.close()`, and that is why `whip.js` stops reporting states once it closes the connection itself.
+- Device check (P4-T05, D-051, D-052): `node scripts/smoke/phase4-reconnect.js` needs a person and takes about 8 minutes, so `make verify` does not run it. It leaves several hundred phone frames in the dev DB, which make the Phase 2 semantic "no cutoff" check fail on the next `make verify`; that run wipes the DB and the following run passes. Metro stops receiving the phone's log lines after the app has been in the background, so use the MediaMTX and API logs for those moments.
+
+- Phone stream (P4-T04, D-050): `node scripts/smoke/phase4-stream.js` needs a person to tap Start and Stop, so `make verify` does not run it. Tap Stop about 45 s after Start: it counts as a failure if Stop comes after about 90 s. The stream arrives as **480×640 and upright** with the phone held in portrait (seen on a saved frame), so no rotation fix is needed. The library announces `closed` a moment after `peer.close()`, and that is why `whip.js` stops reporting states once it closes the connection itself.
 
 - First device build (P4-T06), for `docs/MOBILE_SETUP.md` (P4-T07): the first full compile took about 75 s. Whether the Mac showed a "codesign wants to access key" dialog was not recorded, so watch for it on a clean setup. Three steps had to be done once. (1) Import Apple's WWDR G3 intermediate certificate: without it the certificate exists but `find-identity -v` shows 0 valid identities. (2) Run `xcodebuild … -allowProvisioningUpdates -allowProvisioningDeviceRegistration build` once to create the profile: `expo run:ios` does not pass that flag when the project already names a team, and stops with "No profiles for…". (3) Trust the developer on the iPhone, then run `expo run:ios --device` again (the first launch is refused with a "not been explicitly trusted" error). The first launch also asks for Local Network. Exact commands are in `docs/services/mobile.md`. Xcode prints one harmless warning about the "[Expo Dev Launcher] Strip Local Network Keys for Release" script.
 
@@ -122,7 +124,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P4-T02 Expo app scaffold (JavaScript, SDK 57, D-046/D-047; linted from the root config) — verify: `npx expo-doctor` 21/21, iOS JS bundle exports, deliberate lint error in `App.js` caught, `make verify PHASE=4` (405 PASS, 0 FAIL/SKIP)
 - [x] P4-T03 `react-native-webrtc` 124.0.8 + `expo-dev-client` + config plugin + `expo-keep-awake` + `expo-secure-store`, iOS permission strings, bundle ID, `ios.appleTeamId`, local-only plain HTTP (D-048, D-049) — verify: `npx expo prebuild -p ios` succeeds with pods installed, smoke `phase4.js` 25/25 (negative tests: arbitrary loads on and default camera text both FAIL), `expo-doctor` 21/21 with one narrow exclusion, iOS bundle exports, `make verify PHASE=4` (432 PASS, 0 FAIL/SKIP). Not proven yet: compiling (P4-T06)
 - [x] P4-T04 WHIP client (`apps/mobile/src/whip.js`, temporary test screen, D-050) — verify: `scripts/smoke/phase4-stream.js` on the iPhone all PASS (sampler live, session opened, MediaMTX carries h264 480×640, frames 714 → 724 in 10 s, offline after Stop; saved frame upright), wrong password and wrong address show the right message on the phone, password-in-source check FAILs when planted, `make verify PHASE=4` (435 PASS, 0 FAIL/SKIP)
-- [ ] P4-T05 Camera 640×480/15 fps no audio, keep-awake, reconnect, status UI — verify: on device
+- [x] P4-T05 Camera 640×480/15 fps no audio, keep-awake, reconnect, status UI, saved settings (D-051, D-052) — verify: `scripts/smoke/phase4-reconnect.js` on the iPhone 0 FAIL (h264 480×640, video only, 15.2 fps, live 60 s untouched at 30 s Auto-Lock, back after MediaMTX restart, Wi-Fi drop, background and lock, no reconnect after Stop); first run failed the background step, which led to D-052; by-eye checks confirmed by the user (settings saved, invalid address refused, WHEP playback, auto-lock after Stop, wrong password, camera permission); server log shows one 401 for the wrong password; password-in-source check FAILs when planted; iOS bundle exports; `make verify PHASE=4` (441 PASS, 0 FAIL/SKIP)
 - [x] P4-T06 First device build: `npx expo run:ios --device` (Build Succeeded, 0 errors; WWDR G3 intermediate imported, profile created, D-045 order) — verify: app installed and running on iPhone 11 "KiPhone" per `devicectl`, Metro served the bundle, user confirmed the screen "BlindAssist / WebRTC OK: 5 devices"; `scripts/ios-check.sh` now requires a valid signing identity (FAIL before the G3 import, 7/7 after); `make verify PHASE=4` (432 PASS, 0 FAIL/SKIP)
 - [ ] P4-T07 `docs/MOBILE_SETUP.md` (exact steps) — verify: followed from scratch
 - [ ] P4-T08 Docs: `docs/services/mobile.md`, DEFENSE Q&A

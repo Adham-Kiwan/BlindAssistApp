@@ -312,6 +312,9 @@ verify_phase_4() {
   # P4-T04: the WHIP client and the check that needs a person at the phone (not run here).
   check_file apps/mobile/src/whip.js
   check_file scripts/smoke/phase4-stream.js
+  # P4-T05: the app shell and the guided device check (needs a person, so not run here).
+  for f in settings.js camera.js publisher.js SettingsScreen.js StreamScreen.js; do check_file "apps/mobile/src/$f"; done
+  check_file scripts/smoke/phase4-reconnect.js
   if [ -d apps/mobile/node_modules ]; then
     if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && node scripts/smoke/phase4.js); then
       pass "native configuration (scripts/smoke/phase4.js)"
