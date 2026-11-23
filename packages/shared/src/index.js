@@ -20,3 +20,4 @@ export * from './retention.js';
 export * from './stream.js';
 export * from './events.js';
 export * from './provider.js';
+export * from './assistant.js';
