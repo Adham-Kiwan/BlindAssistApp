@@ -1,0 +1,177 @@
+# Assistant (AI answers)
+
+> Status: built in Phase 6 (P6-T01…T11). Verified once at the end of the phase (D-060): until the P6 boxes in `docs/PROGRESS.md` are ✅, treat the numbers here as design values, not measurements.
+
+## What it does (2–3 sentences)
+
+The assistant answers a spoken or typed question ("What was written on the door a minute ago?", "Qu'est-ce qu'il y a devant moi ?") using **only** what the camera saw. It finds the few stored frames that fit the question, sends them to **one** AI call, and then checks the reply **in code**: an answer that says "safe", sounds unsure or cites no real frame is replaced by a fixed "I'm not sure". Every answer is logged in `qa_log` with its timings, and the dashboard shows it.
+
+## Where it sits (diagram)
+
+```mermaid
+flowchart LR
+  Phone[Phone / dashboard] -- "POST /api/ask<br/>text or audio" --> Ask[routes/ask.js]
+  Ask -- audio only --> STT[transcribe.js<br/>Gemini speech-to-text]
+  Ask --> Q[askQuestion.js]
+  Q --> P[timeWindow.js + intent.js]
+  Q --> R[retrieve.js]
+  R --> DB[(PostgreSQL + pgvector<br/>frames)]
+  R --> V[vision /embed-text<br/>CLIP text vector]
+  Q --> AI[providers/<br/>gemini · claude · openai · mock]
+  Q --> G[prompt.js + guardrails.js]
+  Ask --> Log[(qa_log)]
+  Ask -- qa_answered --> WS[/ws → dashboard/]
+```
+
+## Main flow (sequence diagram)
+
+```mermaid
+sequenceDiagram
+  participant U as Phone / dashboard
+  participant A as routes/ask.js
+  participant Q as askQuestion.js
+  participant R as retrieve.js
+  participant DB as PostgreSQL
+  participant M as AI provider
+  participant G as guardrails.js
+  U->>A: POST /api/ask {question, lang}
+  A->>Q: askQuestion()
+  Q->>Q: parse: time window + live/memory
+  Q->>R: retrieveEvidence()
+  R->>DB: newest frames (live) or hybrid search (memory)
+  DB-->>R: up to 2–3 frames
+  alt evidence is weak (no frame, too old, too dissimilar)
+    Q-->>A: "I'm not sure" (guard = abstained, provider = none)
+  else evidence found
+    Q->>M: ONE call: rules + question + frame labels + JPEGs
+    M-->>Q: {"answer", "confidence", "evidence_frame_ids"}
+    Q->>G: applyGuardrails()
+    G-->>Q: answer, or "I'm not sure" (banned phrase / low confidence / no evidence)
+  end
+  A->>DB: INSERT INTO qa_log (+ latency per stage)
+  A-->>U: answer + evidence ids + guard + timings
+  A--)U: qa_answered over /ws (dashboard history)
+```
+
+## How the answer is decided (guard flowchart)
+
+```mermaid
+flowchart TD
+  S[Question] --> W{Evidence frames found?}
+  W -- no --> AB["abstained → 'I'm not sure'<br/>(no camera → 'camera is not sending images')"]
+  W -- yes --> C[One AI call with spacing + retries]
+  C -- "429/5xx after 2 retries,<br/>timeout, missing key" --> BUSY["provider_busy → 'The assistant is busy'"]
+  C -- reply --> J{Valid JSON shape?}
+  J -- no --> NE1[no_evidence → 'I'm not sure']
+  J -- yes --> B{Banned phrase?<br/>safe, sans danger, sûr…}
+  B -- yes --> BP[banned_phrase → 'I'm not sure']
+  B -- no --> CF{confidence ≥ ASK_MIN_CONFIDENCE?}
+  CF -- no --> LC[low_confidence → 'I'm not sure']
+  CF -- yes --> E{Cites a frame we sent?}
+  E -- no --> NE2[no_evidence → 'I'm not sure']
+  E -- yes --> OK[ok → the model's answer]
+```
+
+## File-by-file walkthrough
+
+| File                                                  | Job                                                         | Key idea                                                                                                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/routes/ask.js`                          | `POST /api/ask`: JSON or audio in, logged answer out        | Audio stays in memory (multer memory storage, 2 MB cap), is transcribed, then forgotten. Logs, emits `qa_answered`, replies.     |
+| `apps/api/src/routes/qa.js`                           | `GET /api/qa`, `POST /api/qa/:id/feedback`                  | The dashboard's history and the 👍/👎 buttons.                                                                                   |
+| `apps/api/src/assistant/askQuestion.js`               | Runs one question: parse → retrieve → AI → guard            | Only calls the other files in order and times each stage. Weak evidence returns before any AI call.                              |
+| `apps/api/src/assistant/timeWindow.js`                | "a minute ago" / "il y a deux minutes" → from/to            | An ordered table of regexes; first match wins; the phrase is cut out of the question before the search.                          |
+| `apps/api/src/assistant/intent.js`                    | live or memory?                                             | Time phrase or past-tense word (was, did, j'ai vu, était…) → memory; otherwise live.                                             |
+| `apps/api/src/assistant/retrieve.js`                  | Chooses the evidence frames, or says "too weak"             | Live: newest 1–2 frames of the stream, ≤ `LIVE_MAX_AGE_SECONDS` old. Memory: hybrid search on the question's content words.      |
+| `apps/api/src/search/hybridSearch.js`                 | OCR text + CLIP picture search fused by rank (RRF)          | Moved out of the `/api/search/hybrid` route so the Search tab and the assistant rank frames the same way.                        |
+| `apps/api/src/assistant/prompt.js`                    | The one system prompt, frame labels, reading the JSON reply | The label gives the model each frame's id, age, OCR text and objects. A reply that is not our shape becomes `null`, not a crash. |
+| `apps/api/src/assistant/guardrails.js`                | Product rules in code                                       | EN/FR banned phrases, confidence floor, evidence ids must be frames we sent. Templates are checked against the list at startup.  |
+| `apps/api/src/assistant/transcribe.js`                | Audio → text with Gemini (fallback for the phone)           | Used only when the phone's own speech recognition fails (D-008). Nothing is stored.                                              |
+| `apps/api/src/assistant/providers/index.js`           | The `VlmProvider` interface; picks one from `VLM_PROVIDER`  | Every provider is `{ name, answer(request) → raw text }`.                                                                        |
+| `apps/api/src/assistant/providers/http.js`            | The one JSON POST all real providers use                    | Timeout `VLM_TIMEOUT_MS`; errors carry the HTTP status and Retry-After for the backoff.                                          |
+| `apps/api/src/assistant/providers/callWithBackoff.js` | Free-tier protection                                        | Calls spaced 60 / `VLM_MAX_RPM` s apart per provider; on 429/5xx retry after 2 s, then 4 s, then give up.                        |
+| `apps/api/src/assistant/providers/answerSchema.js`    | Our JSON shape as a JSON Schema                             | Passed to each provider's structured-output option.                                                                              |
+| `apps/api/src/assistant/providers/gemini.js`          | Google Gemini (default)                                     | `generateContent` with inline JPEGs and `responseSchema`.                                                                        |
+| `apps/api/src/assistant/providers/claude.js`          | Anthropic Claude (`claude-haiku-5-5`)                       | Messages API, base64 image blocks, `output_config.format` JSON schema, effort `low`.                                             |
+| `apps/api/src/assistant/providers/openai.js`          | Any OpenAI-compatible server                                | `/chat/completions` with `image_url` data URLs.                                                                                  |
+| `apps/api/src/assistant/providers/mock.js`            | Free, deterministic stand-in for tests                      | Describes OCR text and objects, and is **careless on purpose**: it says "safe" so the guardrail check is real.                   |
+| `apps/api/src/db/qaRepo.js`                           | SQL for `qa_log`                                            | Insert, list newest first, set feedback. Converts pg's bigint strings to numbers.                                                |
+| `apps/api/migrations/005_qa_log_assistant.sql`        | Adds `intent` and `guard` to `qa_log`                       | So the history and the evaluation can say why each answer is what it is.                                                         |
+| `packages/shared/src/assistant.js`                    | Zod schemas of the assistant                                | Ask body, model reply, Q&A entry, feedback. Used by the API and the dashboard.                                                   |
+| `scripts/smoke/phase6-time.json`                      | Expected time windows for 35 phrases                        | Checked by the final Phase 6 smoke test.                                                                                         |
+| `scripts/smoke/phase6-intent.json`                    | Expected intents for 22 questions                           | Same.                                                                                                                            |
+
+## Algorithms explained simply
+
+**Time-window parser.** Problem: "a minute ago" should look at frames from about a minute ago, not all of them. How: a short table of patterns per language, tried in order (most specific first). "N units ago" becomes a window around that moment of ±50 % (at least ±15 s), because people are vague: "two minutes ago" can mean one or three. "in the last N minutes" is from N minutes ago until now. "just now / à l'instant" is the last 30 s, "earlier / tout à l'heure" the last 15 minutes, "today / aujourd'hui" since midnight. Accents and either apostrophe are accepted. "right now" is left out on purpose: it is a live question.
+
+**Intent split.** Problem: "What is in front of me?" needs the newest frame; "What was written on the door?" needs a search. How: a time phrase means memory; otherwise one past-tense word (EN: was, did, saw, passed…; FR: était, j'ai, vu, passé, disait…) means memory; everything else is live. Rules instead of AI: free, instant, and every decision can be shown.
+
+**Content words.** Before searching, question words, articles and common verbs are removed ("What was written on the door?" → "door"). Otherwise "what" or "was" could match stray OCR text, and the CLIP vector would describe the question instead of the thing.
+
+**Retrieval and abstain-before-call.**
+
+- Live: the newest 1–2 frames of the streaming session, at most `LIVE_MAX_AGE_SECONDS` (120 s) old. Not 2 s: the sampler drops near-duplicate frames, so while the scene stays the same the newest stored frame can be a minute old and still show what is in front of the camera.
+- Memory: hybrid search (OCR text in any-word mode + CLIP picture similarity, fused by reciprocal rank, D-033) on the content words, inside the time window if there is one, top 3. A frame found only by its picture must reach `ASK_MIN_SIMILARITY` (0.24, calibrated in Phase 2: right matches scored 0.261–0.296, wrong ones at most 0.218).
+- A question with a time window but no content words ("What did I see a minute ago?") takes the newest 3 frames of that window.
+- Nothing found → "I'm not sure" with **no AI call**. That saves the free-tier quota and gives the model no chance to invent an answer.
+
+**One AI call.** The model gets the rules (`prompt.js`), the question, and for each frame a text label (id, age, OCR text, objects) followed by the picture. It must reply `{answer, confidence, evidence_frame_ids}`. The OCR text is in the label because a small sign may be readable for Tesseract at full size but not for the model after its own downscaling.
+
+**Guardrails.** Checked in this order: valid JSON shape → no banned phrase → confidence ≥ `ASK_MIN_CONFIDENCE` (0.5) → at least one cited id is a frame we sent. Any failure gives the fixed "I'm not sure" sentence, and the reason is logged in `guard`. The banned list is matched on a simplified copy of the text (lower case, accents removed), as whole words, in both languages whatever the question's language. One exception: "sûr" is matched with its accent on the original text, because "sur" without the accent means "on" in French ("le texte sur la porte").
+
+**Spacing and backoff.** Each call books the next free slot for its provider, at least 60 / `VLM_MAX_RPM` seconds after the previous one. On 429 (too many requests) or a 5xx error it waits 2 s, then 4 s (or the provider's shorter Retry-After), then gives up with "The assistant is busy". It does not wait longer than 10 s anywhere, because a blind user is waiting in silence. Timeouts are not retried, since a second 20-second wait would be worse. The mock is not spaced.
+
+## Inputs, outputs, config
+
+**`POST /api/ask`**
+
+- JSON: `{ "question": "What was written on the door?", "lang": "en", "session_id"?: 3, "at"?: "2026-11-23T12:00:00Z" }`. `session_id` and `at` are for scripts that replay a question on stored frames; the phone sends neither.
+- Multipart: `audio=<file>` (wav, m4a/mp4, webm, ogg, mp3, flac; ≤ 2 MB) + `lang` (+ `session_id`, `at`). Without `GEMINI_API_KEY` → 503. Nothing understood → 422.
+- Reply (also the `qa_answered` socket message and one `GET /api/qa` row): `{ id, asked_at, session_id, question, lang, answer, confidence, evidence_frame_ids, intent, guard, provider, latency_ms: { transcribe?, parse, retrieve, vlm, guard, total }, feedback }`.
+
+**`GET /api/qa?limit=20`** → `{ results: [...] }`, newest first. **`POST /api/qa/:id/feedback`** `{ "value": 1 | -1 | null }`.
+
+**Environment** (`.env.example`):
+
+| Variable                                 | Default                   | Meaning                                                                    |
+| ---------------------------------------- | ------------------------- | -------------------------------------------------------------------------- |
+| `VLM_PROVIDER`                           | `mock`                    | `gemini`, `claude`, `openai` or `mock`                                     |
+| `GEMINI_API_KEY` / `GEMINI_MODEL`        | – / `gemini-flash-latest` | Google AI Studio key; the alias follows Google's current Flash model       |
+| `ANTHROPIC_API_KEY` / `CLAUDE_MODEL`     | – / `claude-haiku-5-5`    | Claude key and model                                                       |
+| `OPENAI_COMPAT_URL` / `_KEY` / `_MODEL`  | –                         | Base URL (ends before `/chat/completions`), key, model that accepts images |
+| `ASK_MIN_SIMILARITY`                     | `0.24`                    | CLIP cutoff for picture-only evidence                                      |
+| `ASK_MIN_CONFIDENCE`                     | `0.5`                     | Below this the model's answer becomes "I'm not sure"                       |
+| `LIVE_MAX_AGE_SECONDS`                   | `120`                     | Oldest frame a live question may use                                       |
+| `VLM_TIMEOUT_MS`                         | `20000`                   | One AI call gives up after this                                            |
+| `VLM_MAX_RPM`                            | `5`                       | Calls per minute per provider (free-tier limit)                            |
+| `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL` | the real APIs             | Only changed by the smoke check (fake servers)                             |
+
+## Privacy
+
+- **Audio is never stored.** It stays in the API's memory during the transcription request and is then dropped. Only the text of the question is saved.
+- **Q&A text outlives frame retention.** `qa_log` rows stay when retention deletes their frames (`evidence_frame_ids` has no foreign key on purpose, D-034), so the history can show a question whose pictures are gone. "Delete all" removes them.
+- **Free AI tiers may use what they receive** to improve the provider's products (Gemini free tier). Only frames that match the question are sent, never the whole stream, and testers must agree beforehand. With `VLM_PROVIDER=mock` nothing leaves the Mac.
+- **No face recognition.** The prompt forbids identifying people; the object detector only says "person".
+
+## How to run and check it
+
+```sh
+# typed question (mock provider by default)
+curl -s localhost:3000/api/ask -H 'content-type: application/json' \
+  -d '{"question":"What was written on the sign?","lang":"en"}' | jq
+curl -s 'localhost:3000/api/qa?limit=5' | jq '.results[] | {question, answer, guard, provider}'
+```
+
+The full check is `node scripts/smoke/phase6.js`, run by `make verify PHASE=6` (written in the Phase 6 final test).
+
+## Known limits
+
+- Language is what the client says (`lang`), not detected from the question.
+- The time parser knows common phrases only; an unknown phrase means "no time window", so the question searches all stored frames.
+- "today" uses the API container's clock and time zone.
+- A live question uses frames up to 2 minutes old; if the user turned around without the sampler storing a new frame (dark or blurry view), the answer can describe the previous view. The label tells the model each frame's age.
+- Spacing is in memory: it restarts with the API, and it does not know about calls other programs make with the same key.
+
+## Likely instructor questions
+
+See `docs/DEFENSE.md` → Assistant.

@@ -82,7 +82,7 @@ erDiagram
   }
 ```
 
-The diagram shows the key columns. Every `frames` column is in the mapping table below and in `apps/api/migrations/002_frames.sql`. `qa_log` is filled in Phase 6 and `alerts` in Phase 8; their tables already exist so the schema is complete from the start.
+The diagram shows the key columns. Every `frames` column is in the mapping table below and in `apps/api/migrations/002_frames.sql`. `qa_log` is filled by the assistant since Phase 6 (every answer, see `docs/services/assistant.md`; migration 005 adds `intent` and `guard`) and `alerts` in Phase 8; their tables already exist so the schema is complete from the start.
 
 How `/analyze` fields map to `frames` columns (full list in `apps/api/migrations/002_frames.sql`):
 
@@ -148,6 +148,7 @@ sequenceDiagram
 | `apps/api/migrations/001_sessions.sql`             | `sessions` table                                            | Everything belongs to a session; deleting it cascades.                     |
 | `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                              | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.  |
 | `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                            | Stores the question _text_, never audio.                                   |
+| `apps/api/migrations/005_qa_log_assistant.sql`     | Adds `intent` and `guard` to `qa_log` (P6-T10)              | Why each answer is what it is; see `docs/services/assistant.md`.           |
 | `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                            | `frame_id` becomes NULL when retention deletes the frame.                  |
 | `apps/api/src/config.js`                           | Reads and checks env variables with Zod                     | Bad config stops the API at startup with a clear message.                  |
 | `apps/api/src/db/pool.js`                          | The one `pg` connection pool                                | Reuses a few connections instead of reconnecting per query.                |
