@@ -26,7 +26,7 @@ Phase 5 (web dashboard) is complete and tagged `phase-5`: the live video, status
 
 Phase 6 is built task by task and verified once at the end (D-060): 🟨 = built and committed, not verified yet.
 
-1. P6-T11 rate limit/backoff (read Phase 6 in `docs/PLAN.md` and D-060 first).
+1. P6-T12 docs: assistant.md + DEFENSE (read Phase 6 in `docs/PLAN.md` and D-060 first).
 
 ## Blockers / needs user
 
@@ -159,7 +159,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] 🟨 P6-T08 Guardrails: abstain on weak evidence, EN/FR banned-phrase filter, "I'm not sure" template (built, verify deferred, D-060)
 - [ ] 🟨 P6-T09 `POST /api/ask` + audio→Gemini transcription fallback (built, verify deferred, D-060)
 - [ ] 🟨 P6-T10 `qa_log` with per-stage latency (built, verify deferred, D-060)
-- [ ] P6-T11 Rate-limit/backoff for free-tier limits
+- [ ] 🟨 P6-T11 Rate-limit/backoff for free-tier limits (built, verify deferred, D-060)
 - [ ] P6-T12 Docs: `docs/services/assistant.md`, DEFENSE Q&A
 - [ ] P6-T13 Dashboard: Q&A history with evidence frames + 👍/👎 feedback (was P5-T06, D-053). Frames can be gone after retention, so a missing evidence frame must not break the view
 - [ ] P6-T14 Dashboard: text-question box that calls the assistant (was P5-T08, D-053)

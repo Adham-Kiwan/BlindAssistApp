@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { callWithBackoff } from './providers/callWithBackoff.js';
 import { postJson } from './providers/http.js';
 import { generateUrl, requireKey, textOf } from './providers/gemini.js';
 
@@ -22,21 +23,24 @@ const PROMPT = {
  */
 export async function transcribe(audio, mimeType, lang) {
   requireKey();
-  const reply = await postJson(
-    generateUrl(),
-    {},
-    {
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: PROMPT[lang] },
-            { inline_data: { mime_type: mimeType, data: audio.toString('base64') } },
-          ],
-        },
-      ],
-      generationConfig: { maxOutputTokens: 256 },
-    },
+  // Same spacing as Gemini answers: both use the same free-tier quota (P6-T11).
+  const reply = await callWithBackoff('gemini', () =>
+    postJson(
+      generateUrl(),
+      {},
+      {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: PROMPT[lang] },
+              { inline_data: { mime_type: mimeType, data: audio.toString('base64') } },
+            ],
+          },
+        ],
+        generationConfig: { maxOutputTokens: 256 },
+      },
+    ),
   );
   return textOf(reply).trim().slice(0, 300); // same cap as a typed question
 }

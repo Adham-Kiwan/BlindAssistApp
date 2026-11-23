@@ -5,6 +5,7 @@ import { TEMPLATES, applyGuardrails } from './guardrails.js';
 import { classifyIntent } from './intent.js';
 import { frameLabel, parseAnswer, systemPrompt } from './prompt.js';
 import { ProviderHttpError } from './providers/http.js';
+import { callWithBackoff } from './providers/callWithBackoff.js';
 import { currentProvider } from './providers/index.js';
 import { retrieveEvidence } from './retrieve.js';
 import { parseTimeWindow } from './timeWindow.js';
@@ -91,7 +92,10 @@ export async function askQuestion({ question, lang, sessionId, at }) {
   const provider = currentProvider();
   let raw;
   try {
-    raw = await provider.answer({ system: systemPrompt(lang), question, lang, frames });
+    // Spacing and retries for free-tier limits (P6-T11); still one question = one answer request.
+    raw = await callWithBackoff(provider.name, () =>
+      provider.answer({ system: systemPrompt(lang), question, lang, frames }),
+    );
   } catch (error) {
     if (!(error instanceof ProviderHttpError)) throw error; // a bug, not a provider problem: 500
     console.error(`assistant: ${provider.name} failed (${error.message})`);
