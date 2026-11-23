@@ -1,6 +1,6 @@
 # Assistant (AI answers)
 
-> Status: built in Phase 6 (P6-T01…T11). Verified once at the end of the phase (D-060): until the P6 boxes in `docs/PROGRESS.md` are ✅, treat the numbers here as design values, not measurements.
+> Status: **Phase 6 complete** (P6-T01…T14), verified in one final test (D-060): `make verify PHASE=6` 837 PASS / 0 FAIL, 8 planted faults each caught, real Gemini (`gemini-2.5-flash`) answering EN/FR in 1.3–3.2 s, and a by-eye check with the iPhone stream (D-063). Latency and accuracy numbers come in Phase 9.
 
 ## What it does (2–3 sentences)
 

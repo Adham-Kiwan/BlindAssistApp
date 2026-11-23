@@ -1,6 +1,6 @@
 # Web dashboard
 
-> Status: **Phase 5 complete** (page frame, API client, live socket, live video, status panel, timeline, search, settings). **Phase 6 adds the Assistant tab** (question box, Q&A history with evidence and 👍/👎; P6-T13, P6-T14, D-053), built and awaiting the Phase 6 final test (D-060).
+> Status: **Phase 5 complete** (page frame, API client, live socket, live video, status panel, timeline, search, settings). **Phase 6 adds the Assistant tab** (question box, Q&A history with evidence and 👍/👎; P6-T13, P6-T14, D-053), verified in the Phase 6 final test (D-060).
 
 ## What it does (2–3 sentences)
 

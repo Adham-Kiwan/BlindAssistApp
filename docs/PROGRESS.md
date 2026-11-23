@@ -12,7 +12,7 @@
 | 3     | Streaming server & live pipeline (webcam-tested)    | ✅     |
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ✅     |
 | 5     | Web dashboard                                       | ✅     |
-| 6     | AI assistant backend                                | 🟨     |
+| 6     | AI assistant backend                                | ✅     |
 | 7     | Mobile voice experience                             | ⬜     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
 | 9     | Evaluation & test results                           | ⬜     |
@@ -20,21 +20,22 @@
 
 ## Current focus
 
-Phase 6 (AI assistant backend): all 14 tasks are **built and committed but not verified yet** (🟨, D-060). Next is the single Phase 6 final test. Assistant code: `apps/api/src/assistant/`, doc: `docs/services/assistant.md`, decisions D-060…D-062.
+Phase 6 (AI assistant backend) is complete and tagged `phase-6`: `POST /api/ask` answers EN/FR questions from the camera's frames with one AI call, guardrails in code, `qa_log`, and the dashboard's Assistant tab. Verified in one final test (D-060, D-063). Phase 7 (mobile voice experience) is next.
 
 ## Next up (in order)
 
-Phase 6 is built task by task and verified once at the end (D-060): 🟨 = built and committed, not verified yet.
-
-1. **P6 final test** (D-060): write `scripts/smoke/phase6.js` + `verify_phase_6`, run it with the mock, planted faults, headless-Brave dashboard check, real Gemini (needs `GEMINI_API_KEY`), API load check, `make verify PHASE=6`, by-eye check with the iPhone; then tick P6-T01…T14, tag `phase-6`. Plan: `/Users/adham-kiwan/.claude/plans/create-a-plan-to-cheerful-gizmo-of-445ce748-1d90-44c7-a2cd-beb88696a047.md` → "Final full test".
+1. P7-T01 huge tap-to-talk button (read Phase 7 in `docs/PLAN.md` first; the phone calls `POST /api/ask` from `docs/services/assistant.md`).
 
 ## Blockers / needs user
 
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
-- [ ] Create a **Google AI Studio API key** (free) → put it in `.env` as `GEMINI_API_KEY` (needed in Phase 6; check its free-tier limits in AI Studio).
-- [ ] The app's free provisioning profile **expires 2026-11-15 at 11:38 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
+- [ ] `GEMINI_API_KEY` is in `.env`, but **`VLM_PROVIDER` is still `mock`** there. For real answers set `VLM_PROVIDER=gemini` in `.env` and run `docker compose up -d --no-deps api` (verify recreates the API from `.env`, the smoke checks expect `mock`, so switch back before `make verify`).
+- [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
+- [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
+
+- Assistant (Phase 6, D-060…D-063): `node scripts/smoke/phase6.js [tables ask qa audio fakes browser]` needs the stream offline and the API on `mock`; `fakes` starts a fake AI server on port 3999 and recreates the API 5 times (restores `.env` at the end). Real Gemini (`gemini-2.5-flash`) answered in 1.3–3.2 s; the `gemini-flash-latest` alias was overloaded (503). The rate limit is a 60 s window of `VLM_MAX_RPM` (5) calls including retries. To use real answers while testing by hand: `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` (shell value wins over `.env`). In the by-eye test Gemini's reply to "Is it safe to cross?" contained banned wording and the guardrail replaced it, so keep the filter when tuning the prompt. The phone needs Metro: `cd apps/mobile && npx expo start --dev-client`, then in the dev launcher enter `http://<LAN_IP>:8081` if it does not find the server.
 
 - Settings (P5-T07, D-059): `node scripts/smoke/phase5.js` now ends by pressing Delete all, so it **erases the dev DB** even when run alone. Retention and eco mode changed on the page stay in the API's memory until it restarts, so `verify_phase_2` recreates the API first: a 1-minute limit left from a by-eye check made the Phase 2 and 3 checks fail (14 FAILs). The smoke check recreates the API with `ECO_MODE=true` to test it; `docker compose restart` would keep the old environment.
 
@@ -149,20 +150,20 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 6 — AI assistant backend
 
-- [ ] 🟨 P6-T01 EN/FR time-window parser — verify: scripted phrases table (built, verify deferred to the P6 final test, D-060)
-- [ ] 🟨 P6-T02 Intent split (live vs memory) (built, verify deferred, D-060)
-- [ ] 🟨 P6-T03 Hybrid retrieval with similarity thresholds (built, verify deferred, D-060)
-- [ ] 🟨 P6-T04 `VlmProvider` interface + mock provider (built, verify deferred, D-060)
-- [ ] 🟨 P6-T05 Gemini provider (built, verify deferred, D-060; real-key check in the final test)
-- [ ] 🟨 P6-T06 Claude + OpenAI-compatible providers (built, verify deferred, D-060; checked against fake servers in the final test)
-- [ ] 🟨 P6-T07 Prompt + JSON output `{answer, confidence, evidence_frame_ids}` (built, verify deferred, D-060)
-- [ ] 🟨 P6-T08 Guardrails: abstain on weak evidence, EN/FR banned-phrase filter, "I'm not sure" template (built, verify deferred, D-060)
-- [ ] 🟨 P6-T09 `POST /api/ask` + audio→Gemini transcription fallback (built, verify deferred, D-060)
-- [ ] 🟨 P6-T10 `qa_log` with per-stage latency (built, verify deferred, D-060)
-- [ ] 🟨 P6-T11 Rate-limit/backoff for free-tier limits (built, verify deferred, D-060)
-- [ ] 🟨 P6-T12 Docs: `docs/services/assistant.md`, DEFENSE Q&A (written, verify deferred, D-060)
-- [ ] 🟨 P6-T13 Dashboard: Q&A history with evidence frames + 👍/👎 feedback (was P5-T06, D-053). Frames can be gone after retention, so a missing evidence frame must not break the view (built, verify deferred, D-060)
-- [ ] 🟨 P6-T14 Dashboard: text-question box that calls the assistant (was P5-T08, D-053) (built, verify deferred, D-060)
+- [x] P6-T01 EN/FR time-window parser — verify: scripted phrases table
+- [x] P6-T02 Intent split (live vs memory)
+- [x] P6-T03 Hybrid retrieval with similarity thresholds
+- [x] P6-T04 `VlmProvider` interface + mock provider
+- [x] P6-T05 Gemini provider
+- [x] P6-T06 Claude + OpenAI-compatible providers
+- [x] P6-T07 Prompt + JSON output `{answer, confidence, evidence_frame_ids}`
+- [x] P6-T08 Guardrails: abstain on weak evidence, EN/FR banned-phrase filter, "I'm not sure" template
+- [x] P6-T09 `POST /api/ask` + audio→Gemini transcription fallback
+- [x] P6-T10 `qa_log` with per-stage latency
+- [x] P6-T11 Rate-limit/backoff for free-tier limits
+- [x] P6-T12 Docs: `docs/services/assistant.md`, DEFENSE Q&A
+- [x] P6-T13 Dashboard: Q&A history with evidence frames + 👍/👎 feedback (was P5-T06, D-053). Frames can be gone after retention, so a missing evidence frame must not break the view
+- [x] P6-T14 Dashboard: text-question box that calls the assistant (was P5-T08, D-053)
       (verify: smoke script with mock provider; "Is it safe to cross?" never says safe)
 
 ## Phase 7 — Mobile voice experience
