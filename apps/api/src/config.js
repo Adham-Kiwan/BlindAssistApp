@@ -37,8 +37,9 @@ const envSchema = z.object({
   // Provider settings (P6-T04..T06). Keys may be empty: only the selected provider needs its key,
   // and a missing key is reported when a question is asked, not at startup, so `mock` needs none.
   GEMINI_API_KEY: z.string().default(''),
-  // "gemini-flash-latest" is Google's alias for the current Flash model, so it survives renames.
-  GEMINI_MODEL: z.string().min(1).default('gemini-flash-latest'),
+  // A named stable model (D-063): the "gemini-flash-latest" alias pointed at an overloaded preview
+  // model that answered 503 on the free tier.
+  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
   ANTHROPIC_API_KEY: z.string().default(''),
   CLAUDE_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   OPENAI_COMPAT_URL: z.string().default(''), // e.g. https://openrouter.ai/api/v1 (ends before /chat)
@@ -49,10 +50,10 @@ const envSchema = z.object({
   ANTHROPIC_BASE_URL: z.url().default('https://api.anthropic.com'),
   // Guardrails (P6-T08): an answer the model rates below this confidence becomes "I'm not sure".
   ASK_MIN_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.5),
-  // Free-tier protection (P6-T11): each AI call gives up after this long, and calls are spaced so
-  // there are at most VLM_MAX_RPM per minute.
+  // Free-tier protection (P6-T11, D-063): each AI call gives up after this long, and at most
+  // VLM_MAX_RPM calls (retries included) start in any 60-second window.
   VLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
-  VLM_MAX_RPM: z.coerce.number().positive().default(5),
+  VLM_MAX_RPM: z.coerce.number().int().min(1).default(5),
 });
 
 /** @typedef {z.infer<typeof envSchema>} Config */

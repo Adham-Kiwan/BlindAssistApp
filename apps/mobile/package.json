@@ -4,8 +4,8 @@
   "main": "index.js",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
-    "expo": "~57.0.32",
-    "expo-dev-client": "~57.0.21",
+    "expo": "~57.0.33",
+    "expo-dev-client": "~57.0.22",
     "expo-keep-awake": "~57.0.2",
     "expo-secure-store": "~57.0.4",
     "expo-status-bar": "~57.0.1",

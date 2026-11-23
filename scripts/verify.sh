@@ -122,7 +122,9 @@ verify_phase_2() {
   fi
 
   # P2-T01: the API ran every migration at startup.
-  check_sql "4 migrations recorded" "SELECT count(*) FROM schema_migrations" "4"
+  # One row per .sql file in apps/api/migrations (005 was added in P6-T10).
+  n_migrations=$(ls apps/api/migrations/*.sql | wc -l | tr -d ' ')
+  check_sql "$n_migrations migrations recorded" "SELECT count(*) FROM schema_migrations" "$n_migrations"
   check_sql "tables sessions/frames/qa_log/alerts exist" \
     "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename IN ('sessions','frames','qa_log','alerts')" "4"
   check_sql "frames.embedding has an HNSW cosine index" \
@@ -418,6 +420,56 @@ verify_phase_5() {
   esac
 }
 
+verify_phase_6() {
+  verify_phase_5
+  echo "== Phase 6: AI assistant backend =="
+  # P6-T01..T12: the assistant's files, the phrase tables and the service doc (D-060..D-062).
+  for f in apps/api/src/assistant/timeWindow.js apps/api/src/assistant/intent.js \
+    apps/api/src/assistant/retrieve.js apps/api/src/search/hybridSearch.js \
+    apps/api/src/assistant/prompt.js apps/api/src/assistant/guardrails.js \
+    apps/api/src/assistant/askQuestion.js apps/api/src/assistant/transcribe.js \
+    apps/api/src/assistant/providers/index.js apps/api/src/assistant/providers/http.js \
+    apps/api/src/assistant/providers/callWithBackoff.js apps/api/src/assistant/providers/mock.js \
+    apps/api/src/assistant/providers/gemini.js apps/api/src/assistant/providers/claude.js \
+    apps/api/src/assistant/providers/openai.js apps/api/src/routes/ask.js apps/api/src/routes/qa.js \
+    apps/api/src/db/qaRepo.js apps/api/migrations/005_qa_log_assistant.sql packages/shared/src/assistant.js \
+    scripts/smoke/phase6.js scripts/smoke/phase6-time.json scripts/smoke/phase6-intent.json \
+    docs/services/assistant.md; do check_file "$f"; done
+  # P6-T13/T14: the Assistant tab.
+  for f in apps/web/src/components/AssistantPanel.jsx apps/web/src/components/AskBox.jsx \
+    apps/web/src/components/QaHistory.jsx apps/web/src/components/QaRow.jsx \
+    apps/web/src/components/EvidenceThumb.jsx apps/web/src/api/qaLabels.js; do check_file "$f"; done
+
+  # The assistant doc: required parts, every path it names exists, every assistant file is named
+  # (same idea as the web.md check in verify_phase_5).
+  doc=docs/services/assistant.md
+  for needle in '## Main flow' '## How the answer is decided' '## Privacy' '## Known limits' \
+    'sequenceDiagram' 'flowchart TD' 'ASK_MIN_CONFIDENCE'; do
+    grep -qF -- "$needle" "$doc" && pass "assistant.md mentions '$needle'" || fail "assistant.md is missing '$needle'"
+  done
+  missing=""
+  for p in $(grep -oE '`(apps|packages|scripts|services|infra|docs)/[^` ]+`' "$doc" | tr -d '`' | sort -u); do
+    [ -e "$p" ] || missing="$missing $p"
+  done
+  [ -z "$missing" ] && pass "every path named in assistant.md exists" || fail "assistant.md names missing paths:$missing"
+  unnamed=""
+  for f in $(find apps/api/src/assistant -type f | sort) apps/api/src/routes/ask.js apps/api/src/routes/qa.js \
+    apps/api/src/db/qaRepo.js apps/api/src/search/hybridSearch.js packages/shared/src/assistant.js; do
+    grep -qF -- "\`$f\`" "$doc" || unnamed="$unnamed $f"
+  done
+  [ -z "$unnamed" ] && pass "every assistant source file is named in assistant.md" || fail "assistant.md does not name:$unnamed"
+  grep -qF -- '- Assistant (details' docs/DEFENSE.md && pass "DEFENSE.md has an Assistant block" \
+    || fail "DEFENSE.md has no Assistant block"
+
+  # Phase 5 rebuilt api and web from the current code; Phase 6 runs against those containers.
+  node scripts/smoke/phase6.js
+  case $? in
+    0) pass "assistant checks (scripts/smoke/phase6.js)" ;;
+    3) skip "assistant browser checks: install Brave or Chrome (scripts/smoke/phase6.js)" ;;
+    *) fail "assistant — see the FAIL lines above (scripts/smoke/phase6.js)" ;;
+  esac
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
@@ -425,6 +477,7 @@ case "$PHASE" in
   3) verify_phase_3 ;;
   4) verify_phase_4 ;;
   5) verify_phase_5 ;;
+  6) verify_phase_6 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

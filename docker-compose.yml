@@ -84,7 +84,7 @@ services:
       OPENAI_COMPAT_URL: ${OPENAI_COMPAT_URL:-}
       OPENAI_COMPAT_KEY: ${OPENAI_COMPAT_KEY:-}
       OPENAI_COMPAT_MODEL: ${OPENAI_COMPAT_MODEL:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-5-5}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com}
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}

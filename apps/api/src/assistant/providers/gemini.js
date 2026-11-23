@@ -27,7 +27,8 @@ export const geminiProvider = {
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: GEMINI_SCHEMA,
-          maxOutputTokens: 1024, // answers are one or two sentences
+          // Room for the model's "thinking" tokens (they count against this) plus a short JSON answer.
+          maxOutputTokens: 4096,
         },
       },
     );

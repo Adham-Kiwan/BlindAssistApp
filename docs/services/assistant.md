@@ -74,31 +74,31 @@ flowchart TD
 
 ## File-by-file walkthrough
 
-| File                                                  | Job                                                         | Key idea                                                                                                                         |
-| ----------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api/src/routes/ask.js`                          | `POST /api/ask`: JSON or audio in, logged answer out        | Audio stays in memory (multer memory storage, 2 MB cap), is transcribed, then forgotten. Logs, emits `qa_answered`, replies.     |
-| `apps/api/src/routes/qa.js`                           | `GET /api/qa`, `POST /api/qa/:id/feedback`                  | The dashboard's history and the 👍/👎 buttons.                                                                                   |
-| `apps/api/src/assistant/askQuestion.js`               | Runs one question: parse → retrieve → AI → guard            | Only calls the other files in order and times each stage. Weak evidence returns before any AI call.                              |
-| `apps/api/src/assistant/timeWindow.js`                | "a minute ago" / "il y a deux minutes" → from/to            | An ordered table of regexes; first match wins; the phrase is cut out of the question before the search.                          |
-| `apps/api/src/assistant/intent.js`                    | live or memory?                                             | Time phrase or past-tense word (was, did, j'ai vu, était…) → memory; otherwise live.                                             |
-| `apps/api/src/assistant/retrieve.js`                  | Chooses the evidence frames, or says "too weak"             | Live: newest 1–2 frames of the stream, ≤ `LIVE_MAX_AGE_SECONDS` old. Memory: hybrid search on the question's content words.      |
-| `apps/api/src/search/hybridSearch.js`                 | OCR text + CLIP picture search fused by rank (RRF)          | Moved out of the `/api/search/hybrid` route so the Search tab and the assistant rank frames the same way.                        |
-| `apps/api/src/assistant/prompt.js`                    | The one system prompt, frame labels, reading the JSON reply | The label gives the model each frame's id, age, OCR text and objects. A reply that is not our shape becomes `null`, not a crash. |
-| `apps/api/src/assistant/guardrails.js`                | Product rules in code                                       | EN/FR banned phrases, confidence floor, evidence ids must be frames we sent. Templates are checked against the list at startup.  |
-| `apps/api/src/assistant/transcribe.js`                | Audio → text with Gemini (fallback for the phone)           | Used only when the phone's own speech recognition fails (D-008). Nothing is stored.                                              |
-| `apps/api/src/assistant/providers/index.js`           | The `VlmProvider` interface; picks one from `VLM_PROVIDER`  | Every provider is `{ name, answer(request) → raw text }`.                                                                        |
-| `apps/api/src/assistant/providers/http.js`            | The one JSON POST all real providers use                    | Timeout `VLM_TIMEOUT_MS`; errors carry the HTTP status and Retry-After for the backoff.                                          |
-| `apps/api/src/assistant/providers/callWithBackoff.js` | Free-tier protection                                        | Calls spaced 60 / `VLM_MAX_RPM` s apart per provider; on 429/5xx retry after 2 s, then 4 s, then give up.                        |
-| `apps/api/src/assistant/providers/answerSchema.js`    | Our JSON shape as a JSON Schema                             | Passed to each provider's structured-output option.                                                                              |
-| `apps/api/src/assistant/providers/gemini.js`          | Google Gemini (default)                                     | `generateContent` with inline JPEGs and `responseSchema`.                                                                        |
-| `apps/api/src/assistant/providers/claude.js`          | Anthropic Claude (`claude-haiku-5-5`)                       | Messages API, base64 image blocks, `output_config.format` JSON schema, effort `low`.                                             |
-| `apps/api/src/assistant/providers/openai.js`          | Any OpenAI-compatible server                                | `/chat/completions` with `image_url` data URLs.                                                                                  |
-| `apps/api/src/assistant/providers/mock.js`            | Free, deterministic stand-in for tests                      | Describes OCR text and objects, and is **careless on purpose**: it says "safe" so the guardrail check is real.                   |
-| `apps/api/src/db/qaRepo.js`                           | SQL for `qa_log`                                            | Insert, list newest first, set feedback. Converts pg's bigint strings to numbers.                                                |
-| `apps/api/migrations/005_qa_log_assistant.sql`        | Adds `intent` and `guard` to `qa_log`                       | So the history and the evaluation can say why each answer is what it is.                                                         |
-| `packages/shared/src/assistant.js`                    | Zod schemas of the assistant                                | Ask body, model reply, Q&A entry, feedback. Used by the API and the dashboard.                                                   |
-| `scripts/smoke/phase6-time.json`                      | Expected time windows for 35 phrases                        | Checked by the final Phase 6 smoke test.                                                                                         |
-| `scripts/smoke/phase6-intent.json`                    | Expected intents for 22 questions                           | Same.                                                                                                                            |
+| File                                                  | Job                                                         | Key idea                                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/routes/ask.js`                          | `POST /api/ask`: JSON or audio in, logged answer out        | Audio stays in memory (multer memory storage, 2 MB cap), is transcribed, then forgotten. Logs, emits `qa_answered`, replies.      |
+| `apps/api/src/routes/qa.js`                           | `GET /api/qa`, `POST /api/qa/:id/feedback`                  | The dashboard's history and the 👍/👎 buttons.                                                                                    |
+| `apps/api/src/assistant/askQuestion.js`               | Runs one question: parse → retrieve → AI → guard            | Only calls the other files in order and times each stage. Weak evidence returns before any AI call.                               |
+| `apps/api/src/assistant/timeWindow.js`                | "a minute ago" / "il y a deux minutes" → from/to            | An ordered table of regexes; first match wins; the phrase is cut out of the question before the search.                           |
+| `apps/api/src/assistant/intent.js`                    | live or memory?                                             | Time phrase or past-tense word (was, did, j'ai vu, était…) → memory; otherwise live.                                              |
+| `apps/api/src/assistant/retrieve.js`                  | Chooses the evidence frames, or says "too weak"             | Live: newest 1–2 frames of the stream, ≤ `LIVE_MAX_AGE_SECONDS` old. Memory: hybrid search on the question's content words.       |
+| `apps/api/src/search/hybridSearch.js`                 | OCR text + CLIP picture search fused by rank (RRF)          | Moved out of the `/api/search/hybrid` route so the Search tab and the assistant rank frames the same way.                         |
+| `apps/api/src/assistant/prompt.js`                    | The one system prompt, frame labels, reading the JSON reply | The label gives the model each frame's id, age, OCR text and objects. A reply that is not our shape becomes `null`, not a crash.  |
+| `apps/api/src/assistant/guardrails.js`                | Product rules in code                                       | EN/FR banned phrases, confidence floor, evidence ids must be frames we sent. Templates are checked against the list at startup.   |
+| `apps/api/src/assistant/transcribe.js`                | Audio → text with Gemini (fallback for the phone)           | Used only when the phone's own speech recognition fails (D-008). Nothing is stored.                                               |
+| `apps/api/src/assistant/providers/index.js`           | The `VlmProvider` interface; picks one from `VLM_PROVIDER`  | Every provider is `{ name, answer(request) → raw text }`.                                                                         |
+| `apps/api/src/assistant/providers/http.js`            | The one JSON POST all real providers use                    | Timeout `VLM_TIMEOUT_MS`; errors carry the HTTP status and Retry-After for the backoff.                                           |
+| `apps/api/src/assistant/providers/callWithBackoff.js` | Free-tier protection                                        | At most `VLM_MAX_RPM` calls per provider in any 60 s (retries count); on 429/5xx retry after 2 s, then 4 s, then give up (D-063). |
+| `apps/api/src/assistant/providers/answerSchema.js`    | Our JSON shape as a JSON Schema                             | Passed to each provider's structured-output option.                                                                               |
+| `apps/api/src/assistant/providers/gemini.js`          | Google Gemini (default)                                     | `generateContent` with inline JPEGs and `responseSchema`.                                                                         |
+| `apps/api/src/assistant/providers/claude.js`          | Anthropic Claude (`claude-haiku-5-5`)                       | Messages API, base64 image blocks, `output_config.format` JSON schema, effort `low`.                                              |
+| `apps/api/src/assistant/providers/openai.js`          | Any OpenAI-compatible server                                | `/chat/completions` with `image_url` data URLs.                                                                                   |
+| `apps/api/src/assistant/providers/mock.js`            | Free, deterministic stand-in for tests                      | Describes the best frame's OCR text and objects, and is **careless on purpose**: it says "safe" so the guardrail check is real.   |
+| `apps/api/src/db/qaRepo.js`                           | SQL for `qa_log`                                            | Insert, list newest first, set feedback. Converts pg's bigint strings to numbers.                                                 |
+| `apps/api/migrations/005_qa_log_assistant.sql`        | Adds `intent` and `guard` to `qa_log`                       | So the history and the evaluation can say why each answer is what it is.                                                          |
+| `packages/shared/src/assistant.js`                    | Zod schemas of the assistant                                | Ask body, model reply, Q&A entry, feedback. Used by the API and the dashboard.                                                    |
+| `scripts/smoke/phase6-time.json`                      | Expected time windows for 35 phrases                        | Checked by the final Phase 6 smoke test.                                                                                          |
+| `scripts/smoke/phase6-intent.json`                    | Expected intents for 22 questions                           | Same.                                                                                                                             |
 
 ## Algorithms explained simply
 
@@ -119,7 +119,7 @@ flowchart TD
 
 **Guardrails.** Checked in this order: valid JSON shape → no banned phrase → confidence ≥ `ASK_MIN_CONFIDENCE` (0.5) → at least one cited id is a frame we sent. Any failure gives the fixed "I'm not sure" sentence, and the reason is logged in `guard`. The banned list is matched on a simplified copy of the text (lower case, accents removed), as whole words, in both languages whatever the question's language. One exception: "sûr" is matched with its accent on the original text, because "sur" without the accent means "on" in French ("le texte sur la porte").
 
-**Spacing and backoff.** Each call books the next free slot for its provider, at least 60 / `VLM_MAX_RPM` seconds after the previous one. On 429 (too many requests) or a 5xx error it waits 2 s, then 4 s (or the provider's shorter Retry-After), then gives up with "The assistant is busy". It does not wait longer than 10 s anywhere, because a blind user is waiting in silence. Timeouts are not retried, since a second 20-second wait would be worse. The mock is not spaced.
+**Window and backoff (D-063).** At most `VLM_MAX_RPM` calls to one provider start in any 60 seconds, retries included. A call that fits goes out at once; when the window is full it waits for the oldest call to leave it, but only up to 10 s, otherwise it fails at once. (The first design spaced every call 60 / `VLM_MAX_RPM` s apart; the real Gemini test showed that one question with two retries then booked slots 36 s ahead, and the next three questions were refused without being tried.) On 429 (too many requests) or a 5xx error it waits 2 s, then 4 s (or the provider's shorter Retry-After), then gives up with "The assistant is busy". It does not wait longer than 10 s anywhere, because a blind user is waiting in silence. Timeouts are not retried, since a second 20-second wait would be worse. The mock is not limited.
 
 ## Inputs, outputs, config
 
@@ -133,18 +133,18 @@ flowchart TD
 
 **Environment** (`.env.example`):
 
-| Variable                                 | Default                   | Meaning                                                                    |
-| ---------------------------------------- | ------------------------- | -------------------------------------------------------------------------- |
-| `VLM_PROVIDER`                           | `mock`                    | `gemini`, `claude`, `openai` or `mock`                                     |
-| `GEMINI_API_KEY` / `GEMINI_MODEL`        | – / `gemini-flash-latest` | Google AI Studio key; the alias follows Google's current Flash model       |
-| `ANTHROPIC_API_KEY` / `CLAUDE_MODEL`     | – / `claude-haiku-5-5`    | Claude key and model                                                       |
-| `OPENAI_COMPAT_URL` / `_KEY` / `_MODEL`  | –                         | Base URL (ends before `/chat/completions`), key, model that accepts images |
-| `ASK_MIN_SIMILARITY`                     | `0.24`                    | CLIP cutoff for picture-only evidence                                      |
-| `ASK_MIN_CONFIDENCE`                     | `0.5`                     | Below this the model's answer becomes "I'm not sure"                       |
-| `LIVE_MAX_AGE_SECONDS`                   | `120`                     | Oldest frame a live question may use                                       |
-| `VLM_TIMEOUT_MS`                         | `20000`                   | One AI call gives up after this                                            |
-| `VLM_MAX_RPM`                            | `5`                       | Calls per minute per provider (free-tier limit)                            |
-| `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL` | the real APIs             | Only changed by the smoke check (fake servers)                             |
+| Variable                                 | Default                | Meaning                                                                    |
+| ---------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
+| `VLM_PROVIDER`                           | `mock`                 | `gemini`, `claude`, `openai` or `mock`                                     |
+| `GEMINI_API_KEY` / `GEMINI_MODEL`        | – / `gemini-2.5-flash` | Google AI Studio key; a named stable model (D-063)                         |
+| `ANTHROPIC_API_KEY` / `CLAUDE_MODEL`     | – / `claude-haiku-5-5` | Claude key and model                                                       |
+| `OPENAI_COMPAT_URL` / `_KEY` / `_MODEL`  | –                      | Base URL (ends before `/chat/completions`), key, model that accepts images |
+| `ASK_MIN_SIMILARITY`                     | `0.24`                 | CLIP cutoff for picture-only evidence                                      |
+| `ASK_MIN_CONFIDENCE`                     | `0.5`                  | Below this the model's answer becomes "I'm not sure"                       |
+| `LIVE_MAX_AGE_SECONDS`                   | `120`                  | Oldest frame a live question may use                                       |
+| `VLM_TIMEOUT_MS`                         | `20000`                | One AI call gives up after this                                            |
+| `VLM_MAX_RPM`                            | `5`                    | Calls per minute per provider (free-tier limit)                            |
+| `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL` | the real APIs          | Only changed by the smoke check (fake servers)                             |
 
 ## Privacy
 
@@ -162,7 +162,16 @@ curl -s localhost:3000/api/ask -H 'content-type: application/json' \
 curl -s 'localhost:3000/api/qa?limit=5' | jq '.results[] | {question, answer, guard, provider}'
 ```
 
-The full check is `node scripts/smoke/phase6.js`, run by `make verify PHASE=6` (written in the Phase 6 final test).
+The full check is `node scripts/smoke/phase6.js [section …]`, run by `make verify PHASE=6`. The stream must be offline. It uploads four fixtures into one `smoke` session and deletes it at the end. Sections:
+
+- `tables`: the 35 time phrases, the 22 intents and the guardrail phrases, run directly against the modules (no HTTP).
+- `ask`: EN/FR questions on the fixtures with the mock (the right evidence frame for "exit sign", "sortie", "bus"), live questions with recent, old and no frames, "Is it safe to cross?" in both languages (the careless mock says "safe" and must be replaced), weak evidence (no AI call), bad requests.
+- `qa`: every answer is in `GET /api/qa` with all timing stages, feedback round trip, the `qa_answered` socket message.
+- `audio`: without `GEMINI_API_KEY` an audio question gives 503; wrong type 400, 3 MB 413; no audio file appears in the container.
+- `fakes`: a fake AI server on the Mac (`host.docker.internal:3999`) with the API recreated as `openai`, `claude` and `gemini`: the request format of each, 429 → 429 → answer (about 6 s of backoff), 429 forever → "busy", 400 not retried, prose, fenced "cross safely", low confidence, unknown frame id, the audio path end to end, and call spacing. Recreates the API five times and restores the `.env` values at the end.
+- `browser`: the Assistant tab in headless Brave or Chrome: ask, evidence thumbnail, history row from `qa_answered`, 👍 saved, French weak question, and "Frame expired" after the frames are deleted.
+
+The final test planted 8 faults one at a time (a banned word removed, a time window changed, the similarity cutoff disabled, the banned-phrase step skipped, evidence ids not checked, no retries, the thumbnail fallback removed, `qa_answered` not sent); each one made the smoke check fail.
 
 ## Known limits
 
@@ -170,7 +179,7 @@ The full check is `node scripts/smoke/phase6.js`, run by `make verify PHASE=6` (
 - The time parser knows common phrases only; an unknown phrase means "no time window", so the question searches all stored frames.
 - "today" uses the API container's clock and time zone.
 - A live question uses frames up to 2 minutes old; if the user turned around without the sampler storing a new frame (dark or blurry view), the answer can describe the previous view. The label tells the model each frame's age.
-- Spacing is in memory: it restarts with the API, and it does not know about calls other programs make with the same key.
+- The call window is in memory: it restarts with the API, and it does not know about calls other programs make with the same key.
 
 ## Likely instructor questions
 

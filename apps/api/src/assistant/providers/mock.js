@@ -23,19 +23,15 @@ export const mockProvider = {
         best,
       );
     }
-    const text = best?.ocr_text?.trim();
-    if (text) {
-      return reply(fr ? `Le texte indique : ${text}` : `The text says: ${text}`, 0.8, best);
-    }
+    // Like a model describing a picture: the text read on it and the objects seen, whichever exist.
+    const text = best?.ocr_text?.trim().replace(/[.\s]+$/, ''); // no ".." when OCR ended on a dot
     const objects = [...new Set((best?.objects ?? []).map((o) => o.label))];
-    if (objects.length > 0) {
-      return reply(
-        fr ? `Je vois : ${objects.join(', ')}.` : `I can see: ${objects.join(', ')}.`,
-        0.7,
-        best,
-      );
-    }
-    return reply(fr ? 'Je ne suis pas sûr.' : "I'm not sure.", 0.2, null);
+    const parts = [];
+    if (text) parts.push(fr ? `Le texte indique : ${text}.` : `The text says: ${text}.`);
+    if (objects.length > 0)
+      parts.push(fr ? `Je vois : ${objects.join(', ')}.` : `I can see: ${objects.join(', ')}.`);
+    if (parts.length > 0) return reply(parts.join(' '), text ? 0.8 : 0.7, best);
+    return reply(fr ? 'Je ne suis pas certain.' : "I'm not sure.", 0.2, null);
   },
 };
 
