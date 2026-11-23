@@ -152,7 +152,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] 🟨 P6-T01 EN/FR time-window parser — verify: scripted phrases table (built, verify deferred to the P6 final test, D-060)
 - [ ] 🟨 P6-T02 Intent split (live vs memory) (built, verify deferred, D-060)
 - [ ] 🟨 P6-T03 Hybrid retrieval with similarity thresholds (built, verify deferred, D-060)
-- [ ] P6-T04 `VlmProvider` interface + mock provider
+- [ ] 🟨 P6-T04 `VlmProvider` interface + mock provider (built, verify deferred, D-060)
 - [ ] P6-T05 Gemini provider
 - [ ] P6-T06 Claude + OpenAI-compatible providers
 - [ ] P6-T07 Prompt + JSON output `{answer, confidence, evidence_frame_ids}`
