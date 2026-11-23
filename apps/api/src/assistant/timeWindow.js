@@ -65,7 +65,9 @@ const RULES = [
   },
   {
     lang: 'fr',
-    pattern: rx(String.raw`(?:dans|pendant|durant|au cours) (?:les|des) ${FR_NUMBER} ${LAST_FR} ${FR_UNIT}`),
+    pattern: rx(
+      String.raw`(?:dans|pendant|durant|au cours) (?:les|des) ${FR_NUMBER} ${LAST_FR} ${FR_UNIT}`,
+    ),
     window: (m, now) => lastWindow(now, count(m[1]) * unitMs(m[2])),
   },
   // "in the last minute" / "dans la dernière minute" (no number = one unit)
@@ -89,7 +91,9 @@ const RULES = [
   },
   {
     lang: 'fr',
-    pattern: rx(String.raw`[aà] l['’]instant|il y a un instant|il y a quelques secondes|juste maintenant`),
+    pattern: rx(
+      String.raw`[aà] l['’]instant|il y a un instant|il y a quelques secondes|juste maintenant`,
+    ),
     window: (_m, now) => lastWindow(now, 30 * SECOND),
   },
 
@@ -144,7 +148,11 @@ export function parseTimeWindow(question, lang, now) {
     const match = rule.pattern.exec(question);
     if (!match) continue;
     const { from, to } = rule.window(match, now);
-    const rest = (question.slice(0, match.index) + ' ' + question.slice(match.index + match[0].length))
+    const rest = (
+      question.slice(0, match.index) +
+      ' ' +
+      question.slice(match.index + match[0].length)
+    )
       .replace(/\s+/g, ' ')
       .trim();
     return { from, to, phrase: match[0], rest };

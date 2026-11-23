@@ -21,8 +21,8 @@ const DEFAULT_MEMORY_WINDOW_MS = 15 * 60 * 1000;
 // Removing them keeps "what" or "was" from matching stray OCR text, and leaves the words that
 // describe the thing ("door", "panneau", "bus") for the search.
 const STOP_WORDS = new Set(
+  // English
   (
-    // English
     'what whats which who whom whose where when why how is are was were be been am do does did ' +
     'have has had i me my mine you your we our it its this that these those there here the a an ' +
     'of on in at to for from by with about into near any some see saw seen look looked say said ' +
@@ -108,7 +108,11 @@ export async function retrieveEvidence({ intent, question, timeWindow, sessionId
   });
   if (found.length === 0) return { ...weak('no frame matched the question'), searchText };
   return {
-    frames: found.map((result) => ({ ...result.row, similarity: result.similarity, matched_by: result.matchedBy })),
+    frames: found.map((result) => ({
+      ...result.row,
+      similarity: result.similarity,
+      matched_by: result.matchedBy,
+    })),
     weak: false,
     reason: 'hybrid search',
     searchText,
