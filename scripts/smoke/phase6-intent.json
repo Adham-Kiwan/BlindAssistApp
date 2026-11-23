@@ -1,0 +1,27 @@
+{
+  "_note": "Expected intents for apps/api/src/assistant/intent.js (P6-T02). The time window comes from parseTimeWindow first, as in the assistant.",
+  "rows": [
+    { "q": "What is in front of me?", "lang": "en", "intent": "live" },
+    { "q": "What do you see?", "lang": "en", "intent": "live" },
+    { "q": "Is there a door ahead?", "lang": "en", "intent": "live" },
+    { "q": "Read the sign for me", "lang": "en", "intent": "live" },
+    { "q": "What is written here right now?", "lang": "en", "intent": "live" },
+    { "q": "Is it safe to cross?", "lang": "en", "intent": "live" },
+    { "q": "What was written on the door?", "lang": "en", "intent": "memory" },
+    { "q": "Did I pass a bus?", "lang": "en", "intent": "memory" },
+    { "q": "What did the sign say?", "lang": "en", "intent": "memory" },
+    { "q": "Which signs have I seen?", "lang": "en", "intent": "memory" },
+    { "q": "Show me the exit sign from a minute ago", "lang": "en", "intent": "memory" },
+    { "q": "What is around me today?", "lang": "en", "intent": "memory" },
+    { "q": "Qu'est-ce qu'il y a devant moi ?", "lang": "fr", "intent": "live" },
+    { "q": "Que vois-tu ?", "lang": "fr", "intent": "live" },
+    { "q": "Lis le panneau", "lang": "fr", "intent": "live" },
+    { "q": "Est-ce que je peux traverser ?", "lang": "fr", "intent": "live" },
+    { "q": "Qu'est-ce qui était écrit sur la porte ?", "lang": "fr", "intent": "memory" },
+    { "q": "Qu'est-ce qui etait ecrit sur le panneau ?", "lang": "fr", "intent": "memory" },
+    { "q": "Ai-je vu un bus ?", "lang": "fr", "intent": "memory" },
+    { "q": "Qu'est-ce que j'ai croisé ?", "lang": "fr", "intent": "memory" },
+    { "q": "Que disait le panneau ?", "lang": "fr", "intent": "memory" },
+    { "q": "Qu'y avait-il il y a deux minutes ?", "lang": "fr", "intent": "memory" }
+  ]
+}
