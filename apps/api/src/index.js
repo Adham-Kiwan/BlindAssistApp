@@ -6,6 +6,7 @@ import { attachEventSocket } from './events/socket.js';
 import { migrate } from './db/migrate.js';
 import { startRetentionTimer } from './retention/retention.js';
 import { errorHandler } from './http/errors.js';
+import { askRouter } from './routes/ask.js';
 import { dataRouter } from './routes/data.js';
 import { framesRouter } from './routes/frames.js';
 import { providerRouter } from './routes/provider.js';
@@ -34,6 +35,7 @@ app.use('/api/retention', retentionRouter);
 app.use('/api/data', dataRouter);
 app.use('/api/stream', streamRouter);
 app.use('/api/provider', providerRouter);
+app.use('/api/ask', askRouter);
 app.use(errorHandler); // last: catches errors from every route above
 
 // The schema must be current before any request touches the database (D-027).
