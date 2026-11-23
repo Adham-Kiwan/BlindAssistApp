@@ -500,6 +500,12 @@ function startFake() {
         res.end(JSON.stringify({ error: { message: 'fake error' } }));
         return;
       }
+      if (typeof step === 'object') {
+        // An error with a chosen body, e.g. Gemini's real quota error (D-064).
+        res.writeHead(step.status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(step.body));
+        return;
+      }
       // The model text may cite the first frame we were shown: "{FRAME}" is replaced by its id.
       const firstFrame = /Frame (\d+),/.exec(body)?.[1] ?? '0';
       const text = step.replaceAll('{FRAME}', firstFrame);
@@ -524,6 +530,35 @@ async function recreateApi(extraEnv) {
 }
 
 const GOOD = '{"answer":"The text says: EXIT","confidence":0.9,"evidence_frame_ids":[{FRAME}]}';
+
+/** The shape of Gemini's 429 when a quota is used up; `quotaId` says which one (D-064). */
+const geminiQuota = (quotaId, retryDelay) => ({
+  status: 429,
+  body: {
+    error: {
+      code: 429,
+      message: 'You exceeded your current quota. Please retry later.',
+      status: 'RESOURCE_EXHAUSTED',
+      details: [
+        {
+          '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+          violations: [
+            {
+              quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+              quotaId,
+            },
+          ],
+        },
+        ...(retryDelay
+          ? [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay }]
+          : []),
+      ],
+    },
+  },
+});
+// No retryDelay on purpose: then only the "daily → never retry" rule stops the retries.
+const DAILY = geminiQuota('GenerateRequestsPerDayPerProjectPerModel-FreeTier', null);
+const PER_MINUTE = geminiQuota('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '33s');
 
 async function sectionFakes(seeded) {
   console.log('== fake providers (backoff, formats, guardrails) ==');
@@ -702,6 +737,38 @@ async function sectionFakes(seeded) {
       'audio: recording sent to Gemini as inline audio/wav',
     );
     check((await audioFilesInContainer()) === 0, 'audio: nothing written to disk');
+
+    // Daily quota used up (D-064): one request, no retry, its own sentence and reason.
+    fake.requests = [];
+    fake.script = [DAILY];
+    r = await ask(question);
+    check(
+      r.entry.guard === 'daily_limit' &&
+        r.entry.answer === TEMPLATES.dailyLimit.en &&
+        fake.requests.length === 1,
+      `gemini: daily quota used up → "try again tomorrow", no retry (${r.entry.guard}, ${fake.requests.length} request)`,
+    );
+    r = await ask({ ...question, question: 'Ai-je vu une sortie ?', lang: 'fr' });
+    check(
+      r.entry.answer === TEMPLATES.dailyLimit.fr,
+      `gemini: daily quota in French ("${r.entry.answer}")`,
+    );
+    // Per-minute quota with retryDelay 33 s (in the body, no header): longer than 10 s → give up at once.
+    fake.requests = [];
+    fake.script = [PER_MINUTE];
+    r = await ask(question);
+    check(
+      r.entry.guard === 'provider_busy' && fake.requests.length === 1,
+      `gemini: per-minute 429 asking for 33 s → "busy" without waiting (${r.entry.guard}, ${fake.requests.length} request)`,
+    );
+    // Audio while the daily quota is used up → 503 that says so.
+    fake.script = [DAILY];
+    const dailyAudio = await api('POST', '/api/ask', audioForm());
+    const dailyBody = await dailyAudio.json();
+    check(
+      dailyAudio.status === 503 && /tomorrow/.test(dailyBody.error),
+      `audio: daily quota → 503 "${dailyBody.error}"`,
+    );
 
     // Window (D-063). Regression for the bug the real Gemini test found: retries used to push the
     // next question out. At 5 per minute: 503, 503, answer (3 calls), then a second question at

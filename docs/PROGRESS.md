@@ -29,12 +29,14 @@ Phase 6 (AI assistant backend) is complete and tagged `phase-6`: `POST /api/ask`
 ## Blockers / needs user
 
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
+- [ ] Decide before Phase 9 whether to set up **billing** on the Gemini project (free tier = 20 requests/day; billing raises limits and stops Google using testers' frames; add a budget alert). See D-064.
 - [ ] `GEMINI_API_KEY` is in `.env`, but **`VLM_PROVIDER` is still `mock`** there. For real answers set `VLM_PROVIDER=gemini` in `.env` and run `docker compose up -d --no-deps api` (verify recreates the API from `.env`, the smoke checks expect `mock`, so switch back before `make verify`).
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
 - [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
 
+- **Gemini free tier (D-064): gemini-2.5-flash allows 5 requests/min, 250K tokens/min, 20 requests/day** (resets at midnight Pacific ≈ 09:00 Beirut). The app uses 4/min. Keep `.env` on `mock` while building; every real by-eye check spends daily quota (a by-eye session used ~10). When the day's quota is gone the app says "Today's limit… try again tomorrow" (`guard = daily_limit`). Decide on billing before Phase 9 (the evaluation needs ~100–150 real answers).
 - Assistant (Phase 6, D-060…D-063): `node scripts/smoke/phase6.js [tables ask qa audio fakes browser]` needs the stream offline and the API on `mock`; `fakes` starts a fake AI server on port 3999 and recreates the API 5 times (restores `.env` at the end). Real Gemini (`gemini-2.5-flash`) answered in 1.3–3.2 s; the `gemini-flash-latest` alias was overloaded (503). The rate limit is a 60 s window of `VLM_MAX_RPM` (5) calls including retries. To use real answers while testing by hand: `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` (shell value wins over `.env`). In the by-eye test Gemini's reply to "Is it safe to cross?" contained banned wording and the guardrail replaced it, so keep the filter when tuning the prompt. The phone needs Metro: `cd apps/mobile && npx expo start --dev-client`, then in the dev launcher enter `http://<LAN_IP>:8081` if it does not find the server.
 
 - Settings (P5-T07, D-059): `node scripts/smoke/phase5.js` now ends by pressing Delete all, so it **erases the dev DB** even when run alone. Retention and eco mode changed on the page stay in the API's memory until it restarts, so `verify_phase_2` recreates the API first: a 1-minute limit left from a by-eye check made the Phase 2 and 3 checks fail (14 FAILs). The smoke check recreates the API with `ECO_MODE=true` to test it; `docker compose restart` would keep the old environment.

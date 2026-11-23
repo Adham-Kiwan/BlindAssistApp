@@ -43,6 +43,7 @@ export const askAudioFieldsSchema = z.object({
  *   low_confidence  the model was unsure: replaced by "I'm not sure"
  *   no_evidence     the model named no frame we gave it, or its reply was not valid JSON
  *   provider_busy   the AI service kept refusing (rate limit) or failed
+ *   daily_limit     the AI service's daily quota is used up (free tier, D-064)
  */
 export const guardReasonSchema = z.enum([
   'ok',
@@ -51,6 +52,7 @@ export const guardReasonSchema = z.enum([
   'low_confidence',
   'no_evidence',
   'provider_busy',
+  'daily_limit',
 ]);
 
 /** Who produced the answer: an AI provider, or `none` when no AI call was made. */

@@ -51,9 +51,11 @@ const envSchema = z.object({
   // Guardrails (P6-T08): an answer the model rates below this confidence becomes "I'm not sure".
   ASK_MIN_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.5),
   // Free-tier protection (P6-T11, D-063): each AI call gives up after this long, and at most
-  // VLM_MAX_RPM calls (retries included) start in any 60-second window.
+  // VLM_MAX_RPM calls (retries included) start in any 60-second window. The Gemini free tier allows
+  // 5 per minute (seen in AI Studio, D-064); 4 leaves one spare because Google's minute and ours
+  // need not line up.
   VLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
-  VLM_MAX_RPM: z.coerce.number().int().min(1).default(5),
+  VLM_MAX_RPM: z.coerce.number().int().min(1).default(4),
 });
 
 /** @typedef {z.infer<typeof envSchema>} Config */

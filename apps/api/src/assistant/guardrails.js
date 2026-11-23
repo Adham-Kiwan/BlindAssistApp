@@ -24,6 +24,10 @@ export const TEMPLATES = {
     en: 'The assistant is busy. Please try again in a moment.',
     fr: "L'assistant est occupé. Réessayez dans un instant.",
   },
+  dailyLimit: {
+    en: "Today's limit of the free AI plan is used up. Please try again tomorrow.",
+    fr: "La limite du jour du plan gratuit de l'IA est atteinte. Réessayez demain.",
+  },
 };
 
 // Banned phrases, matched on a simplified copy of the answer: lower case, accents removed, curly

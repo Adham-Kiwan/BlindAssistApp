@@ -99,12 +99,14 @@ export async function askQuestion({ question, lang, sessionId, at }) {
   } catch (error) {
     if (!(error instanceof ProviderHttpError)) throw error; // a bug, not a provider problem: 500
     console.error(`assistant: ${provider.name} failed (${error.message})`);
+    // A used-up daily quota gets its own sentence and reason (D-064): "try again in a moment" would
+    // be false until tomorrow.
     return finish(
       {
-        answer: TEMPLATES.busy[lang],
+        answer: (error.daily ? TEMPLATES.dailyLimit : TEMPLATES.busy)[lang],
         confidence: null,
         evidence_frame_ids: [],
-        guard: 'provider_busy',
+        guard: error.daily ? 'daily_limit' : 'provider_busy',
         provider: provider.name,
       },
       lap(),

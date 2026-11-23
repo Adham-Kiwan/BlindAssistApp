@@ -61,6 +61,7 @@ flowchart TD
   W -- no --> AB["abstained → 'I'm not sure'<br/>(no camera → 'camera is not sending images')"]
   W -- yes --> C[One AI call with spacing + retries]
   C -- "429/5xx after 2 retries,<br/>timeout, missing key" --> BUSY["provider_busy → 'The assistant is busy'"]
+  C -- "429 daily quota used up" --> DAY["daily_limit → 'Try again tomorrow'"]
   C -- reply --> J{Valid JSON shape?}
   J -- no --> NE1[no_evidence → 'I'm not sure']
   J -- yes --> B{Banned phrase?<br/>safe, sans danger, sûr…}
@@ -96,6 +97,7 @@ flowchart TD
 | `apps/api/src/assistant/providers/mock.js`            | Free, deterministic stand-in for tests                      | Describes the best frame's OCR text and objects, and is **careless on purpose**: it says "safe" so the guardrail check is real.   |
 | `apps/api/src/db/qaRepo.js`                           | SQL for `qa_log`                                            | Insert, list newest first, set feedback. Converts pg's bigint strings to numbers.                                                 |
 | `apps/api/migrations/005_qa_log_assistant.sql`        | Adds `intent` and `guard` to `qa_log`                       | So the history and the evaluation can say why each answer is what it is.                                                          |
+| `apps/api/migrations/006_qa_log_daily_limit.sql`      | Allows the guard reason `daily_limit`                       | Replaces the CHECK constraint from 005 (D-064).                                                                                   |
 | `packages/shared/src/assistant.js`                    | Zod schemas of the assistant                                | Ask body, model reply, Q&A entry, feedback. Used by the API and the dashboard.                                                    |
 | `scripts/smoke/phase6-time.json`                      | Expected time windows for 35 phrases                        | Checked by the final Phase 6 smoke test.                                                                                          |
 | `scripts/smoke/phase6-intent.json`                    | Expected intents for 22 questions                           | Same.                                                                                                                             |
@@ -121,6 +123,8 @@ flowchart TD
 
 **Window and backoff (D-063).** At most `VLM_MAX_RPM` calls to one provider start in any 60 seconds, retries included. A call that fits goes out at once; when the window is full it waits for the oldest call to leave it, but only up to 10 s, otherwise it fails at once. (The first design spaced every call 60 / `VLM_MAX_RPM` s apart; the real Gemini test showed that one question with two retries then booked slots 36 s ahead, and the next three questions were refused without being tried.) On 429 (too many requests) or a 5xx error it waits 2 s, then 4 s (or the provider's shorter Retry-After), then gives up with "The assistant is busy". It does not wait longer than 10 s anywhere, because a blind user is waiting in silence. Timeouts are not retried, since a second 20-second wait would be worse. The mock is not limited.
 
+**Daily quota (D-064).** Gemini's 429 reply names the quota that was hit (`"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"`). When it contains `PerDay`, `http.js` marks the error as daily: it is not retried (it cannot succeed before tomorrow), the user hears "Today's limit of the free AI plan is used up. Please try again tomorrow.", and the log says `guard = daily_limit`. Gemini also puts the wait in the body (`"retryDelay": "33s"`) instead of a Retry-After header, so `http.js` reads it there; a per-minute 429 asking for 33 s is longer than 10 s and gives "busy" at once.
+
 ## Inputs, outputs, config
 
 **`POST /api/ask`**
@@ -133,18 +137,18 @@ flowchart TD
 
 **Environment** (`.env.example`):
 
-| Variable                                 | Default                | Meaning                                                                    |
-| ---------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
-| `VLM_PROVIDER`                           | `mock`                 | `gemini`, `claude`, `openai` or `mock`                                     |
-| `GEMINI_API_KEY` / `GEMINI_MODEL`        | – / `gemini-2.5-flash` | Google AI Studio key; a named stable model (D-063)                         |
-| `ANTHROPIC_API_KEY` / `CLAUDE_MODEL`     | – / `claude-haiku-5-5` | Claude key and model                                                       |
-| `OPENAI_COMPAT_URL` / `_KEY` / `_MODEL`  | –                      | Base URL (ends before `/chat/completions`), key, model that accepts images |
-| `ASK_MIN_SIMILARITY`                     | `0.24`                 | CLIP cutoff for picture-only evidence                                      |
-| `ASK_MIN_CONFIDENCE`                     | `0.5`                  | Below this the model's answer becomes "I'm not sure"                       |
-| `LIVE_MAX_AGE_SECONDS`                   | `120`                  | Oldest frame a live question may use                                       |
-| `VLM_TIMEOUT_MS`                         | `20000`                | One AI call gives up after this                                            |
-| `VLM_MAX_RPM`                            | `5`                    | Calls per minute per provider (free-tier limit)                            |
-| `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL` | the real APIs          | Only changed by the smoke check (fake servers)                             |
+| Variable                                 | Default                | Meaning                                                                     |
+| ---------------------------------------- | ---------------------- | --------------------------------------------------------------------------- |
+| `VLM_PROVIDER`                           | `mock`                 | `gemini`, `claude`, `openai` or `mock`                                      |
+| `GEMINI_API_KEY` / `GEMINI_MODEL`        | – / `gemini-2.5-flash` | Google AI Studio key; a named stable model (D-063)                          |
+| `ANTHROPIC_API_KEY` / `CLAUDE_MODEL`     | – / `claude-haiku-5-5` | Claude key and model                                                        |
+| `OPENAI_COMPAT_URL` / `_KEY` / `_MODEL`  | –                      | Base URL (ends before `/chat/completions`), key, model that accepts images  |
+| `ASK_MIN_SIMILARITY`                     | `0.24`                 | CLIP cutoff for picture-only evidence                                       |
+| `ASK_MIN_CONFIDENCE`                     | `0.5`                  | Below this the model's answer becomes "I'm not sure"                        |
+| `LIVE_MAX_AGE_SECONDS`                   | `120`                  | Oldest frame a live question may use                                        |
+| `VLM_TIMEOUT_MS`                         | `20000`                | One AI call gives up after this                                             |
+| `VLM_MAX_RPM`                            | `4`                    | Calls per minute per provider, retries included (free tier allows 5, D-064) |
+| `GEMINI_BASE_URL` / `ANTHROPIC_BASE_URL` | the real APIs          | Only changed by the smoke check (fake servers)                              |
 
 ## Privacy
 
@@ -174,6 +178,8 @@ The full check is `node scripts/smoke/phase6.js [section …]`, run by `make ver
 The final test planted 8 faults one at a time (a banned word removed, a time window changed, the similarity cutoff disabled, the banned-phrase step skipped, evidence ids not checked, no retries, the thumbnail fallback removed, `qa_answered` not sent); each one made the smoke check fail.
 
 ## Known limits
+
+- **Gemini free tier on `gemini-2.5-flash` (seen in AI Studio, 2026-11-23): 5 requests per minute, 250,000 tokens per minute, 20 requests per day** (per model, resets at midnight Pacific time). One question ≈ 1 request and 1–3K tokens; an audio question = 2 requests. The daily 20 is the real limit: keep `VLM_PROVIDER=mock` while developing, and plan the Phase 9 evaluation around it (several days, safety prompts on the mock, or billing, D-064).
 
 - Language is what the client says (`lang`), not detected from the question.
 - The time parser knows common phrases only; an unknown phrase means "no time window", so the question searches all stored frames.

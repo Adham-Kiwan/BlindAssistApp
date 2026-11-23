@@ -11,12 +11,14 @@ export class ProviderHttpError extends Error {
   /**
    * @param {number} status  HTTP status, or 0 for a timeout / network failure
    * @param {string} message
-   * @param {number | null} retryAfterMs  from the Retry-After header, when the provider sends one
+   * @param {number | null} retryAfterMs  from the Retry-After header (or Gemini's retryDelay)
+   * @param {boolean} daily  true = the provider's DAILY quota is used up (D-064): retrying today is useless
    */
-  constructor(status, message, retryAfterMs = null) {
+  constructor(status, message, retryAfterMs = null, daily = false) {
     super(message);
     this.status = status;
     this.retryAfterMs = retryAfterMs;
+    this.daily = daily;
   }
 }
 
@@ -41,19 +43,29 @@ export async function postJson(url, headers, body) {
     throw new ProviderHttpError(0, `request failed: ${error.message}`);
   }
   if (!response.ok) {
-    // Keep only the start of the error body: enough to debug, never a huge page in the logs.
-    const text = (await response.text()).slice(0, 300);
+    const text = await response.text();
+    // Gemini names the quota that was hit in the 429 body, e.g.
+    // "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier". "PerDay" = the daily one.
+    const daily = response.status === 429 && /PerDay/i.test(text);
+    // Only the start of the body goes into the message: enough to debug, never a huge page in the logs.
     throw new ProviderHttpError(
       response.status,
-      `HTTP ${response.status}: ${text}`,
-      retryAfter(response),
+      `HTTP ${response.status}: ${text.slice(0, 300)}`,
+      retryAfter(response, text),
+      daily,
     );
   }
   return response.json();
 }
 
-/** Retry-After is either seconds ("5") or a date; only the seconds form is used by these APIs. */
-function retryAfter(response) {
-  const seconds = Number(response.headers.get('retry-after'));
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+/**
+ * How long the provider asks us to wait. The Retry-After header is either seconds ("5") or a date;
+ * only the seconds form is used by these APIs. Gemini sends no header but puts "retryDelay": "33s"
+ * in the body instead.
+ */
+function retryAfter(response, text) {
+  const header = Number(response.headers.get('retry-after'));
+  if (Number.isFinite(header) && header > 0) return header * 1000;
+  const delay = /"retryDelay":\s*"(\d+(?:\.\d+)?)s"/.exec(text);
+  return delay ? Number(delay[1]) * 1000 : null;
 }

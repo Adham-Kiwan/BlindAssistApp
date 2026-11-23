@@ -7,6 +7,7 @@ export const GUARD_LABELS = {
   low_confidence: 'replaced: AI was unsure',
   no_evidence: 'replaced: no frame cited',
   provider_busy: 'AI service busy',
+  daily_limit: 'daily AI limit used up',
 };
 
 /** "1.8 s" or "640 ms" for a duration in milliseconds. */

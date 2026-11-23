@@ -149,6 +149,7 @@ sequenceDiagram
 | `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                              | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.  |
 | `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                            | Stores the question _text_, never audio.                                   |
 | `apps/api/migrations/005_qa_log_assistant.sql`     | Adds `intent` and `guard` to `qa_log` (P6-T10)              | Why each answer is what it is; see `docs/services/assistant.md`.           |
+| `apps/api/migrations/006_qa_log_daily_limit.sql`   | Allows `guard = 'daily_limit'` (D-064)                      | The AI's daily quota was used up; see `docs/services/assistant.md`.        |
 | `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                            | `frame_id` becomes NULL when retention deletes the frame.                  |
 | `apps/api/src/config.js`                           | Reads and checks env variables with Zod                     | Bad config stops the API at startup with a clear message.                  |
 | `apps/api/src/db/pool.js`                          | The one `pg` connection pool                                | Reuses a few connections instead of reconnecting per query.                |

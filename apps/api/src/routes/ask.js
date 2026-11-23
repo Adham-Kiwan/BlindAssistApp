@@ -42,6 +42,11 @@ askRouter.post('/', upload.single('audio'), async (req, res) => {
     try {
       question = await transcribe(req.file.buffer, req.file.mimetype, fields.lang);
     } catch (error) {
+      if (error instanceof ProviderHttpError && error.daily)
+        throw new HttpError(
+          503,
+          "transcription failed: today's free Gemini limit is used up (try again tomorrow)",
+        );
       if (error instanceof ProviderHttpError)
         throw new HttpError(503, `transcription failed: ${error.message}`);
       throw error;

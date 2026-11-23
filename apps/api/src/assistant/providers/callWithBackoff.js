@@ -14,7 +14,8 @@ import { ProviderHttpError } from './http.js';
 //    provider's Retry-After when it is shorter than 10 s. The user is waiting for a spoken
 //    answer, so after that, or when the wait would be longer, give up: the assistant then says
 //    "the assistant is busy" (askQuestion.js). Timeouts and missing keys are not retried: a
-//    second 20-second wait, or the same missing key, would not help.
+//    second 20-second wait, or the same missing key, would not help. Neither is a used-up DAILY
+//    quota (D-064): it cannot come back before tomorrow.
 
 const WINDOW_MS = 60000;
 const BACKOFF_MS = [2000, 4000];
@@ -38,7 +39,9 @@ export async function callWithBackoff(name, call) {
       return await call();
     } catch (error) {
       const retryable =
-        error instanceof ProviderHttpError && (error.status === 429 || error.status >= 500);
+        error instanceof ProviderHttpError &&
+        !error.daily &&
+        (error.status === 429 || error.status >= 500);
       if (!retryable || attempt >= BACKOFF_MS.length) throw error;
       const wait = error.retryAfterMs ?? BACKOFF_MS[attempt];
       if (wait > MAX_WAIT_MS) throw error;
