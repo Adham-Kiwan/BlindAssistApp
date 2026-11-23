@@ -1,10 +1,12 @@
 import { performance } from 'node:perf_hooks';
 import { Router } from 'express';
 import multer from 'multer';
-import { askAudioFieldsSchema, askRequestSchema } from '@blindassist/shared';
+import { askAudioFieldsSchema, askRequestSchema, qaEntrySchema } from '@blindassist/shared';
 import { askQuestion } from '../assistant/askQuestion.js';
 import { ProviderHttpError } from '../assistant/providers/http.js';
 import { transcribe, transcriptionAvailable } from '../assistant/transcribe.js';
+import { insertQa } from '../db/qaRepo.js';
+import { events } from '../events/bus.js';
 import { HttpError } from '../http/errors.js';
 
 // POST /api/ask — ask the assistant (P6-T09).
@@ -62,5 +64,8 @@ askRouter.post('/', upload.single('audio'), async (req, res) => {
     const { total, ...stages } = result.latency_ms;
     result.latency_ms = { transcribe: transcribeMs, ...stages, total: total + transcribeMs };
   }
-  res.json(result);
+  // Every answer is logged (P6-T10), then announced so the dashboard history updates by itself.
+  const entry = qaEntrySchema.parse(await insertQa(result));
+  events.emit('qa_answered', entry);
+  res.json(entry);
 });

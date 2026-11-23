@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { qaEntrySchema } from './assistant.js';
 import { streamStatusSchema } from './stream.js';
 
 // Messages the API pushes over the WebSocket at /ws (P3-T05, D-039, D-043). Server → client only.
@@ -25,6 +26,12 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('frame_stored'),
     at: z.iso.datetime({ offset: true }),
     data: frameStoredSchema,
+  }),
+  z.object({
+    // The assistant answered a question (P6-T10): the same entry POST /api/ask returned.
+    type: z.literal('qa_answered'),
+    at: z.iso.datetime({ offset: true }),
+    data: qaEntrySchema,
   }),
 ]);
 

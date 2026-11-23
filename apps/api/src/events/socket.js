@@ -12,7 +12,7 @@ const HEARTBEAT_MS = 30000; // how often we check that each client is still ther
 /**
  * Wrap `data` in the { type, at, data } envelope and check it with the shared schema.
  * A wrong shape throws here, in the API, instead of confusing the dashboard later.
- * @param {'stream_status'|'frame_stored'} type
+ * @param {'stream_status'|'frame_stored'|'qa_answered'} type
  * @param {object} data
  */
 function message(type, data) {
@@ -42,6 +42,7 @@ export function attachEventSocket(server) {
   };
   events.on('stream_status', (status) => broadcast('stream_status', status));
   events.on('frame_stored', (frame) => broadcast('frame_stored', frame));
+  events.on('qa_answered', (entry) => broadcast('qa_answered', entry));
 
   wss.on('connection', (socket) => {
     socket.isAlive = true;
