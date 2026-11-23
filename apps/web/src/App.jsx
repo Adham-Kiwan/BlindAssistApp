@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLiveEvents } from './api/useLiveEvents.js';
 import { useSearch } from './api/useSearch.js';
+import AssistantPanel from './components/AssistantPanel.jsx';
 import LiveVideo from './components/LiveVideo.jsx';
 import Panel from './components/Panel.jsx';
 import SearchPanel from './components/SearchPanel.jsx';
@@ -13,6 +14,7 @@ import Timeline from './components/Timeline.jsx';
 const TABS = [
   { id: 'timeline', label: 'Timeline' },
   { id: 'search', label: 'Search' },
+  { id: 'assistant', label: 'Assistant' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -20,7 +22,7 @@ const TABS = [
 // connection while the tabs change. The right side shows the one selected tab.
 export default function App() {
   const [activeTab, setActiveTab] = useState('timeline');
-  const { connection, streamStatus, recentFrames, fps } = useLiveEvents();
+  const { connection, streamStatus, recentFrames, fps, latestQaId } = useLiveEvents();
   const search = useSearch(); // here so the form and its results survive a tab change (D-058)
   // Goes up when this page deletes frames. Deletes send no event, so the status panel needs this.
   const [dataVersion, setDataVersion] = useState(0);
@@ -65,6 +67,9 @@ export default function App() {
               connection={connection}
               latestFrameId={recentFrames[0]?.frame_id}
             />
+          )}
+          {activeTab === 'assistant' && (
+            <AssistantPanel connection={connection} latestQaId={latestQaId} />
           )}
           {activeTab === 'settings' && (
             <SettingsPanel

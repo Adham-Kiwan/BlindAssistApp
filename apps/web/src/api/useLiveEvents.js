@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { wsMessageSchema } from '@blindassist/shared';
 import { measuredFps, nextFpsSamples } from './liveStats.js';
 
-// The dashboard's live connection to the API (P5-T01, D-043, D-054). The API pushes two kinds of
-// message over /ws: `stream_status` (once on connect, then on every change) and `frame_stored`.
+// The dashboard's live connection to the API (P5-T01, D-043, D-054). The API pushes three kinds of
+// message over /ws: `stream_status` (once on connect, then on every change), `frame_stored`, and
+// `qa_answered` (P6-T10: the assistant answered a question).
 
 const RECENT_FRAMES_KEPT = 100; // enough for a screen of rows; the page must not grow forever
 const FIRST_RETRY_MS = 2000;
@@ -32,14 +33,17 @@ function parseMessage(text) {
  *   streamStatus: import('@blindassist/shared').StreamStatus | null,
  *   recentFrames: (import('@blindassist/shared').FrameStored & { stored_at: string })[],
  *   fps: number | null,
+ *   latestQaId: number | undefined,
  * }} recentFrames is newest first; `stored_at` is when the API announced the frame. Frames sent while
  * the socket was down are not replayed (D-043). `fps` is measured, null until two frames arrived.
+ * `latestQaId` = id of the newest answer announced since the page opened (the history reloads on it).
  */
 export function useLiveEvents() {
   const [connection, setConnection] = useState('connecting');
   const [streamStatus, setStreamStatus] = useState(null);
   const [recentFrames, setRecentFrames] = useState([]);
   const [fpsSamples, setFpsSamples] = useState([]);
+  const [latestQaId, setLatestQaId] = useState(undefined);
 
   useEffect(() => {
     let socket;
@@ -64,6 +68,7 @@ export function useLiveEvents() {
           // The function form always starts from the latest list, so a burst of frames loses none.
           setRecentFrames((frames) => [frame, ...frames].slice(0, RECENT_FRAMES_KEPT));
         }
+        if (message?.type === 'qa_answered') setLatestQaId(message.data.id);
       };
       // A failed attempt also ends in `close`, so this one place handles drops and refused retries.
       socket.onclose = () => {
@@ -83,5 +88,5 @@ export function useLiveEvents() {
     };
   }, []);
 
-  return { connection, streamStatus, recentFrames, fps: measuredFps(fpsSamples) };
+  return { connection, streamStatus, recentFrames, fps: measuredFps(fpsSamples), latestQaId };
 }
