@@ -26,7 +26,7 @@ Phase 5 (web dashboard) is complete and tagged `phase-5`: the live video, status
 
 Phase 6 is built task by task and verified once at the end (D-060): 🟨 = built and committed, not verified yet.
 
-1. P6-T04 VlmProvider interface + mock (read Phase 6 in `docs/PLAN.md` and D-060 first).
+1. P6-T07 prompt + JSON output (read Phase 6 in `docs/PLAN.md` and D-060 first).
 
 ## Blockers / needs user
 
@@ -154,7 +154,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] 🟨 P6-T03 Hybrid retrieval with similarity thresholds (built, verify deferred, D-060)
 - [ ] 🟨 P6-T04 `VlmProvider` interface + mock provider (built, verify deferred, D-060)
 - [ ] 🟨 P6-T05 Gemini provider (built, verify deferred, D-060; real-key check in the final test)
-- [ ] P6-T06 Claude + OpenAI-compatible providers
+- [ ] 🟨 P6-T06 Claude + OpenAI-compatible providers (built, verify deferred, D-060; checked against fake servers in the final test)
 - [ ] P6-T07 Prompt + JSON output `{answer, confidence, evidence_frame_ids}`
 - [ ] P6-T08 Guardrails: abstain on weak evidence, EN/FR banned-phrase filter, "I'm not sure" template
 - [ ] P6-T09 `POST /api/ask` + audio→Gemini transcription fallback
