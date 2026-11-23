@@ -526,3 +526,17 @@ p {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.ask-result {
+  grid-column: 1 / -1;
+}
+
+.qa-history {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ask-box h3,
+.ask-box .setting-note {
+  grid-column: 1 / -1;
+}

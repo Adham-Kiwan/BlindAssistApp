@@ -1,3 +1,4 @@
+import AskBox from './AskBox.jsx';
 import Panel from './Panel.jsx';
 import QaHistory from './QaHistory.jsx';
 
@@ -8,6 +9,7 @@ import QaHistory from './QaHistory.jsx';
 export default function AssistantPanel({ connection, latestQaId }) {
   return (
     <Panel title="Assistant">
+      <AskBox online={connection === 'connected'} />
       <QaHistory connection={connection} latestQaId={latestQaId} />
     </Panel>
   );

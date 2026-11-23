@@ -20,13 +20,13 @@
 
 ## Current focus
 
-Phase 5 (web dashboard) is complete and tagged `phase-5`: the live video, status panel, timeline, search and settings work at http://localhost:5173. Phase 6 (AI assistant backend) is next. P5-T06 and P5-T08 are now P6-T13 and P6-T14, at the end of Phase 6 (D-053).
+Phase 6 (AI assistant backend): all 14 tasks are **built and committed but not verified yet** (🟨, D-060). Next is the single Phase 6 final test. Assistant code: `apps/api/src/assistant/`, doc: `docs/services/assistant.md`, decisions D-060…D-062.
 
 ## Next up (in order)
 
 Phase 6 is built task by task and verified once at the end (D-060): 🟨 = built and committed, not verified yet.
 
-1. P6-T14 dashboard question box (read Phase 6 in `docs/PLAN.md` and D-060 first).
+1. **P6 final test** (D-060): write `scripts/smoke/phase6.js` + `verify_phase_6`, run it with the mock, planted faults, headless-Brave dashboard check, real Gemini (needs `GEMINI_API_KEY`), API load check, `make verify PHASE=6`, by-eye check with the iPhone; then tick P6-T01…T14, tag `phase-6`. Plan: `/Users/adham-kiwan/.claude/plans/create-a-plan-to-cheerful-gizmo-of-445ce748-1d90-44c7-a2cd-beb88696a047.md` → "Final full test".
 
 ## Blockers / needs user
 
@@ -162,7 +162,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] 🟨 P6-T11 Rate-limit/backoff for free-tier limits (built, verify deferred, D-060)
 - [ ] 🟨 P6-T12 Docs: `docs/services/assistant.md`, DEFENSE Q&A (written, verify deferred, D-060)
 - [ ] 🟨 P6-T13 Dashboard: Q&A history with evidence frames + 👍/👎 feedback (was P5-T06, D-053). Frames can be gone after retention, so a missing evidence frame must not break the view (built, verify deferred, D-060)
-- [ ] P6-T14 Dashboard: text-question box that calls the assistant (was P5-T08, D-053)
+- [ ] 🟨 P6-T14 Dashboard: text-question box that calls the assistant (was P5-T08, D-053) (built, verify deferred, D-060)
       (verify: smoke script with mock provider; "Is it safe to cross?" never says safe)
 
 ## Phase 7 — Mobile voice experience
