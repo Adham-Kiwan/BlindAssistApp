@@ -49,7 +49,7 @@ export class AskError extends Error {
 }
 
 /** Turn an HTTP status into a kind. */
-function kindForStatus(status) {
+export function kindForStatus(status) {
   if (status === 422) return 'not_understood';
   if (status === 503) return 'no_audio_fallback';
   if (status === 429) return 'busy';
