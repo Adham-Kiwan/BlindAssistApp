@@ -31,7 +31,7 @@ Every fixed value in the app, and the file to open to change it.
 | Connection counted lost  | Not `connected` for 8 s, or `failed`                                      | `apps/mobile/src/publisher.js`    |
 | Waits between tries      | 2, 4, 8, then 10 s; back to 2 s after a success                           | `apps/mobile/src/publisher.js`    |
 | Saved settings           | Address, user, password, as one JSON value in the iOS Keychain            | `apps/mobile/src/settings.js`     |
-| Keep-awake               | Only while streaming                                                      | `apps/mobile/src/StreamScreen.js` |
+| Keep-awake               | Only while streaming                                                      | `apps/mobile/src/useStreaming.js` |
 
 ## From tap to stored frame
 
@@ -70,7 +70,7 @@ What happens when Start is tapped. `publisher.js` repeats the connection part wh
 
 ```mermaid
 sequenceDiagram
-  participant App as StreamScreen + publisher.js
+  participant App as MainScreen (useStreaming) + publisher.js
   participant Whip as src/whip.js
   participant RTC as react-native-webrtc
   participant M as MediaMTX
@@ -115,7 +115,8 @@ stateDiagram-v2
 | ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/mobile/index.js`              | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                                                                                                                             |
 | `apps/mobile/App.js`                | Chooses the screen                 | Reads the saved settings, then shows Settings (nothing saved, or editing) or the stream screen. Plain state, no navigation library (D-051).                                                                                                                                                             |
-| `apps/mobile/src/StreamScreen.js`   | Main screen                        | Very large status text and Start/Stop. Keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. No preview on purpose (D-051).                                                                                                                 |
+| `apps/mobile/src/MainScreen.js`     | Main screen                        | One huge Talk button (fills the free height), the camera status above it, small Start/Stop camera and Settings buttons below (P7-T01, D-066). No preview on purpose (D-051).                                                                                                                            |
+| `apps/mobile/src/useStreaming.js`   | Camera stream as a hook            | Starts/stops the publisher, keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. Moved out of the old StreamScreen in P7-T01.                                                                                                              |
 | `apps/mobile/src/SettingsScreen.js` | Settings screen                    | Three fields, shows the first validation error, Save.                                                                                                                                                                                                                                                   |
 | `apps/mobile/src/settings.js`       | Saves the settings                 | One JSON value in the iOS Keychain, checked with Zod on save and on load. Damaged data counts as "not set up".                                                                                                                                                                                          |
 | `apps/mobile/src/publisher.js`      | Keeps the video flowing            | The reconnect loop, the pause in the background, and the handling of a Stop that arrives mid-try. No React in it.                                                                                                                                                                                       |

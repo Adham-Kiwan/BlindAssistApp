@@ -43,6 +43,21 @@
           "cameraPermission": "BlindAssist uses the camera to see what is around you so it can answer your questions.",
           "microphonePermission": "BlindAssist uses the microphone to hear the questions you ask out loud."
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "BlindAssist uses the microphone to hear the questions you ask out loud.",
+          "speechRecognitionPermission": "BlindAssist turns your spoken question into text on this iPhone."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "BlindAssist uses the microphone to hear the questions you ask out loud.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
       ]
     ]
   }

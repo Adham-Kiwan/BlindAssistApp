@@ -13,7 +13,7 @@
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ✅     |
 | 5     | Web dashboard                                       | ✅     |
 | 6     | AI assistant backend                                | ✅     |
-| 7     | Mobile voice experience                             | ⬜     |
+| 7     | Mobile voice experience                             | 🟨     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
 | 9     | Evaluation & test results                           | ⬜     |
 | 10    | Docs, presentation, demo                            | ⬜     |
@@ -24,7 +24,7 @@ Phase 6 (AI assistant backend) is complete and tagged `phase-6`: `POST /api/ask`
 
 ## Next up (in order)
 
-1. P7-T01 huge tap-to-talk button (read Phase 7 in `docs/PLAN.md` first; the phone calls `POST /api/ask` from `docs/services/assistant.md`).
+1. P7-T01 huge tap-to-talk button, then P7-T02…T10 in order, then the P7 final test (D-065: build all, test once; design in D-066).
 
 ## Blockers / needs user
 
@@ -171,7 +171,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 7 — Mobile voice experience
 
-- [ ] P7-T01 Huge tap-to-talk button
+- [ ] 🟨 P7-T01 Huge tap-to-talk button (built, verify deferred — D-065)
 - [ ] P7-T02 `expo-speech-recognition` en-US/fr-FR + missing-language fallback
 - [ ] P7-T03 EN/FR toggle
 - [ ] P7-T04 `expo-speech` TTS (stop on new tap)

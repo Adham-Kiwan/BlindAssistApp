@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import SettingsScreen from './src/SettingsScreen';
 import { loadSettings } from './src/settings';
-import StreamScreen from './src/StreamScreen';
+import MainScreen from './src/MainScreen';
 
 // Two screens, switched with plain state (D-051): the app is too small to need a navigation library.
 export default function App() {
@@ -31,7 +31,7 @@ export default function App() {
           onCancel={settings ? () => setEditing(false) : undefined}
         />
       ) : (
-        <StreamScreen settings={settings} onOpenSettings={() => setEditing(true)} />
+        <MainScreen settings={settings} onOpenSettings={() => setEditing(true)} />
       )}
       <StatusBar style="auto" />
     </>

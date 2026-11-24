@@ -319,7 +319,7 @@ verify_phase_4() {
   check_file apps/mobile/src/whip.js
   check_file scripts/smoke/phase4-stream.js
   # P4-T05: the app shell and the guided device check (needs a person, so not run here).
-  for f in settings.js camera.js publisher.js SettingsScreen.js StreamScreen.js; do check_file "apps/mobile/src/$f"; done
+  for f in settings.js camera.js publisher.js SettingsScreen.js MainScreen.js useStreaming.js; do check_file "apps/mobile/src/$f"; done
   check_file scripts/smoke/phase4-reconnect.js
 
   # P4-T07: the setup guide has its sections and every path it names still exists
