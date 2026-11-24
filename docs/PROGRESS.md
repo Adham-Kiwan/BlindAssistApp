@@ -20,14 +20,17 @@
 
 ## Current focus
 
-Phase 6 (AI assistant backend) is complete and tagged `phase-6`: `POST /api/ask` answers EN/FR questions from the camera's frames with one AI call, guardrails in code, `qa_log`, and the dashboard's Assistant tab. Verified in one final test (D-060, D-063). Phase 7 (mobile voice experience) is next.
+Phase 7 (mobile voice experience) is **built and its scripted checks pass**: tap to talk, on-device speech-to-text with a recording fallback, spoken EN/FR answers, cues + haptics, VoiceOver, answer card, spoken errors, alert listener (D-065…D-067). `make verify PHASE=7` 931 PASS / 0 FAIL, 9 planted faults caught. **Not ticked yet:** the by-ear check on the iPhone (the "verified by" of Phase 7 is the full loop on the phone, EN and FR).
 
 ## Next up (in order)
 
-1. P7-T01 huge tap-to-talk button, then P7-T02…T10 in order, then the P7 final test (D-065: build all, test once; design in D-066).
+1. P7 by-ear check on the iPhone (needs the user): `docs/MOBILE_SETUP.md` → section 5 → "Voice", steps 1–5, with `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` for real answers (~10 of the 20 daily requests); plus one pass with VoiceOver on and the largest text size, and one fallback run with a dictation language removed (Settings → General → Keyboard → Keyboards: delete French, ask in French). The D-067 rule is confirmed only if that fallback run says "dictation is not on this phone" and still answers.
+2. Then tick P7-T01…T10 ✅, tag `phase-7`, push `main` + tag. Fixes found by the check get `P7-fix:` commits.
+3. Then P8-T01 (read Phase 8 in `docs/PLAN.md`; alerts reuse the `alert` socket type and `cues.js`'s alert cue).
 
 ## Blockers / needs user
 
+- [ ] **P7 by-ear check on the iPhone** (see Next up 1). The app with the voice libraries was built and installed on the iPhone in session 26 (check the SESSION_LOG entry for the result).
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Decide before Phase 9 whether to set up **billing** on the Gemini project (free tier = 20 requests/day; billing raises limits and stops Google using testers' frames; add a budget alert). See D-064.
 - [ ] `GEMINI_API_KEY` is in `.env`, but **`VLM_PROVIDER` is still `mock`** there. For real answers set `VLM_PROVIDER=gemini` in `.env` and run `docker compose up -d --no-deps api` (verify recreates the API from `.env`, the smoke checks expect `mock`, so switch back before `make verify`).
@@ -36,7 +39,7 @@ Phase 6 (AI assistant backend) is complete and tagged `phase-6`: `POST /api/ask`
 
 ## Notes for the next session
 
-- **First thing next session:** run `make up`, then `make verify PHASE=6`. The run after the D-064 change (daily limit, `VLM_MAX_RPM` 4, migration 006) was stopped by the user at Phase 3 (356 PASS, 0 FAIL so far); `node scripts/smoke/phase6.js` had passed in full on that code. Everything was shut down (`docker compose down`, Metro stopped).
+- **Phase 7 voice (D-065…D-067):** `node scripts/smoke/phase7.js [config strings client alerts]` needs the API on `mock` and the stream offline (~10 s). It imports the phone's own `askClient.js`, `alerts.js`, `errorMessages.js`, `labels.js` (no React Native imports in them on purpose; Node prints a harmless "module type" warning). Memory questions must name what is on the sign ("Did I see an exit sign?"): a vague one correctly abstains. `expo-audio` lists `expo-asset` as a `*` peer: keep `expo-asset` pinned with `npx expo install expo-asset`, or npm takes a newer major and the iOS bundle fails ("Unable to resolve expo/internal/bundle-origin"). `npx expo export --platform ios --output-dir <tmp>` checks the bundle without the phone. Cue sounds: `scripts/make-sounds.sh`. Test alert: `curl -X POST http://localhost:3000/api/alerts/test`.
 - **Gemini free tier (D-064): gemini-2.5-flash allows 5 requests/min, 250K tokens/min, 20 requests/day** (resets at midnight Pacific ≈ 09:00 Beirut). The app uses 4/min. Keep `.env` on `mock` while building; every real by-eye check spends daily quota (a by-eye session used ~10). When the day's quota is gone the app says "Today's limit… try again tomorrow" (`guard = daily_limit`). Decide on billing before Phase 9 (the evaluation needs ~100–150 real answers).
 - Assistant (Phase 6, D-060…D-063): `node scripts/smoke/phase6.js [tables ask qa audio fakes browser]` needs the stream offline and the API on `mock`; `fakes` starts a fake AI server on port 3999 and recreates the API 5 times (restores `.env` at the end). Real Gemini (`gemini-2.5-flash`) answered in 1.3–3.2 s; the `gemini-flash-latest` alias was overloaded (503). The rate limit is a 60 s window of `VLM_MAX_RPM` (5) calls including retries. To use real answers while testing by hand: `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` (shell value wins over `.env`). In the by-eye test Gemini's reply to "Is it safe to cross?" contained banned wording and the guardrail replaced it, so keep the filter when tuning the prompt. The phone needs Metro: `cd apps/mobile && npx expo start --dev-client`, then in the dev launcher enter `http://<LAN_IP>:8081` if it does not find the server.
 
