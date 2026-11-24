@@ -32,7 +32,7 @@ export const LABELS = {
     guard: {
       ok: '',
       abstained: 'Not enough recent pictures to answer.',
-      banned_phrase: 'The AI’s wording was replaced by the safety rule.',
+      banned_phrase: 'The AI’s wording was replaced by a fixed answer.',
       low_confidence: 'The AI was not sure.',
       no_evidence: 'The AI did not point to a picture.',
       provider_busy: 'The AI service was busy.',
@@ -72,8 +72,8 @@ export const LABELS = {
     guard: {
       ok: '',
       abstained: 'Pas assez d’images récentes pour répondre.',
-      banned_phrase: 'La formulation de l’IA a été remplacée par la règle de sécurité.',
-      low_confidence: 'L’IA n’était pas sûre.',
+      banned_phrase: 'La formulation de l’IA a été remplacée par une réponse fixe.',
+      low_confidence: 'L’IA avait un doute.',
       no_evidence: 'L’IA n’a désigné aucune image.',
       provider_busy: 'Le service d’IA était occupé.',
       daily_limit: 'La limite quotidienne de l’IA est atteinte.',

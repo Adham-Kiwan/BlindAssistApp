@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 
 import { AskError, createAskClient } from './askClient';
 import { cue } from './cues';
+import { errorMessage } from './errorMessages';
 import { finishListening, listenOnce } from './listen';
 import { speak, stopSpeaking } from './speak';
 import { deleteRecording, useFallbackRecorder } from './useFallbackRecorder';
@@ -38,13 +39,18 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
     setPhase(next);
   }
 
-  /** A question that got no answer: show why, then back to idle. */
-  function fail(kind, question = '') {
-    if (kind !== 'aborted') {
-      cue('error');
-      setLast({ question, answer: kind, isError: true });
-    }
-    enter('idle');
+  /**
+   * A question that got no answer (P7-T08): error cue, then the reason is shown AND spoken, then
+   * back to idle. While it speaks, a tap interrupts it like any answer.
+   */
+  async function fail(kind, question = '') {
+    if (kind === 'aborted') return enter('idle'); // we cancelled it ourselves: nothing to say
+    const message = errorMessage(kind, lang);
+    setLast({ question, answer: message, isError: true });
+    enter('speaking');
+    await cue('error');
+    if (phaseRef.current === 'speaking') await speak(message, lang);
+    if (phaseRef.current === 'speaking') enter('idle');
   }
 
   /**
@@ -58,6 +64,8 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
     const heard = await listenOnce(lang);
     if (!('error' in heard) || heard.error !== 'language_missing') return heard;
     listenModeRef.current = 'record';
+    // Say why there is a second beep, so the user knows to ask again (D-066).
+    await speak(errorMessage('language_missing', lang), lang);
     await cue('listen');
     const audioUri = await recorder.record();
     return audioUri ? { audioUri } : { error: 'no_speech' };
