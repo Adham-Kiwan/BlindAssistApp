@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 
 import { AskError, createAskClient } from './askClient';
 import { finishListening, listenOnce } from './listen';
+import { speak, stopSpeaking } from './speak';
 import { deleteRecording, useFallbackRecorder } from './useFallbackRecorder';
 
 /**
@@ -82,7 +83,10 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
       guard: reply.guard,
       isError: false,
     });
-    enter('idle');
+    enter('speaking');
+    await speak(reply.answer, reply.lang);
+    // A tap during the answer has already moved on to 'listening'; only finish if nothing did.
+    if (phaseRef.current === 'speaking') enter('idle');
   }
 
   function onTalkPress() {
@@ -94,6 +98,9 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
         else recorder.finish();
         return;
       case 'thinking': // the answer is on its way
+        return;
+      case 'speaking': // interrupt the answer and listen to a new question
+        stopSpeaking().then(ask);
         return;
       default:
         ask();

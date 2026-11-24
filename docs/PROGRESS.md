@@ -174,7 +174,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] 🟨 P7-T01 Huge tap-to-talk button (built, verify deferred — D-065)
 - [ ] 🟨 P7-T02 `expo-speech-recognition` en-US/fr-FR + missing-language fallback (built, verify deferred — D-065)
 - [ ] 🟨 P7-T03 EN/FR toggle (built, verify deferred — D-065)
-- [ ] P7-T04 `expo-speech` TTS (stop on new tap)
+- [ ] 🟨 P7-T04 `expo-speech` TTS (stop on new tap) (built, verify deferred — D-065)
 - [ ] P7-T05 Haptics + audio cues
 - [ ] P7-T06 VoiceOver labels, large text
 - [ ] P7-T07 On-screen answer + evidence thumbnail

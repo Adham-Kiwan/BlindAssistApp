@@ -95,6 +95,13 @@ export async function listenOnce(lang) {
       interimResults: true, // keeps `heard` up to date, so a second tap can finish early
       addsPunctuation: true,
       maxAlternatives: 1,
+      // iOS audio: record + play in one session, and play through the loudspeaker. Without
+      // defaultToSpeaker the spoken answer after a question would come out of the quiet earpiece.
+      iosCategory: {
+        category: 'playAndRecord',
+        categoryOptions: ['defaultToSpeaker', 'allowBluetooth'],
+        mode: 'default',
+      },
     });
   });
 }
