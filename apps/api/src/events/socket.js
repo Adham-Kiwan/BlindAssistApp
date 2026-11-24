@@ -43,6 +43,7 @@ export function attachEventSocket(server) {
   events.on('stream_status', (status) => broadcast('stream_status', status));
   events.on('frame_stored', (frame) => broadcast('frame_stored', frame));
   events.on('qa_answered', (entry) => broadcast('qa_answered', entry));
+  events.on('alert', (alert) => broadcast('alert', alert)); // P7-T09: spoken by the phone
 
   wss.on('connection', (socket) => {
     socket.isAlive = true;

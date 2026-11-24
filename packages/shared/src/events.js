@@ -15,6 +15,20 @@ export const frameStoredSchema = z.object({
   thumb_url: z.string(), // same URL GET /api/frames/:id returns
 });
 
+/**
+ * A spoken warning for the phone (P7-T09, D-066). Phase 8 sends real ones (CLIP zero-shot on the
+ * stored frames); `test` comes from POST /api/alerts/test so the phone's path can be checked first.
+ * Both sentences are sent and the phone picks the user's language. Wording is always hedged
+ * ("There may be…") and never says "safe": the API checks it with the assistant's banned-phrase
+ * filter before sending.
+ */
+export const alertSchema = z.object({
+  kind: z.enum(['test', 'closed_door', 'stairs', 'obstacle']),
+  message_en: z.string().min(1).max(200),
+  message_fr: z.string().min(1).max(200),
+  frame_id: z.number().int().positive().nullable(), // the frame it was seen in; null for `test`
+});
+
 /** One WebSocket message. `at` = when the API sent it. */
 export const wsMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -33,7 +47,13 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
     at: z.iso.datetime({ offset: true }),
     data: qaEntrySchema,
   }),
+  z.object({
+    type: z.literal('alert'),
+    at: z.iso.datetime({ offset: true }),
+    data: alertSchema,
+  }),
 ]);
 
 /** @typedef {z.infer<typeof frameStoredSchema>} FrameStored */
+/** @typedef {z.infer<typeof alertSchema>} Alert */
 /** @typedef {z.infer<typeof wsMessageSchema>} WsMessage */

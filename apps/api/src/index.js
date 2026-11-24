@@ -11,6 +11,7 @@ import { dataRouter } from './routes/data.js';
 import { framesRouter } from './routes/frames.js';
 import { providerRouter } from './routes/provider.js';
 import { qaRouter } from './routes/qa.js';
+import { alertsRouter } from './routes/alerts.js';
 import { retentionRouter } from './routes/retention.js';
 import { searchRouter } from './routes/search.js';
 import { sessionsRouter } from './routes/sessions.js';
@@ -38,6 +39,7 @@ app.use('/api/stream', streamRouter);
 app.use('/api/provider', providerRouter);
 app.use('/api/ask', askRouter);
 app.use('/api/qa', qaRouter);
+app.use('/api/alerts', alertsRouter);
 app.use(errorHandler); // last: catches errors from every route above
 
 // The schema must be current before any request touches the database (D-027).

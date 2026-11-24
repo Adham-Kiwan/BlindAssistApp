@@ -3,11 +3,14 @@
 //   idle ──tap──▶ listening ──question heard──▶ thinking ──answer──▶ speaking ──done──▶ idle
 //                    │ tap = finish early            (taps ignored)       │ tap = stop speech
 //                    ▼                                                    ▼       and listen again
-//              nothing heard / error ──▶ idle (error spoken)            listening
+//              nothing heard / error ──▶ speaking (error)               listening
 //
+// Alerts from the Mac (P7-T09) are spoken from idle or speaking; while the user is asking
+// (listening / thinking) the newest one waits and is spoken when the phone is idle again.
 // The screen only draws `phase` and `last`; everything that happens lives here.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { connectAlerts } from './alerts';
 import { AskError, createAskClient } from './askClient';
 import { cue } from './cues';
 import { errorMessage } from './errorMessages';
@@ -32,25 +35,64 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
   // While listening: is it the phone's speech-to-text or the recording fallback? A second tap has
   // to stop the right one.
   const listenModeRef = useRef(/** @type {'stt' | 'record'} */ ('stt'));
+  // Every sentence gets a number. When it ends, it only returns the screen to idle if no newer
+  // sentence (or tap) has taken over in the meantime.
+  const sentenceRef = useRef(0);
+  const pendingAlertRef = useRef(/** @type {import('./alerts').Alert | null} */ (null));
+  // The alert listener lives as long as the screen; it reads the current language through a ref.
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const recorder = useFallbackRecorder();
 
   function enter(next) {
     phaseRef.current = next;
     setPhase(next);
+    if (next === 'idle' && pendingAlertRef.current) {
+      const alert = pendingAlertRef.current;
+      pendingAlertRef.current = null;
+      setTimeout(() => sayAlert(alert), 0); // after this render, not inside it
+    }
   }
 
   /**
-   * A question that got no answer (P7-T08): error cue, then the reason is shown AND spoken, then
-   * back to idle. While it speaks, a tap interrupts it like any answer.
+   * Speak one sentence in the 'speaking' phase (with a cue before it), then go idle — unless a tap
+   * or a newer sentence took over meanwhile.
+   * @param {string} text  @param {'error' | 'alert' | null} cueName
    */
-  async function fail(kind, question = '') {
+  async function sayThenIdle(text, cueName) {
+    const mine = ++sentenceRef.current;
+    enter('speaking');
+    if (cueName) await cue(cueName);
+    if (sentenceRef.current === mine) await speak(text, langRef.current);
+    if (sentenceRef.current === mine && phaseRef.current === 'speaking') enter('idle');
+  }
+
+  /** A warning from the Mac: never spoken over the user's own question. */
+  function sayAlert(alert) {
+    if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') {
+      pendingAlertRef.current = alert; // only the newest waiting alert matters
+      return;
+    }
+    sayThenIdle(langRef.current === 'fr' ? alert.message_fr : alert.message_en, 'alert');
+  }
+
+  // Connect to the alerts once per Mac address (P7-T09).
+  useEffect(() => {
+    const client = createAskClient(settings.address);
+    const connection = connectAlerts({ url: client.socketUrl(), onAlert: sayAlert });
+    return () => connection.close();
+    // sayAlert only reads refs, so the first render's copy stays correct.
+  }, [settings.address]);
+
+  /**
+   * A question that got no answer (P7-T08): the reason is shown AND spoken after the error cue.
+   * While it speaks, a tap interrupts it like any answer.
+   */
+  function fail(kind, question = '') {
     if (kind === 'aborted') return enter('idle'); // we cancelled it ourselves: nothing to say
     const message = errorMessage(kind, lang);
     setLast({ question, answer: message, isError: true });
-    enter('speaking');
-    await cue('error');
-    if (phaseRef.current === 'speaking') await speak(message, lang);
-    if (phaseRef.current === 'speaking') enter('idle');
+    return sayThenIdle(message, 'error');
   }
 
   /**
@@ -102,10 +144,7 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
         : null,
       isError: false,
     });
-    enter('speaking');
-    await speak(reply.answer, reply.lang);
-    // A tap during the answer has already moved on to 'listening'; only finish if nothing did.
-    if (phaseRef.current === 'speaking') enter('idle');
+    return sayThenIdle(reply.answer, null);
   }
 
   function onTalkPress() {
@@ -119,6 +158,7 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
       case 'thinking': // the answer is on its way
         return;
       case 'speaking': // interrupt the answer and listen to a new question
+        sentenceRef.current += 1; // the sentence being cut must not set the screen to idle
         stopSpeaking().then(ask);
         return;
       default:

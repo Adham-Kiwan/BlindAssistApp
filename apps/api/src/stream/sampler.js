@@ -97,7 +97,9 @@ export function updateSettings(next) {
   if (current?.child && !current.restarting) {
     current.restarting = true;
     current.child.kill('SIGTERM');
-    console.log(`stream: restarting ffmpeg at ${effectiveFps()} fps${settings.eco ? ' (eco)' : ''}`);
+    console.log(
+      `stream: restarting ffmpeg at ${effectiveFps()} fps${settings.eco ? ' (eco)' : ''}`,
+    );
   }
   notify();
   return getStreamStatus();
