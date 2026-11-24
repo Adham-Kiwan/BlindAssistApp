@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { prepareAudio } from './cues';
 import { loadLanguage, saveLanguage } from './settings';
 import { useAssistant } from './useAssistant';
 import { useStreaming } from './useStreaming';
@@ -24,6 +25,7 @@ export default function MainScreen({ settings, onOpenSettings }) {
   const [lang, setLang] = useState(/** @type {'en' | 'fr'} */ ('en'));
   useEffect(() => {
     loadLanguage().then(setLang);
+    prepareAudio();
   }, []);
   const assistant = useAssistant({ settings, lang, ensureStreaming: streaming.start });
   const running = streaming.status.running;

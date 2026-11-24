@@ -9,6 +9,7 @@
 import { useRef, useState } from 'react';
 
 import { AskError, createAskClient } from './askClient';
+import { cue } from './cues';
 import { finishListening, listenOnce } from './listen';
 import { speak, stopSpeaking } from './speak';
 import { deleteRecording, useFallbackRecorder } from './useFallbackRecorder';
@@ -39,7 +40,10 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
 
   /** A question that got no answer: show why, then back to idle. */
   function fail(kind, question = '') {
-    if (kind !== 'aborted') setLast({ question, answer: kind, isError: true });
+    if (kind !== 'aborted') {
+      cue('error');
+      setLast({ question, answer: kind, isError: true });
+    }
     enter('idle');
   }
 
@@ -50,9 +54,11 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
    */
   async function hear() {
     listenModeRef.current = 'stt';
+    await cue('listen'); // wait for the beep to end, or the microphone would hear it
     const heard = await listenOnce(lang);
     if (!('error' in heard) || heard.error !== 'language_missing') return heard;
     listenModeRef.current = 'record';
+    await cue('listen');
     const audioUri = await recorder.record();
     return audioUri ? { audioUri } : { error: 'no_speech' };
   }
@@ -64,6 +70,7 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
     if ('error' in heard) return fail(heard.error);
 
     enter('thinking');
+    cue('sent');
     const question = 'text' in heard ? heard.text : '';
     let reply;
     try {
