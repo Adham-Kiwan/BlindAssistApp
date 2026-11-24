@@ -8,7 +8,9 @@
 // The screen only draws `phase` and `last`; everything that happens lives here.
 import { useRef, useState } from 'react';
 
-import { createAskClient } from './askClient';
+import { AskError, createAskClient } from './askClient';
+import { finishListening, listenOnce } from './listen';
+import { deleteRecording, useFallbackRecorder } from './useFallbackRecorder';
 
 /**
  * @typedef {'idle' | 'listening' | 'thinking' | 'speaking'} Phase
@@ -24,27 +26,78 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
   const [last, setLast] = useState(/** @type {LastExchange | null} */ (null));
   // The phase as a ref too: async steps read it after awaits, when the state value is stale.
   const phaseRef = useRef(/** @type {Phase} */ ('idle'));
+  // While listening: is it the phone's speech-to-text or the recording fallback? A second tap has
+  // to stop the right one.
+  const listenModeRef = useRef(/** @type {'stt' | 'record'} */ ('stt'));
+  const recorder = useFallbackRecorder();
 
   function enter(next) {
     phaseRef.current = next;
     setPhase(next);
   }
 
+  /** A question that got no answer: show why, then back to idle. */
+  function fail(kind, question = '') {
+    if (kind !== 'aborted') setLast({ question, answer: kind, isError: true });
+    enter('idle');
+  }
+
+  /**
+   * Hear the question. On-device speech-to-text first; if this language cannot be recognised on
+   * the phone, record it instead and let the server transcribe it (D-066, D-067).
+   * @returns {Promise<{ text: string } | { audioUri: string } | { error: string }>}
+   */
+  async function hear() {
+    listenModeRef.current = 'stt';
+    const heard = await listenOnce(lang);
+    if (!('error' in heard) || heard.error !== 'language_missing') return heard;
+    listenModeRef.current = 'record';
+    const audioUri = await recorder.record();
+    return audioUri ? { audioUri } : { error: 'no_speech' };
+  }
+
   async function ask() {
     const client = createAskClient(settings.address);
-    // Speech-to-text comes in P7-T02; until then the button only proves the screen and streaming.
     enter('listening');
-    void client;
-    void lang;
-    setLast(null);
+    const heard = await hear();
+    if ('error' in heard) return fail(heard.error);
+
+    enter('thinking');
+    const question = 'text' in heard ? heard.text : '';
+    let reply;
+    try {
+      reply =
+        'text' in heard
+          ? await client.askText(heard.text, lang)
+          : await client.askAudio(heard.audioUri, lang);
+    } catch (error) {
+      return fail(error instanceof AskError ? error.kind : 'server', question);
+    } finally {
+      if ('audioUri' in heard) deleteRecording(heard.audioUri); // audio is never kept
+    }
+
+    setLast({
+      question: reply.question,
+      answer: reply.answer,
+      guard: reply.guard,
+      isError: false,
+    });
     enter('idle');
   }
 
   function onTalkPress() {
     // Live questions need fresh frames, so the first tap also starts the camera (D-066).
     ensureStreaming();
-    if (phaseRef.current === 'thinking') return; // the answer is on its way
-    ask();
+    switch (phaseRef.current) {
+      case 'listening': // second tap: the question is complete
+        if (listenModeRef.current === 'stt') finishListening();
+        else recorder.finish();
+        return;
+      case 'thinking': // the answer is on its way
+        return;
+      default:
+        ask();
+    }
   }
 
   return { phase, last, onTalkPress };

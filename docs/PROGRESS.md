@@ -172,7 +172,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 ## Phase 7 — Mobile voice experience
 
 - [ ] 🟨 P7-T01 Huge tap-to-talk button (built, verify deferred — D-065)
-- [ ] P7-T02 `expo-speech-recognition` en-US/fr-FR + missing-language fallback
+- [ ] 🟨 P7-T02 `expo-speech-recognition` en-US/fr-FR + missing-language fallback (built, verify deferred — D-065)
 - [ ] P7-T03 EN/FR toggle
 - [ ] P7-T04 `expo-speech` TTS (stop on new tap)
 - [ ] P7-T05 Haptics + audio cues
