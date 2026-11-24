@@ -177,7 +177,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] 🟨 P7-T04 `expo-speech` TTS (stop on new tap) (built, verify deferred — D-065)
 - [ ] 🟨 P7-T05 Haptics + audio cues (built, verify deferred — D-065)
 - [ ] 🟨 P7-T06 VoiceOver labels, large text (built, verify deferred — D-065)
-- [ ] P7-T07 On-screen answer + evidence thumbnail
+- [ ] 🟨 P7-T07 On-screen answer + evidence thumbnail (built, verify deferred — D-065)
 - [ ] P7-T08 Spoken error states
 - [ ] P7-T09 Alert listener (for Phase 8)
 - [ ] P7-T10 Docs update, DEFENSE Q&A

@@ -88,6 +88,10 @@ export function useAssistant({ settings, lang, ensureStreaming }) {
       question: reply.question,
       answer: reply.answer,
       guard: reply.guard,
+      // The first cited frame is the one shown; the API only cites frames it really sent.
+      evidenceUrl: reply.evidence_frame_ids.length
+        ? client.thumbUrl(reply.evidence_frame_ids[0])
+        : null,
       isError: false,
     });
     enter('speaking');

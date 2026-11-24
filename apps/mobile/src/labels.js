@@ -28,6 +28,16 @@ export const LABELS = {
     noAnswer: 'No answer',
     evidence: 'Picture used for the answer',
     frameExpired: 'Picture no longer stored',
+    // Why the answer is what it is (guard, assistant.md). Empty = nothing worth showing.
+    guard: {
+      ok: '',
+      abstained: 'Not enough recent pictures to answer.',
+      banned_phrase: 'The AI’s wording was replaced by the safety rule.',
+      low_confidence: 'The AI was not sure.',
+      no_evidence: 'The AI did not point to a picture.',
+      provider_busy: 'The AI service was busy.',
+      daily_limit: 'The AI’s daily limit is used up.',
+    },
   },
   fr: {
     talk: {
@@ -59,6 +69,15 @@ export const LABELS = {
     noAnswer: 'Pas de réponse',
     evidence: 'Image utilisée pour la réponse',
     frameExpired: 'Image plus enregistrée',
+    guard: {
+      ok: '',
+      abstained: 'Pas assez d’images récentes pour répondre.',
+      banned_phrase: 'La formulation de l’IA a été remplacée par la règle de sécurité.',
+      low_confidence: 'L’IA n’était pas sûre.',
+      no_evidence: 'L’IA n’a désigné aucune image.',
+      provider_busy: 'Le service d’IA était occupé.',
+      daily_limit: 'La limite quotidienne de l’IA est atteinte.',
+    },
   },
 };
 

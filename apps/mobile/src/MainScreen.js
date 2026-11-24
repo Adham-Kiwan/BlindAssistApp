@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import AnswerCard from './AnswerCard';
 import { prepareAudio } from './cues';
 import { cameraStateOf, LABELS } from './labels';
 import { loadLanguage, saveLanguage } from './settings';
@@ -75,6 +76,7 @@ export default function MainScreen({ settings, onOpenSettings }) {
       </Pressable>
 
       <ScrollView style={styles.lower} contentContainerStyle={styles.lowerContent}>
+        <AnswerCard last={assistant.last} text={text} />
         <View style={styles.row}>
           <Pressable
             style={styles.small}
