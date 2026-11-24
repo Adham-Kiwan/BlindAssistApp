@@ -1,21 +1,21 @@
-// The app's main screen (P7-T01, D-066): one huge Talk button, with the stream status above it and
+// The app's main screen (P7-T01, D-066): one huge Talk button, with the camera status above it and
 // the small controls below. Replaces StreamScreen (P4-T05). There is still no camera preview: the
 // user is blind and drawing it costs battery.
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+//
+// VoiceOver and large text (P7-T06): every control has a label and a hint in the chosen language;
+// camera changes are announced; text follows the iPhone's text size, with a cap only on the giant
+// Talk word; the lower part scrolls, so nothing is cut off at the largest sizes.
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { prepareAudio } from './cues';
+import { cameraStateOf, LABELS } from './labels';
 import { loadLanguage, saveLanguage } from './settings';
 import { useAssistant } from './useAssistant';
 import { useStreaming } from './useStreaming';
 
-// What the Talk button says in each phase.
-const TALK_LABEL = {
-  idle: 'Talk',
-  listening: 'Listening…',
-  thinking: 'Thinking…',
-  speaking: 'Speaking',
-};
+// Camera states worth interrupting the user for. "connecting" and each retry are not.
+const ANNOUNCED_STATES = ['live', 'reconnecting', 'stopped', 'error'];
 
 /**
  * @param {{ settings: import('./settings').Settings, onOpenSettings: () => void }} props
@@ -29,6 +29,19 @@ export default function MainScreen({ settings, onOpenSettings }) {
   }, []);
   const assistant = useAssistant({ settings, lang, ensureStreaming: streaming.start });
   const running = streaming.status.running;
+  const text = LABELS[lang];
+  const cameraState = cameraStateOf(streaming.status.text);
+
+  // Tell VoiceOver users when the camera goes on or is lost — but not while they are asking or
+  // hearing an answer (the microphone would hear it, or it would talk over the answer).
+  const announcedRef = useRef(cameraState);
+  useEffect(() => {
+    if (cameraState === announcedRef.current || !ANNOUNCED_STATES.includes(cameraState)) return;
+    announcedRef.current = cameraState;
+    if (assistant.phase === 'idle') {
+      AccessibilityInfo.announceForAccessibility(`${text.camera} ${text.cameraState[cameraState]}`);
+    }
+  }, [cameraState, assistant.phase, text]);
 
   function toggleLanguage() {
     const next = lang === 'en' ? 'fr' : 'en';
@@ -38,48 +51,59 @@ export default function MainScreen({ settings, onOpenSettings }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.status} accessibilityLabel={`Camera: ${streaming.status.text}`}>
-        Camera: {streaming.status.text}
+      <Text style={styles.status} maxFontSizeMultiplier={2}>
+        {text.camera}: {text.cameraState[cameraState]}
       </Text>
 
       <Pressable
         style={[styles.talk, styles[`talk_${assistant.phase}`]]}
         onPress={assistant.onTalkPress}
         accessibilityRole="button"
-        accessibilityLabel={TALK_LABEL[assistant.phase]}
+        accessibilityLabel={text.talk[assistant.phase]}
+        accessibilityHint={assistant.phase === 'speaking' ? text.speakingHint : text.talkHint}
+        accessibilityState={{ busy: assistant.phase === 'thinking' }}
       >
-        <Text style={styles.talkText}>{TALK_LABEL[assistant.phase]}</Text>
+        {/* Already 56 pt: a bigger system text size would push it out of the button. */}
+        <Text
+          style={styles.talkText}
+          maxFontSizeMultiplier={1.3}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {text.talk[assistant.phase]}
+        </Text>
       </Pressable>
 
-      <View style={styles.row}>
-        {/* EN/FR: the label says the current language in that language, the hint what a tap does. */}
-        <Pressable
-          style={styles.small}
-          onPress={toggleLanguage}
-          accessibilityRole="button"
-          accessibilityLabel={lang === 'en' ? 'Language: English' : 'Langue : français'}
-          accessibilityHint={lang === 'en' ? 'Switches to French' : "Passe à l'anglais"}
-        >
-          <Text style={styles.smallText}>{lang === 'en' ? 'English' : 'Français'}</Text>
-        </Pressable>
-        <Pressable
-          style={styles.small}
-          onPress={running ? streaming.stop : streaming.start}
-          accessibilityRole="button"
-          accessibilityLabel={running ? 'Stop camera' : 'Start camera'}
-        >
-          <Text style={styles.smallText}>{running ? 'Stop camera' : 'Start camera'}</Text>
-        </Pressable>
-        <Pressable
-          style={styles.small}
-          onPress={onOpenSettings}
-          disabled={running}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: running }}
-        >
-          <Text style={[styles.smallText, running && styles.disabledText]}>Settings</Text>
-        </Pressable>
-      </View>
+      <ScrollView style={styles.lower} contentContainerStyle={styles.lowerContent}>
+        <View style={styles.row}>
+          <Pressable
+            style={styles.small}
+            onPress={toggleLanguage}
+            accessibilityRole="button"
+            accessibilityLabel={text.languageLabel}
+            accessibilityHint={text.languageHint}
+          >
+            <Text style={styles.smallText}>{text.language}</Text>
+          </Pressable>
+          <Pressable
+            style={styles.small}
+            onPress={running ? streaming.stop : streaming.start}
+            accessibilityRole="button"
+          >
+            <Text style={styles.smallText}>{running ? text.stopCamera : text.startCamera}</Text>
+          </Pressable>
+          <Pressable
+            style={styles.small}
+            onPress={onOpenSettings}
+            disabled={running}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: running }}
+            accessibilityHint={running ? text.settingsHint : undefined}
+          >
+            <Text style={[styles.smallText, running && styles.disabledText]}>{text.settings}</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -104,6 +128,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   talk_idle: { backgroundColor: '#000' },
   talk_listening: { backgroundColor: '#0b5394' },
@@ -114,15 +139,23 @@ const styles = StyleSheet.create({
     fontSize: 56,
     fontWeight: 'bold',
   },
+  // The lower part never takes more than 45 % of the screen; with big text it scrolls.
+  lower: {
+    flexGrow: 0,
+    maxHeight: '45%',
+    marginTop: 16,
+  },
+  lowerContent: {
+    paddingBottom: 8,
+  },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginTop: 16,
   },
   small: {
     flexGrow: 1,
-    minHeight: 56,
+    minHeight: 56, // above Apple's 44 pt minimum touch target
     padding: 14,
     margin: 4,
     borderWidth: 2,
@@ -136,6 +169,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   disabledText: {
-    color: '#767676',
+    color: '#595959', // 7:1 on white, still readable when disabled
   },
 });
