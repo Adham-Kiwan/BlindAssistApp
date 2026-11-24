@@ -47,3 +47,33 @@ export async function saveSettings(input) {
   await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(result.data));
   return { settings: result.data };
 }
+
+// The question language (P7-T03, D-066), saved on its own key so the connection settings above
+// keep their schema. It sets the speech-to-text locale, the voice, and `lang` for the server.
+const LANGUAGE_KEY = 'blindassist.lang';
+const languageSchema = z.enum(['en', 'fr']);
+
+/**
+ * The phone's own language decides the first choice: French phone → French, anything else →
+ * English (the app supports these two only). Hermes reports the iPhone's language through Intl.
+ * @returns {'en' | 'fr'}
+ */
+function phoneLanguage() {
+  const locale = Intl.DateTimeFormat().resolvedOptions().locale ?? '';
+  return locale.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}
+
+/** @returns {Promise<'en' | 'fr'>} */
+export async function loadLanguage() {
+  try {
+    const result = languageSchema.safeParse(await SecureStore.getItemAsync(LANGUAGE_KEY));
+    return result.success ? result.data : phoneLanguage();
+  } catch {
+    return phoneLanguage();
+  }
+}
+
+/** @param {'en' | 'fr'} lang */
+export async function saveLanguage(lang) {
+  await SecureStore.setItemAsync(LANGUAGE_KEY, languageSchema.parse(lang));
+}

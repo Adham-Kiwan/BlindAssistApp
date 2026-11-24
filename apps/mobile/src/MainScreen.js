@@ -1,8 +1,10 @@
 // The app's main screen (P7-T01, D-066): one huge Talk button, with the stream status above it and
 // the small controls below. Replaces StreamScreen (P4-T05). There is still no camera preview: the
 // user is blind and drawing it costs battery.
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { loadLanguage, saveLanguage } from './settings';
 import { useAssistant } from './useAssistant';
 import { useStreaming } from './useStreaming';
 
@@ -19,12 +21,18 @@ const TALK_LABEL = {
  */
 export default function MainScreen({ settings, onOpenSettings }) {
   const streaming = useStreaming(settings);
-  const assistant = useAssistant({
-    settings,
-    lang: 'en',
-    ensureStreaming: streaming.start,
-  });
+  const [lang, setLang] = useState(/** @type {'en' | 'fr'} */ ('en'));
+  useEffect(() => {
+    loadLanguage().then(setLang);
+  }, []);
+  const assistant = useAssistant({ settings, lang, ensureStreaming: streaming.start });
   const running = streaming.status.running;
+
+  function toggleLanguage() {
+    const next = lang === 'en' ? 'fr' : 'en';
+    setLang(next);
+    saveLanguage(next);
+  }
 
   return (
     <View style={styles.container}>
@@ -42,6 +50,16 @@ export default function MainScreen({ settings, onOpenSettings }) {
       </Pressable>
 
       <View style={styles.row}>
+        {/* EN/FR: the label says the current language in that language, the hint what a tap does. */}
+        <Pressable
+          style={styles.small}
+          onPress={toggleLanguage}
+          accessibilityRole="button"
+          accessibilityLabel={lang === 'en' ? 'Language: English' : 'Langue : français'}
+          accessibilityHint={lang === 'en' ? 'Switches to French' : "Passe à l'anglais"}
+        >
+          <Text style={styles.smallText}>{lang === 'en' ? 'English' : 'Français'}</Text>
+        </Pressable>
         <Pressable
           style={styles.small}
           onPress={running ? streaming.stop : streaming.start}
