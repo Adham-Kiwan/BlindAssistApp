@@ -1,10 +1,10 @@
 # Mobile app (`apps/mobile`)
 
-> Status: Phase 4 complete. The app streams from the iPhone, reconnects by itself, pauses in the background and saves its settings. The voice experience comes in Phase 7.
+> Status: Phase 4 complete (streaming). Phase 7 voice experience built (P7-T01…T10): tap to talk, on-device speech-to-text with a recording fallback, spoken answers in EN/FR, cues, VoiceOver, spoken errors, alert listener. Its boxes are ticked after the P7 final test (D-065).
 
 ## What it does (2–3 sentences)
 
-The iPhone app is the blind user's device: it films with the rear camera and publishes the video to the server over WebRTC, and in Phase 7 it adds the voice questions and spoken answers. It is an Expo **dev build** written in plain JavaScript, compiled locally by Xcode. It runs on the phone, so it lives outside Docker and outside the root npm workspaces (D-004).
+The iPhone app is the blind user's device: it films with the rear camera and publishes the video to the server over WebRTC. One huge Talk button lets the user ask a question out loud in English or French; the phone turns it into text itself, sends it to `POST /api/ask` and speaks the answer, with sounds and vibrations for every step and spoken warnings from the Mac. It is an Expo **dev build** written in JavaScript and built on the Mac with Xcode, so it is not part of Docker or the npm workspaces (D-004).
 
 ## Where it sits (diagram)
 
@@ -14,24 +14,34 @@ flowchart LR
   M -- RTSP --> A[API sampler]
   A --> D[(PostgreSQL + frames)]
   M -- "WebRTC / WHEP" --> B[Browser<br/>the sighted view]
+  P -- "POST /api/ask<br/>text, or m4a fallback" --> Q[API assistant]
+  Q -- "answer + evidence ids" --> P
+  W[/ws on the API/] -- "alert (spoken)" --> P
 ```
 
 ## Mobile at a glance
 
 Every fixed value in the app, and the file to open to change it.
 
-| What                     | Value                                                                     | Where                             |
-| ------------------------ | ------------------------------------------------------------------------- | --------------------------------- |
-| Camera                   | Rear, 640×480, 15 fps, no audio track                                     | `apps/mobile/src/camera.js`       |
-| What the server receives | H264, 480×640 and upright with the phone in portrait, 15.2 fps (measured) | Read on the server with `ffprobe` |
-| WHIP address             | `http://<address>:8889/live/whip`                                         | `apps/mobile/src/publisher.js`    |
-| Wait for ICE addresses   | At most 3 s                                                               | `apps/mobile/src/whip.js`         |
-| Limit on the WHIP POST   | 10 s                                                                      | `apps/mobile/src/whip.js`         |
-| Limit on the `DELETE`    | 3 s                                                                       | `apps/mobile/src/whip.js`         |
-| Connection counted lost  | Not `connected` for 8 s, or `failed`                                      | `apps/mobile/src/publisher.js`    |
-| Waits between tries      | 2, 4, 8, then 10 s; back to 2 s after a success                           | `apps/mobile/src/publisher.js`    |
-| Saved settings           | Address, user, password, as one JSON value in the iOS Keychain            | `apps/mobile/src/settings.js`     |
-| Keep-awake               | Only while streaming                                                      | `apps/mobile/src/useStreaming.js` |
+| What                     | Value                                                                     | Where                                    |
+| ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------- |
+| Camera                   | Rear, 640×480, 15 fps, no audio track                                     | `apps/mobile/src/camera.js`              |
+| What the server receives | H264, 480×640 and upright with the phone in portrait, 15.2 fps (measured) | Read on the server with `ffprobe`        |
+| WHIP address             | `http://<address>:8889/live/whip`                                         | `apps/mobile/src/publisher.js`           |
+| Wait for ICE addresses   | At most 3 s                                                               | `apps/mobile/src/whip.js`                |
+| Limit on the WHIP POST   | 10 s                                                                      | `apps/mobile/src/whip.js`                |
+| Limit on the `DELETE`    | 3 s                                                                       | `apps/mobile/src/whip.js`                |
+| Connection counted lost  | Not `connected` for 8 s, or `failed`                                      | `apps/mobile/src/publisher.js`           |
+| Waits between tries      | 2, 4, 8, then 10 s; back to 2 s after a success                           | `apps/mobile/src/publisher.js`           |
+| Saved settings           | Address, user, password, as one JSON value in the iOS Keychain            | `apps/mobile/src/settings.js`            |
+| Keep-awake               | Only while streaming                                                      | `apps/mobile/src/useStreaming.js`        |
+| Assistant address        | `http://<address>:3000/api/ask`, limit 25 s                               | `apps/mobile/src/askClient.js`           |
+| Speech-to-text           | On the phone only, en-US / fr-FR, ends on a pause, at most 15 s           | `apps/mobile/src/listen.js`              |
+| Recording fallback       | m4a mono; stops after speech + 1.5 s quiet, 6 s with no speech, 12 s max  | `apps/mobile/src/useFallbackRecorder.js` |
+| Voice                    | iPhone voice en-US / fr-FR, normal speed                                  | `apps/mobile/src/speak.js`               |
+| Cues                     | listen, sent, error, alert (tone + haptic, under 0.4 s)                   | `apps/mobile/src/cues.js`                |
+| Alerts                   | WebSocket `ws://<address>:3000/ws`, type `alert`, retry 2 → 10 s          | `apps/mobile/src/alerts.js`              |
+| Language                 | EN/FR button; first value from the iPhone's language; in the Keychain     | `apps/mobile/src/settings.js`            |
 
 ## From tap to stored frame
 
@@ -63,6 +73,55 @@ sequenceDiagram
 ```
 
 Measured on the iPhone: H264, 480×640, 15.2 fps. The delays in `docs/services/streaming.md` were measured with ffmpeg publishing from the Mac, so they do not include the phone's camera, encoder or Wi-Fi. The delay with the real phone is measured in Phase 9 (P9-T05).
+
+## From question to spoken answer
+
+What happens after a tap on Talk (P7, D-066, D-067). The server's part (retrieval, AI call, guardrails) is in `docs/services/assistant.md`.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant S as MainScreen + useAssistant
+  participant R as listen.js (iOS speech, on the phone)
+  participant F as useFallbackRecorder (m4a)
+  participant A as API POST /api/ask
+  participant V as speak.js (iPhone voice)
+  U->>S: tap Talk
+  S->>S: start the camera if it is off
+  S->>U: "listen" cue (beep + light tap)
+  S->>R: listenOnce(lang)
+  alt language on the phone
+    R-->>S: text (iOS ends after a pause, or on a second tap)
+    S->>U: "sent" cue
+    S->>A: { question, lang }
+  else language missing (error, D-067)
+    S->>V: "Dictation is not on this phone…"
+    S->>U: "listen" cue
+    S->>F: record until quiet
+    F-->>S: file:// m4a
+    S->>A: multipart audio + lang (file deleted after)
+  end
+  A-->>S: { answer, guard, evidence_frame_ids }
+  S->>V: speak(answer)
+  V-->>U: spoken answer (a tap stops it and listens again)
+  Note over S: no answer → error cue + spoken reason (errorMessages.js)
+```
+
+**The Talk button's states** (`useAssistant.js`):
+
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> listening: tap
+  listening --> thinking: question heard (pause or 2nd tap)
+  listening --> speaking: nothing heard / error (spoken reason)
+  thinking --> speaking: answer, or error
+  thinking --> thinking: tap (ignored)
+  speaking --> listening: tap (speech stops)
+  speaking --> idle: sentence finished
+  idle --> speaking: alert from the Mac
+  note right of listening: an alert arriving here waits until idle
+```
 
 ## Main flow (sequence diagram)
 
@@ -184,14 +243,29 @@ Settings in the generated `Info.plist`:
 
 **Pause in the background (D-052).** When the app came back after 15 s on the Home Screen, the old connection recovered and sent packets for 33 s, but no frame could be decoded. It still reported `connected`, so the rule above could not see it. Now the app closes the connection and turns the camera off when iOS puts it in the background, and starts fresh when it is active again. The short `inactive` state, such as Control Center or a notification sliding over the app, changes nothing, because the camera keeps working during it.
 
+**On the phone only, without patching the library (D-067).** iOS can recognise speech on the phone or on Apple's servers. Our library only forces "on the phone" when the phone already has that language, and otherwise quietly uses the servers. Using the servers needs the iOS "Speech Recognition" permission, and the app never asks for it: it asks for the microphone only. So when a language is missing, iOS cannot send the voice away, it reports an error, and the app records the question and sends it to our own server instead (Gemini transcribes it, the file is then deleted on both sides).
+
+**When to stop recording (fallback).** No speech recognizer means no "the user stopped talking" event, so `useFallbackRecorder.js` uses loudness. Five times a second it reads the microphone level (dBFS: 0 is the loudest, a quiet room is about −60). Above −35 means "speaking". After that, 1.5 s below −45 means "finished". Nobody speaks within 6 s → nothing is sent. Never longer than 12 s. A second tap also ends it.
+
+**Every sentence has a number.** Answers, error messages and alerts are spoken by `sayThenIdle()`. When a sentence ends, it sets the screen back to idle only if its number is still the newest one. A tap during an answer, or an alert during an answer, moves the number on, so the cut sentence cannot switch the screen to idle under the new one. It is the same trick as the publisher's try numbers.
+
+**Alerts never talk over the user.** While listening or thinking, an arriving alert is kept (only the newest), and spoken when the phone goes idle. During an answer it takes over: a warning matters more than the end of an answer.
+
+**Beep first, then the microphone.** `cue()` resolves when its sound ends, and only then does listening start, otherwise the recognizer would hear our own beep as the start of the question.
+
 ## Inputs, outputs, config
 
-| Item                   | Where it comes from                                 | Notes                                                |
-| ---------------------- | --------------------------------------------------- | ---------------------------------------------------- |
-| Mac address            | Typed on the settings screen, saved in the Keychain | The value of `LAN_IP`, from `scripts/lan-ip.sh`.     |
-| Publish user, password | Typed on the settings screen, saved in the Keychain | `PUBLISH_USER` and `PUBLISH_PASS` in `.env` (D-045). |
-| WHIP address (built)   | `http://<address>:8889/live/whip`                   | Port and path are fixed (D-035).                     |
-| Output                 | H264 video to MediaMTX path `live`, no audio        | The API's sampler reads it over RTSP.                |
+| Item                   | Where it comes from                                 | Notes                                                 |
+| ---------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| Mac address            | Typed on the settings screen, saved in the Keychain | The value of `LAN_IP`, from `scripts/lan-ip.sh`.      |
+| Publish user, password | Typed on the settings screen, saved in the Keychain | `PUBLISH_USER` and `PUBLISH_PASS` in `.env` (D-045).  |
+| WHIP address (built)   | `http://<address>:8889/live/whip`                   | Port and path are fixed (D-035).                      |
+| Output                 | H264 video to MediaMTX path `live`, no audio        | The API's sampler reads it over RTSP.                 |
+| Question language      | EN/FR button on the main screen, in the Keychain    | Sent as `lang`; also sets the recognizer and voice.   |
+| Question (out)         | `POST /api/ask` JSON `{question, lang}`, or `audio` | Audio only in the fallback; never stored (CLAUDE.md). |
+| Answer (in)            | `{answer, guard, evidence_frame_ids, …}`            | Checked with a local copy of the schema (D-066).      |
+| Evidence picture (in)  | `GET /api/frames/:id/thumb`                         | Hidden from VoiceOver.                                |
+| Alerts (in)            | `/ws` messages of type `alert`                      | Test one: `POST /api/alerts/test`.                    |
 
 ## How to run and check it
 
@@ -214,7 +288,7 @@ To build, install and open the app on the iPhone (plugged into the Mac, unlocked
 npx expo run:ios --device 00008030-0005348102DB402E   # the iPhone's UDID; skips the device picker
 ```
 
-The first launch shows Settings; after saving, the expected screen is "BlindAssist" with the status and one big Start button. The command stays running as the JavaScript server (Metro). When only JavaScript changed, `npx expo start --dev-client` is enough and no rebuild is needed.
+The first launch shows Settings; after saving, the expected screen is the camera status line, the huge Talk button, and Language / Start camera / Settings below it. The command stays running as the JavaScript server (Metro). When only JavaScript changed, `npx expo start --dev-client` is enough and no rebuild is needed.
 
 To check that the phone's video reaches the server, with Docker running, run this from the repo root and tap Start, then Stop, when it asks:
 
@@ -231,6 +305,17 @@ node scripts/smoke/phase4-reconnect.js
 ```
 
 Its limits: h264, 640×480 in either orientation, no audio, 12–16 fps, live for 60 s untouched, back within 40 s of a server restart, 60 s of Wi-Fi returning and 30 s of returning from the background or a locked phone, and no reconnect after Stop. Afterwards the dev database holds several hundred phone frames, and these make the Phase 2 semantic check fail once in `make verify`; that run wipes the database and the next run passes.
+
+### Voice (Phase 7)
+
+From the repo root, with Docker running and the API on `mock`:
+
+```bash
+node scripts/smoke/phase7.js            # all sections; or: config client alerts strings
+curl -X POST http://localhost:3000/api/alerts/test   # the phone says the test alert
+```
+
+`phase7.js` checks the voice packages and permission texts, runs `askClient.js` and `alerts.js` from Node against the real API (the same files the phone runs), and compares the EN and FR texts (both present, no "safe"). `make verify PHASE=7` runs it after the Phase 6 checks. What only a person can check (hearing the answer, VoiceOver, the fallback with a dictation language removed) is the by-eye list in `docs/MOBILE_SETUP.md` → "Voice".
 
 ## Signing on a free Apple account
 
@@ -259,6 +344,9 @@ Full text in `docs/DECISIONS.md`.
 | D-050 | WHIP client follows the browser page, with the session address built by hand and a 10 s limit on the POST.                                                          |
 | D-051 | Reconnect rule and waits, no retry on a wrong password or camera failure, same camera across reconnects, keep-awake only while streaming, no preview, Zod settings. |
 | D-052 | Pause in the background: close the connection, turn the camera off, start fresh on return.                                                                          |
+| D-065 | Phase 7 built first, tested once at the end.                                                                                                                        |
+| D-066 | One screen with a huge Talk button; tap to talk (ends on a pause); on-device speech-to-text with an m4a fallback to the server; language follows the phone first.   |
+| D-067 | "On the phone only" is enforced by never asking iOS for the speech-recognition permission (microphone only).                                                        |
 
 ## Known limits
 
@@ -267,7 +355,11 @@ Full text in `docs/DECISIONS.md`.
 - **The publish password crosses the Wi-Fi in plain HTTP.** Anyone able to read that network's traffic could capture it. This is accepted for a demo on our own network (D-045).
 - **One stream path, so one phone at a time** (`live`, D-035).
 - **iOS only.** The `android` block in `app.json` is left over from the template, and no Android build exists.
-- **Not usable alone by a blind user yet.** Start is a manual tap until Phase 7, and the first-time settings need a sighted helper.
+- **First-time settings need a sighted helper,** and the Settings screen is in English only. After that, everything is done with the Talk button.
+- **Speech-to-text needs the dictation language on the phone.** Without it every question takes the fallback: a recording sent to the server, two Gemini requests out of the free 20 per day (D-064).
+- **The loudness rule can stop too early or too late** in a very noisy street; a second tap always ends the question.
+- **The camera status line and the publisher's details are not translated** beyond the state names in `labels.js`.
+- **Alerts are only a test until Phase 8,** and an alert sent while the phone's socket is reconnecting is lost (no replay, like the dashboard, D-043).
 - **Icons and splash image are the template's placeholders.**
 - **Retries continue until Stop.** A phone left streaming with no server keeps trying every 10 s.
 - **Saved settings survive deleting the app,** because iOS keeps Keychain entries after an app is removed. Change them on the Settings screen.

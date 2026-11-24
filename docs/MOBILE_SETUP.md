@@ -144,6 +144,24 @@ Expected: every line says PASS. Tap Stop as soon as the script asks, because it 
 
 To see the video yourself, tap Start and open <http://localhost:8889/live/> in a browser on the Mac.
 
+The main screen's buttons are **Talk** (huge), then **Start camera** / **Stop camera** and **Settings** below it: "Start" in the steps above means Start camera.
+
+### Voice (Phase 7)
+
+**Once on the iPhone, so questions are understood on the phone itself:** Settings → General → Keyboard → turn on **Enable Dictation**, and add the **English (US)** and **French (France)** keyboards (Settings → General → Keyboard → Keyboards → Add New Keyboard). iOS then downloads both dictation languages; wait a few minutes on Wi-Fi. A missing language still works, through the recording fallback (it uses the Mac's Gemini quota, 2 requests per question).
+
+**Permissions:** the first Talk tap asks for the **microphone**: tap Allow. The app never asks for "Speech Recognition", on purpose (D-067). If the microphone was refused: Settings → BlindAssist → Microphone.
+
+**Check by ear** (Docker running, app open):
+
+1. Tap Talk, hear the rising beep, ask "What do you see?". Expected: a short beep, then a spoken answer, and the answer card on screen.
+2. Tap the language button (it says the current language), then ask in French.
+3. Tap Talk while it is speaking: speech stops and it listens again.
+4. Turn the Mac's Wi-Fi off, ask: expected "No connection to the computer…".
+5. From the Mac: `curl -X POST http://localhost:3000/api/alerts/test`: expected three beeps, a warning vibration and "Test alert: there may be an obstacle ahead."
+
+Real answers need `VLM_PROVIDER=gemini` (see `docs/services/assistant.md`); with `mock` the answers are fixed test sentences.
+
 ## 6. Every day
 
 1. Start Docker Desktop.

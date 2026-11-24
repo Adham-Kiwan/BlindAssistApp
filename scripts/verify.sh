@@ -470,6 +470,44 @@ verify_phase_6() {
   esac
 }
 
+verify_phase_7() {
+  verify_phase_6
+  echo "== Phase 7: Mobile voice experience =="
+  # P7-T01..T09: the phone's voice files, the cue sounds, the alert route, the smoke check (D-065, D-066).
+  for f in MainScreen.js useStreaming.js useAssistant.js askClient.js listen.js useFallbackRecorder.js \
+    speak.js cues.js labels.js AnswerCard.js errorMessages.js alerts.js; do check_file "apps/mobile/src/$f"; done
+  for f in listen sent error alert; do check_file "apps/mobile/assets/sounds/$f.wav"; done
+  for f in scripts/make-sounds.sh apps/api/src/routes/alerts.js scripts/smoke/phase7.js; do check_file "$f"; done
+  [ ! -e apps/mobile/src/StreamScreen.js ] && pass "StreamScreen.js replaced by MainScreen.js" \
+    || fail "apps/mobile/src/StreamScreen.js still exists (replaced in P7-T01)"
+
+  # P7-T10: the mobile doc names every phone source file and has the voice parts; setup + DEFENSE.
+  doc=docs/services/mobile.md
+  for needle in '## From question to spoken answer' 'stateDiagram-v2' 'D-067' '/api/ask' '/api/alerts/test'; do
+    grep -qF -- "$needle" "$doc" && pass "mobile.md mentions '$needle'" || fail "mobile.md is missing '$needle'"
+  done
+  unnamed=""
+  for f in $(find apps/mobile/src -name '*.js' | sort); do
+    grep -qF -- "\`$f\`" "$doc" || unnamed="$unnamed $f"
+  done
+  [ -z "$unnamed" ] && pass "every phone source file is named in mobile.md" || fail "mobile.md does not name:$unnamed"
+  grep -qF -- '### Voice (Phase 7)' docs/MOBILE_SETUP.md && pass "MOBILE_SETUP.md has the Voice section" \
+    || fail "MOBILE_SETUP.md has no Voice section"
+  grep -qF -- 'How does a voice question work, end to end?' docs/DEFENSE.md && pass "DEFENSE.md has the voice Q&A" \
+    || fail "DEFENSE.md has no voice Q&A"
+
+  # Phase 5 rebuilt the API from the current code (alerts route included); phase7.js uses it on mock.
+  if [ -d apps/mobile/node_modules ]; then
+    if (set +u; . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null && node scripts/smoke/phase7.js); then
+      pass "voice checks (scripts/smoke/phase7.js)"
+    else
+      fail "voice — see the FAIL lines above (scripts/smoke/phase7.js)"
+    fi
+  else
+    skip "voice checks (run: cd apps/mobile && npm ci)"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
@@ -478,6 +516,7 @@ case "$PHASE" in
   4) verify_phase_4 ;;
   5) verify_phase_5 ;;
   6) verify_phase_6 ;;
+  7) verify_phase_7 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 
