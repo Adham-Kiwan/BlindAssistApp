@@ -64,7 +64,6 @@ export function useAssistant({ settings, lang, streaming }) {
   langRef.current = lang;
 
   function enter(next) {
-    console.log(`[session] ${next}`); // TEMP P7 by-ear debug
     phaseRef.current = next;
     setPhase(next);
   }
@@ -184,7 +183,6 @@ export function useAssistant({ settings, lang, streaming }) {
           langRef.current,
           wakeWordOnly ? () => cue('listen') : undefined,
         );
-        console.log(`[session] heard ${JSON.stringify(heard)}`); // TEMP P7 by-ear debug
         if (!current()) break;
 
         // A round that ends almost at once did not really listen (P7 by-ear test: after a sentence

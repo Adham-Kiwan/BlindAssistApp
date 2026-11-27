@@ -13,21 +13,20 @@
 | 4     | Mobile: iPhone dev build + WebRTC publish           | ✅     |
 | 5     | Web dashboard                                       | ✅     |
 | 6     | AI assistant backend                                | ✅     |
-| 7     | Mobile voice experience                             | 🟨     |
+| 7     | Mobile voice experience                             | ✅     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
 | 9     | Evaluation & test results                           | ⬜     |
 | 10    | Docs, presentation, demo                            | ⬜     |
 
 ## Current focus
 
-Phase 7 (mobile voice experience) is **built and tested by ear on the iPhone, not closed yet**. After the first by-ear test the design changed to **hands-free sessions** (D-069: helper's Start / Stop, wake word "Assistant", no recording fallback) and the walking-question prompt rule (D-070); paid testing model Claude Haiku 5.5 (D-068). Last test (2026-11-27): 33 wake-word questions answered in one session, memory example from the brief works, "Can I walk through the door?" → "I can't decide that for you…" + description. Checkpoint committed with `make verify` **not run** (Docker was stopped).
+Phase 7 (mobile voice experience) is complete and tagged `phase-7`: hands-free sessions on the iPhone (helper's Start / red Stop, wake word "Assistant", on-device speech-to-text, spoken EN/FR answers, cues, alerts), verified by ear in English (33 questions) plus the alert, and by `make verify PHASE=7` (931 PASS) with 9 planted faults (D-065…D-073). French session and VoiceOver pass on the phone were waived by the user and moved to the Phase 10 demo checklist (D-072, D-073). Phase 8 (bonus) is next.
 
 ## Next up (in order)
 
-1. Small fixes from the last test: accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own wording when a low-confidence answer already starts with "I'm not sure" (needs a short decision note); a visible Stop button (user request, in progress).
-2. Remove the TEMP debug logs (`[camera]`, `[session]`, `[crash]`, `[listen]` in `apps/mobile/index.js`, `useStreaming.js`, `useAssistant.js`, `listen.js`).
-3. Finish the by-ear checks: alert while listening, Stop, French session, VoiceOver (`docs/MOBILE_SETUP.md` → "Voice").
-4. `.env` → `VLM_PROVIDER=mock`, `make up`, `node scripts/smoke/phase7.js`, `make verify PHASE=7`, planted faults; then tick P7-T01…T10, tag `phase-7`, push; `.env` back to `claude`.
+1. P8-T01 (read Phase 8 in `docs/PLAN.md` first). Proactive warnings reuse the `alert` socket type (`packages/shared/src/events.js`), `POST /api/alerts/test`'s pattern and the phone's alert cue.
+2. Small P7 leftovers worth doing early in P8 (not blockers): accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own wording when a low-confidence answer already starts with "I'm not sure" (needs a decision note).
+3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
 ## Blockers / needs user
 
@@ -176,17 +175,17 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 7 — Mobile voice experience
 
-- [ ] 🟨 P7-T01 Huge tap-to-talk button (built, verify deferred — D-065)
-- [ ] 🟨 P7-T02 `expo-speech-recognition` en-US/fr-FR + missing-language fallback (built, verify deferred — D-065)
-- [ ] 🟨 P7-T03 EN/FR toggle (built, verify deferred — D-065)
-- [ ] 🟨 P7-T04 `expo-speech` TTS (stop on new tap) (built, verify deferred — D-065)
-- [ ] 🟨 P7-T05 Haptics + audio cues (built, verify deferred — D-065)
-- [ ] 🟨 P7-T06 VoiceOver labels, large text (built, verify deferred — D-065)
-- [ ] 🟨 P7-T07 On-screen answer + evidence thumbnail (built, verify deferred — D-065)
-- [ ] 🟨 P7-T08 Spoken error states (built, verify deferred — D-065)
-- [ ] 🟨 P7-T09 Alert listener (for Phase 8) (built, verify deferred — D-065)
-- [ ] 🟨 P7-T10 Docs update, DEFENSE Q&A (built, verify deferred — D-065)
-      (verify: full loop on the iPhone in English and French)
+- [x] P7-T01 Huge tap-to-talk button
+- [x] P7-T02 `expo-speech-recognition` en-US/fr-FR + missing-language fallback
+- [x] P7-T03 EN/FR toggle
+- [x] P7-T04 `expo-speech` TTS (stop on new tap)
+- [x] P7-T05 Haptics + audio cues
+- [x] P7-T06 VoiceOver labels, large text
+- [x] P7-T07 On-screen answer + evidence thumbnail
+- [x] P7-T08 Spoken error states
+- [x] P7-T09 Alert listener (for Phase 8)
+- [x] P7-T10 Docs update, DEFENSE Q&A
+      (verify: full loop on the iPhone in English and French — narrowed by D-072/D-073 to English by ear + alert + `make verify PHASE=7` 931 PASS + 9 planted faults. The titles are the original plan: tap-to-talk became hands-free sessions with the wake word "Assistant" and the recording fallback was removed, D-069; a red Stop button was added, D-071)
 
 ## Phase 8 — Bonus
 

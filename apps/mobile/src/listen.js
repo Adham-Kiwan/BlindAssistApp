@@ -86,7 +86,6 @@ export async function listenOnce(lang, onReady) {
       }),
       Recognizer.addListener('nomatch', () => finish({ error: 'no_speech' })),
       Recognizer.addListener('error', (event) => {
-        console.log(`[listen] error ${event.error}: ${event.message}`); // TEMP P7 by-ear debug
         finish({ error: ourError(event.error) });
       }),
       Recognizer.addListener('end', () => finish(heardResult())),

@@ -39,30 +39,16 @@ export function useStreaming(settings) {
   }, [status.running]);
 
   // Leaving the screen (opening Settings) stops the stream, so it never runs with old settings.
-  useEffect(
-    () => () => {
-      console.log('[camera] screen closed → stop'); // TEMP P7 by-ear debug
-      publisherRef.current?.stop();
-    },
-    [],
-  );
+  useEffect(() => () => publisherRef.current?.stop(), []);
 
   function start() {
     if (status.running) return;
     // A new publisher per start, so it always uses the latest saved settings.
-    // TEMP P7 by-ear debug: log every camera status, to find what stops the stream.
-    publisherRef.current = createPublisher({
-      settings,
-      onStatus: (s) => {
-        console.log(`[camera] ${s.text}`);
-        setStatus(s);
-      },
-    });
+    publisherRef.current = createPublisher({ settings, onStatus: setStatus });
     publisherRef.current.start();
   }
 
   function stop() {
-    console.log(`[camera] stop() called\n${new Error().stack}`); // TEMP P7 by-ear debug
     publisherRef.current?.stop();
   }
 
