@@ -1,10 +1,10 @@
 # Mobile app (`apps/mobile`)
 
-> Status: Phase 4 complete (streaming). Phase 7 voice experience built (P7-T01…T10): tap to talk, on-device speech-to-text with a recording fallback, spoken answers in EN/FR, cues, VoiceOver, spoken errors, alert listener. Its boxes are ticked after the P7 final test (D-065).
+> Status: Phase 4 complete (streaming). Phase 7 voice experience built and tested by ear on the iPhone (D-065…D-069): a helper taps Start, then the blind user asks hands-free with the wake word "Assistant"; on-device speech-to-text, spoken EN/FR answers, cues, VoiceOver, spoken errors, alert listener.
 
 ## What it does (2–3 sentences)
 
-The iPhone app is the blind user's device: it films with the rear camera and publishes the video to the server over WebRTC. One huge Talk button lets the user ask a question out loud in English or French; the phone turns it into text itself, sends it to `POST /api/ask` and speaks the answer, with sounds and vibrations for every step and spoken warnings from the Mac. It is an Expo **dev build** written in JavaScript and built on the Mac with Xcode, so it is not part of Docker or the npm workspaces (D-004).
+The iPhone app is the blind user's device: it films with the rear camera and publishes the video to the server over WebRTC. A sighted helper taps one big **Start**; from then on the blind user just speaks — "Assistant, what is in front of me?" — the phone turns it into text itself, sends it to `POST /api/ask` and speaks the answer, with sounds and vibrations for every step and spoken warnings from the Mac, until the helper long-presses **Stop** (D-069). It is an Expo **dev build** written in JavaScript and built on the Mac with Xcode, so it is not part of Docker or the npm workspaces (D-004).
 
 ## Where it sits (diagram)
 
@@ -14,7 +14,7 @@ flowchart LR
   M -- RTSP --> A[API sampler]
   A --> D[(PostgreSQL + frames)]
   M -- "WebRTC / WHEP" --> B[Browser<br/>the sighted view]
-  P -- "POST /api/ask<br/>text, or m4a fallback" --> Q[API assistant]
+  P -- "POST /api/ask<br/>question text" --> Q[API assistant]
   Q -- "answer + evidence ids" --> P
   W[/ws on the API/] -- "alert (spoken)" --> P
 ```
@@ -23,25 +23,27 @@ flowchart LR
 
 Every fixed value in the app, and the file to open to change it.
 
-| What                     | Value                                                                     | Where                                    |
-| ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------- |
-| Camera                   | Rear, 640×480, 15 fps, no audio track                                     | `apps/mobile/src/camera.js`              |
-| What the server receives | H264, 480×640 and upright with the phone in portrait, 15.2 fps (measured) | Read on the server with `ffprobe`        |
-| WHIP address             | `http://<address>:8889/live/whip`                                         | `apps/mobile/src/publisher.js`           |
-| Wait for ICE addresses   | At most 3 s                                                               | `apps/mobile/src/whip.js`                |
-| Limit on the WHIP POST   | 10 s                                                                      | `apps/mobile/src/whip.js`                |
-| Limit on the `DELETE`    | 3 s                                                                       | `apps/mobile/src/whip.js`                |
-| Connection counted lost  | Not `connected` for 8 s, or `failed`                                      | `apps/mobile/src/publisher.js`           |
-| Waits between tries      | 2, 4, 8, then 10 s; back to 2 s after a success                           | `apps/mobile/src/publisher.js`           |
-| Saved settings           | Address, user, password, as one JSON value in the iOS Keychain            | `apps/mobile/src/settings.js`            |
-| Keep-awake               | Only while streaming                                                      | `apps/mobile/src/useStreaming.js`        |
-| Assistant address        | `http://<address>:3000/api/ask`, limit 25 s                               | `apps/mobile/src/askClient.js`           |
-| Speech-to-text           | On the phone only, en-US / fr-FR, ends on a pause, at most 15 s           | `apps/mobile/src/listen.js`              |
-| Recording fallback       | m4a mono; stops after speech + 1.5 s quiet, 6 s with no speech, 12 s max  | `apps/mobile/src/useFallbackRecorder.js` |
-| Voice                    | iPhone voice en-US / fr-FR, normal speed                                  | `apps/mobile/src/speak.js`               |
-| Cues                     | listen, sent, error, alert (tone + haptic, under 0.4 s)                   | `apps/mobile/src/cues.js`                |
-| Alerts                   | WebSocket `ws://<address>:3000/ws`, type `alert`, retry 2 → 10 s          | `apps/mobile/src/alerts.js`              |
-| Language                 | EN/FR button; first value from the iPhone's language; in the Keychain     | `apps/mobile/src/settings.js`            |
+| What                     | Value                                                                                                                 | Where                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Camera                   | Rear, 640×480, 15 fps, no audio track                                                                                 | `apps/mobile/src/camera.js`       |
+| What the server receives | H264, 480×640 and upright with the phone in portrait, 15.2 fps (measured)                                             | Read on the server with `ffprobe` |
+| WHIP address             | `http://<address>:8889/live/whip`                                                                                     | `apps/mobile/src/publisher.js`    |
+| Wait for ICE addresses   | At most 3 s                                                                                                           | `apps/mobile/src/whip.js`         |
+| Limit on the WHIP POST   | 10 s                                                                                                                  | `apps/mobile/src/whip.js`         |
+| Limit on the `DELETE`    | 3 s                                                                                                                   | `apps/mobile/src/whip.js`         |
+| Connection counted lost  | Not `connected` for 8 s, or `failed`                                                                                  | `apps/mobile/src/publisher.js`    |
+| Waits between tries      | 2, 4, 8, then 10 s; back to 2 s after a success                                                                       | `apps/mobile/src/publisher.js`    |
+| Saved settings           | Address, user, password, as one JSON value in the iOS Keychain                                                        | `apps/mobile/src/settings.js`     |
+| Keep-awake               | Only while streaming                                                                                                  | `apps/mobile/src/useStreaming.js` |
+| Assistant address        | `http://<address>:3000/api/ask`, limit 25 s                                                                           | `apps/mobile/src/askClient.js`    |
+| Speech-to-text           | On the phone only, en-US / fr-FR, ends on a pause, at most 15 s                                                       | `apps/mobile/src/listen.js`       |
+| Wake word                | "Assistant" at the start of a sentence (EN and FR); a bare "Assistant" → "Yes?"                                       | `apps/mobile/src/wakeWord.js`     |
+| Session timings          | 0.5 s between listening rounds; 3 instant rounds → reset + 2 s pause; "Ready" after the server's first frame (≤ 25 s) | `apps/mobile/src/useAssistant.js` |
+| Stop                     | Long-press 2 s on the big button (a short tap only speaks a hint)                                                     | `apps/mobile/src/MainScreen.js`   |
+| Voice                    | iPhone voice en-US / fr-FR, normal speed                                                                              | `apps/mobile/src/speak.js`        |
+| Cues                     | listen, sent, error, alert (tone + haptic, under 0.4 s)                                                               | `apps/mobile/src/cues.js`         |
+| Alerts                   | WebSocket `ws://<address>:3000/ws`, type `alert`, retry 2 → 10 s                                                      | `apps/mobile/src/alerts.js`       |
+| Language                 | EN/FR button; first value from the iPhone's language; in the Keychain                                                 | `apps/mobile/src/settings.js`     |
 
 ## From tap to stored frame
 
@@ -76,51 +78,51 @@ Measured on the iPhone: H264, 480×640, 15.2 fps. The delays in `docs/services/s
 
 ## From question to spoken answer
 
-What happens after a tap on Talk (P7, D-066, D-067). The server's part (retrieval, AI call, guardrails) is in `docs/services/assistant.md`.
+What happens in a hands-free session (P7, D-067, D-069). The server's part (retrieval, AI call, guardrails) is in `docs/services/assistant.md`.
 
 ```mermaid
 sequenceDiagram
-  actor U as User
+  actor H as Helper
+  actor U as Blind user
   participant S as MainScreen + useAssistant
   participant R as listen.js (iOS speech, on the phone)
-  participant F as useFallbackRecorder (m4a)
-  participant A as API POST /api/ask
+  participant A as API
   participant V as speak.js (iPhone voice)
-  U->>S: tap Talk
-  S->>S: start the camera if it is off
-  S->>U: "listen" cue (beep + light tap)
-  S->>R: listenOnce(lang)
-  alt language on the phone
-    R-->>S: text (iOS ends after a pause, or on a second tap)
-    S->>U: "sent" cue
-    S->>A: { question, lang }
-  else language missing (error, D-067)
-    S->>V: "Dictation is not on this phone…"
-    S->>U: "listen" cue
-    S->>F: record until quiet
-    F-->>S: file:// m4a
-    S->>A: multipart audio + lang (file deleted after)
+  H->>S: tap Start
+  S->>A: camera streams; GET /api/stream until a first frame is stored
+  S->>V: "Ready. Say Assistant, then your question."
+  loop until the helper long-presses Stop
+    S->>R: listenOnce(lang) (iOS ends a round after a pause)
+    alt sentence starts with "Assistant"
+      U->>R: "Assistant, what is in front of me?"
+      R-->>S: text
+      S->>U: "sent" cue
+      S->>A: POST /api/ask { question, lang }
+      A-->>S: { answer, guard, evidence_frame_ids }
+      S->>V: speak(answer), microphone off while it speaks
+    else no wake word, or silence
+      R-->>S: ignored, listen again after 0.5 s
+    end
   end
-  A-->>S: { answer, guard, evidence_frame_ids }
-  S->>V: speak(answer)
-  V-->>U: spoken answer (a tap stops it and listens again)
-  Note over S: no answer → error cue + spoken reason (errorMessages.js)
+  H->>S: long-press 2 s
+  S->>V: "Stopped." (camera and listening off)
 ```
 
-**The Talk button's states** (`useAssistant.js`):
+**The big button's states** (`useAssistant.js`):
 
 ```mermaid
 stateDiagram-v2
-  [*] --> idle
-  idle --> listening: tap
-  listening --> thinking: question heard (pause or 2nd tap)
-  listening --> speaking: nothing heard / error (spoken reason)
-  thinking --> speaking: answer, or error
-  thinking --> thinking: tap (ignored)
-  speaking --> listening: tap (speech stops)
-  speaking --> idle: sentence finished
-  idle --> speaking: alert from the Mac
-  note right of listening: an alert arriving here waits until idle
+  [*] --> off
+  off --> thinking: Start (wait for the first frame)
+  thinking --> speaking: "Ready…"
+  speaking --> waiting: sentence finished
+  waiting --> waiting: no wake word / silence
+  waiting --> speaking: bare "Assistant" → "Yes?"
+  waiting --> thinking: "Assistant, question"
+  thinking --> speaking: answer, or spoken error
+  waiting --> speaking: alert or hint (listening cancelled)
+  speaking --> off: long-press Stop, or a problem the helper must fix
+  note right of waiting: an alert during thinking/speaking waits its turn
 ```
 
 ## Main flow (sequence diagram)
@@ -170,34 +172,34 @@ stateDiagram-v2
 
 ## File-by-file walkthrough
 
-| File                                     | Job                                | Key idea                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ---------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/mobile/index.js`                   | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                                                                                                                                                                                                                                              |
-| `apps/mobile/App.js`                     | Chooses the screen                 | Reads the saved settings, then shows Settings (nothing saved, or editing) or the stream screen. Plain state, no navigation library (D-051).                                                                                                                                                                                                                                                                              |
-| `apps/mobile/src/MainScreen.js`          | Main screen                        | One huge Talk button (fills the free height), the camera status above it, Language / Start-Stop camera / Settings below (P7-T01, D-066). VoiceOver (P7-T06): label + hint on every control in the chosen language, camera on/lost announced only while idle, `busy` while thinking. Large text: follows the iPhone text size, capped only on the giant Talk word; the lower part scrolls. No preview on purpose (D-051). |
-| `apps/mobile/src/labels.js`              | Screen words in EN and FR          | One table per language, and `cameraStateOf()`, which turns the publisher's free text ("reconnecting (try 2…)") into a state name. The Settings screen stays English: a sighted helper fills it once.                                                                                                                                                                                                                     |
-| `apps/mobile/src/AnswerCard.js`          | Last answer on screen              | For sighted testers: the question, the answer, the guard reason in plain words, and the first evidence frame from `GET /api/frames/:id/thumb`. A picture that fails to load (deleted by retention) shows "Picture no longer stored". The picture is hidden from VoiceOver.                                                                                                                                               |
-| `apps/mobile/src/errorMessages.js`       | Spoken error sentences             | One EN/FR sentence per failure kind (no connection, timeout, busy, not understood, nothing heard, microphone refused…), each saying what to do next. An unknown kind falls back to "something went wrong". Guard answers ("I'm not sure", daily limit) are not here: the server sends them as normal answers. No RN import, so the smoke check can read it in Node.                                                      |
-| `apps/mobile/src/alerts.js`              | Hears warnings from the Mac        | A WebSocket to `/ws` (retry 2 → 10 s). Ignores every type but `alert`, checks it with a local copy of the schema, and hands it to `useAssistant`, which speaks it after the alert cue. An alert that arrives while the user is asking waits until the phone is idle (only the newest one). No RN import.                                                                                                                 |
-| `apps/mobile/src/useStreaming.js`        | Camera stream as a hook            | Starts/stops the publisher, keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. Moved out of the old StreamScreen in P7-T01.                                                                                                                                                                                                                               |
-| `apps/mobile/src/useAssistant.js`        | What a Talk tap does               | The state machine idle → listening → thinking → speaking (diagram at the top of the file). A second tap while listening finishes the question; taps while thinking are ignored. Picks speech-to-text or the recording fallback.                                                                                                                                                                                          |
-| `apps/mobile/src/askClient.js`           | Calls `POST /api/ask`              | Plain `fetch`, no React Native import (so the smoke check runs it in Node). 25 s timeout. Every failure becomes an `AskError` with a `kind` (offline, timeout, busy, server…). A local copy of the reply schema (D-066).                                                                                                                                                                                                 |
-| `apps/mobile/src/listen.js`              | Speech-to-text on the phone        | `listenOnce(lang)` = one question with `expo-speech-recognition`, on the phone only. Asks for the microphone only, never for iOS speech permission, so the voice cannot go to Apple's servers (D-067). Library error codes → our own short list.                                                                                                                                                                         |
-| `apps/mobile/src/useFallbackRecorder.js` | Recording fallback                 | When the language is not on the phone: records m4a with `expo-audio` and stops by loudness (speech heard, then 1.5 s of quiet). The file is deleted right after the upload.                                                                                                                                                                                                                                              |
-| `apps/mobile/src/speak.js`               | Speaks aloud                       | `expo-speech` with the iPhone's en-US/fr-FR voice. Every new sentence or Talk tap stops the one before. `speak()` never rejects, so a voice problem cannot leave the screen stuck on "Speaking".                                                                                                                                                                                                                         |
-| `apps/mobile/src/cues.js`                | Sounds + vibrations                | Four cues, each a short tone and a haptic: listen (two rising notes, light tap), sent (one note, medium tap), error (low note, error buzz), alert (three beeps, warning buzz). `cue()` resolves when the sound ends, so the microphone opens after the beep. Plays even with the silent switch on.                                                                                                                       |
-| `apps/mobile/assets/sounds/`             | The cue sounds                     | Four tiny WAVs (mono, 22 kHz, under 0.4 s) made from sine tones by `scripts/make-sounds.sh`, so there is no third-party audio to license.                                                                                                                                                                                                                                                                                |
-| `apps/mobile/src/SettingsScreen.js`      | Settings screen                    | Three fields, shows the first validation error, Save.                                                                                                                                                                                                                                                                                                                                                                    |
-| `apps/mobile/src/settings.js`            | Saves the settings                 | One JSON value in the iOS Keychain, checked with Zod on save and on load. Damaged data counts as "not set up". The question language (P7-T03) has its own key: the first value follows the iPhone's language (French phone → French, anything else → English), then the EN/FR button's choice is saved.                                                                                                                  |
-| `apps/mobile/src/publisher.js`           | Keeps the video flowing            | The reconnect loop, the pause in the background, and the handling of a Stop that arrives mid-try. No React in it.                                                                                                                                                                                                                                                                                                        |
-| `apps/mobile/src/camera.js`              | Opens the camera                   | Rear, 640×480, 15 fps, no audio. A failure is marked as not worth retrying.                                                                                                                                                                                                                                                                                                                                              |
-| `apps/mobile/src/whip.js`                | WHIP client                        | `publishWhip()` does the offer → POST → answer exchange and returns `stop()`, whose `DELETE` gives up after 3 s. It never opens the camera, so a reconnect can reuse the same track. A 401 is marked as not worth retrying.                                                                                                                                                                                              |
-| `apps/mobile/app.json`                   | Expo's description of the app      | Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. `expo prebuild` turns this file into the Xcode project (see "Native setup").                                                                                                                                                                                                                                                            |
-| `apps/mobile/package.json`               | Dependencies and scripts           | Expo SDK 57 (D-047). It has no `"type": "module"`, unlike the repo root, because Expo's config tooling expects CommonJS there; the app source still uses `import`. Android/web scripts removed. `zod` is listed directly because an app outside the workspaces cannot import `packages/shared` (D-051).                                                                                                                  |
-| `apps/mobile/package-lock.json`          | Exact installed versions           | The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard's.                                                                                                                                                                                                                                                                                                 |
-| `apps/mobile/assets/`                    | Template icons and splash images   | Placeholders from the template.                                                                                                                                                                                                                                                                                                                                                                                          |
-| `apps/mobile/.gitignore`                 | Keeps generated files out of git   | `ios/`, `android/`, `.expo/` and `node_modules/` are generated, so they are never committed.                                                                                                                                                                                                                                                                                                                             |
-| `apps/mobile/LICENSE`                    | Expo's MIT notice for the template | Kept because the starter files came from Expo's template.                                                                                                                                                                                                                                                                                                                                                                |
+| File                                | Job                                | Key idea                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/mobile/index.js`              | Entry point named by `main`        | `registerRootComponent(App)` tells React Native which component is the app.                                                                                                                                                                                                                                                                                                       |
+| `apps/mobile/App.js`                | Chooses the screen                 | Reads the saved settings, then shows Settings (nothing saved, or editing) or the stream screen. Plain state, no navigation library (D-051).                                                                                                                                                                                                                                       |
+| `apps/mobile/src/MainScreen.js`     | Main screen                        | One huge button for the helper: tap = Start (camera + listening); during a session a tap = spoken hint and a 2 s long-press = Stop, so the blind user cannot end it by accident (D-069). Camera status above; last answer and Language / Settings (both off during a session) below. VoiceOver labels and hints in the chosen language; large text capped only on the giant word. |
+| `apps/mobile/src/labels.js`         | Screen words in EN and FR          | One table per language, and `cameraStateOf()`, which turns the publisher's free text ("reconnecting (try 2…)") into a state name. The Settings screen stays English: a sighted helper fills it once.                                                                                                                                                                              |
+| `apps/mobile/src/AnswerCard.js`     | Last answer on screen              | For sighted testers: the question, the answer, the guard reason in plain words, and the first evidence frame from `GET /api/frames/:id/thumb`. A picture that fails to load (deleted by retention) shows "Picture no longer stored". The picture is hidden from VoiceOver.                                                                                                        |
+| `apps/mobile/src/spokenMessages.js` | Everything the app says itself     | One EN/FR table: session notices (Ready, the hint, "Yes?", Stopped) and errors (no connection, timeout, busy, microphone refused, dictation missing…). Guard answers ("I'm not sure", daily limit) come from the server. No RN import, so the smoke check reads it in Node.                                                                                                       |
+| `apps/mobile/src/wakeWord.js`       | Is this sentence for us?           | `matchWakeWord()`: the sentence must start with "Assistant" (one lead-in like "hey" or « dis » allowed, "assistante" accepted); returns the question after it, an empty question for a bare "Assistant", or null. No RN import.                                                                                                                                                   |
+| `apps/mobile/src/alerts.js`         | Hears warnings from the Mac        | A WebSocket to `/ws` (retry 2 → 10 s). Ignores every type but `alert`, checks it with a local copy of the schema, and hands it to `useAssistant`, which speaks it after the alert cue. An alert that arrives while the user is asking waits until the phone is idle (only the newest one). No RN import.                                                                          |
+| `apps/mobile/src/useStreaming.js`   | Camera stream as a hook            | Starts/stops the publisher, keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. Moved out of the old StreamScreen in P7-T01.                                                                                                                                                                                        |
+| `apps/mobile/src/useAssistant.js`   | The hands-free session             | `start()` / `stop()` / `hint()` and the loop: listen → wake word? → ask → speak → listen, until Stop. Never listens while speaking. Alerts and the hint are queued and said between questions. Survives native errors (catch, wait, retry) and resets the recognizer when rounds keep ending at once.                                                                             |
+| `apps/mobile/src/askClient.js`      | Calls `POST /api/ask`              | Plain `fetch`, no React Native import (so the smoke check runs it in Node). 25 s timeout. Every failure becomes an `AskError` with a `kind` (offline, timeout, busy, server…). A local copy of the reply schema (D-066).                                                                                                                                                          |
+| `apps/mobile/src/listen.js`         | Speech-to-text on the phone        | `listenOnce(lang)` = one question with `expo-speech-recognition`, on the phone only. Asks for the microphone only, never for iOS speech permission, so the voice cannot go to Apple's servers (D-067). Library error codes → our own short list.                                                                                                                                  |
+| `apps/mobile/src/speak.js`          | Speaks aloud                       | `expo-speech` with the iPhone's en-US/fr-FR voice, in its own iOS audio session. Each new sentence stops the one before. `speak()` never rejects and never hangs: it also polls "still talking?" and has a time limit based on the text's length, because iOS sometimes never reports the end (by-ear test).                                                                      |
+| `apps/mobile/src/cues.js`           | Sounds + vibrations                | Four cues, each a short tone and a haptic: listen (two rising notes, light tap), sent (one note, medium tap), error (low note, error buzz), alert (three beeps, warning buzz). `cue()` resolves when the sound ends, so the microphone opens after the beep. Plays even with the silent switch on.                                                                                |
+| `apps/mobile/assets/sounds/`        | The cue sounds                     | Four tiny WAVs (mono, 22 kHz, under 0.4 s) made from sine tones by `scripts/make-sounds.sh`, so there is no third-party audio to license.                                                                                                                                                                                                                                         |
+| `apps/mobile/src/SettingsScreen.js` | Settings screen                    | Three fields, shows the first validation error, Save.                                                                                                                                                                                                                                                                                                                             |
+| `apps/mobile/src/settings.js`       | Saves the settings                 | One JSON value in the iOS Keychain, checked with Zod on save and on load. Damaged data counts as "not set up". The question language (P7-T03) has its own key: the first value follows the iPhone's language (French phone → French, anything else → English), then the EN/FR button's choice is saved.                                                                           |
+| `apps/mobile/src/publisher.js`      | Keeps the video flowing            | The reconnect loop, the pause in the background, and the handling of a Stop that arrives mid-try. No React in it.                                                                                                                                                                                                                                                                 |
+| `apps/mobile/src/camera.js`         | Opens the camera                   | Rear, 640×480, 15 fps, no audio. A failure is marked as not worth retrying.                                                                                                                                                                                                                                                                                                       |
+| `apps/mobile/src/whip.js`           | WHIP client                        | `publishWhip()` does the offer → POST → answer exchange and returns `stop()`, whose `DELETE` gives up after 3 s. It never opens the camera, so a reconnect can reuse the same track. A 401 is marked as not worth retrying.                                                                                                                                                       |
+| `apps/mobile/app.json`              | Expo's description of the app      | Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. `expo prebuild` turns this file into the Xcode project (see "Native setup").                                                                                                                                                                                                                     |
+| `apps/mobile/package.json`          | Dependencies and scripts           | Expo SDK 57 (D-047). It has no `"type": "module"`, unlike the repo root, because Expo's config tooling expects CommonJS there; the app source still uses `import`. Android/web scripts removed. `zod` is listed directly because an app outside the workspaces cannot import `packages/shared` (D-051).                                                                           |
+| `apps/mobile/package-lock.json`     | Exact installed versions           | The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard's.                                                                                                                                                                                                                                                          |
+| `apps/mobile/assets/`               | Template icons and splash images   | Placeholders from the template.                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/mobile/.gitignore`            | Keeps generated files out of git   | `ios/`, `android/`, `.expo/` and `node_modules/` are generated, so they are never committed.                                                                                                                                                                                                                                                                                      |
+| `apps/mobile/LICENSE`               | Expo's MIT notice for the template | Kept because the starter files came from Expo's template.                                                                                                                                                                                                                                                                                                                         |
 
 The generator also wrote `AGENTS.md` and `.claude/settings.json`. They were deleted: the first recommends EAS cloud builds, Expo Router and a TypeScript check, which contradict D-002 and D-004, and the second turned on an editor plugin nobody asked for.
 
@@ -243,29 +245,31 @@ Settings in the generated `Info.plist`:
 
 **Pause in the background (D-052).** When the app came back after 15 s on the Home Screen, the old connection recovered and sent packets for 33 s, but no frame could be decoded. It still reported `connected`, so the rule above could not see it. Now the app closes the connection and turns the camera off when iOS puts it in the background, and starts fresh when it is active again. The short `inactive` state, such as Control Center or a notification sliding over the app, changes nothing, because the camera keeps working during it.
 
-**On the phone only, without patching the library (D-067).** iOS can recognise speech on the phone or on Apple's servers. Our library only forces "on the phone" when the phone already has that language, and otherwise quietly uses the servers. Using the servers needs the iOS "Speech Recognition" permission, and the app never asks for it: it asks for the microphone only. So when a language is missing, iOS cannot send the voice away, it reports an error, and the app records the question and sends it to our own server instead (Gemini transcribes it, the file is then deleted on both sides).
+**On the phone only, without patching the library (D-067).** iOS can recognise speech on the phone or on Apple's servers. Our library only forces "on the phone" when the phone already has that language, and otherwise quietly uses the servers. Using the servers needs the iOS "Speech Recognition" permission, and the app never asks for it: it asks for the microphone only. So when a language is missing, iOS cannot send the voice away; it reports an error and the app tells the helper to add that keyboard (D-069 removed the recording fallback).
 
-**When to stop recording (fallback).** No speech recognizer means no "the user stopped talking" event, so `useFallbackRecorder.js` uses loudness. Five times a second it reads the microphone level (dBFS: 0 is the loudest, a quiet room is about −60). Above −35 means "speaking". After that, 1.5 s below −45 means "finished". Nobody speaks within 6 s → nothing is sent. Never longer than 12 s. A second tap also ends it.
+**The wake word (D-069).** In a session the phone hears everything, so a sentence is a question only if it starts with "Assistant". `wakeWord.js` simplifies each word (lower case, no accents, no punctuation), skips one lead-in ("hey", "ok", « dis »), and checks for "assistant" or "assistante". The rest of the sentence is the question. A bare "Assistant" gets a spoken "Yes?" and the next sentence is the question: speaking first makes the user wait while the microphone restarts (without it, "Is there a book?" arrived as "A book").
 
-**Every sentence has a number.** Answers, error messages and alerts are spoken by `sayThenIdle()`. When a sentence ends, it sets the screen back to idle only if its number is still the newest one. A tap during an answer, or an alert during an answer, moves the number on, so the cut sentence cannot switch the screen to idle under the new one. It is the same trick as the publisher's try numbers.
+**The session loop.** One round = listen until iOS ends it after a pause → decide → maybe ask and speak → next round. Three details came from the by-ear test: (1) wait 0.5 s between rounds, because starting again at once made iOS fail every round instantly; (2) if three rounds in a row still end within 0.8 s, cancel the recognizer and pause 2 s; (3) every round is inside try/catch, so a surprise error in a native module makes the phone wait and retry instead of silently stopping. A session number (like the publisher's try numbers) lets Stop end a round that is still inside an await.
 
-**Alerts never talk over the user.** While listening or thinking, an arriving alert is kept (only the newest), and spoken when the phone goes idle. During an answer it takes over: a warning matters more than the end of an answer.
+**"Ready" waits for the server.** The phone's camera reports "live" as soon as WebRTC connects, but the server's sampler can take up to 10 s more to notice the stream (D-042). So Start asks `GET /api/stream` every 0.5 s until a frame from this session is stored, then says "Ready" (at most 25 s).
 
-**Beep first, then the microphone.** `cue()` resolves when its sound ends, and only then does listening start, otherwise the recognizer would hear our own beep as the start of the question.
+**Audio setup.** The audio mode is set once ("record and play, loudspeaker, works with the silent switch on") and never switched: switching it around each question made iOS refuse with "insufficient priority" (OSStatus 561017449). Speech uses its own iOS audio session (`useApplicationAudioSession: false`): sharing the microphone's session, iOS often never reported the end of an answer. As a second safety net `speak()` also polls "still talking?" twice a second and gives up after a time based on the answer's length.
+
+**Alerts never talk over the user.** While the phone only listens for the wake word, an alert cancels the listening and is said at once (three beeps, warning vibration, then the sentence). While a question is being answered it waits its turn; only the newest waiting one is kept.
 
 ## Inputs, outputs, config
 
-| Item                   | Where it comes from                                 | Notes                                                 |
-| ---------------------- | --------------------------------------------------- | ----------------------------------------------------- |
-| Mac address            | Typed on the settings screen, saved in the Keychain | The value of `LAN_IP`, from `scripts/lan-ip.sh`.      |
-| Publish user, password | Typed on the settings screen, saved in the Keychain | `PUBLISH_USER` and `PUBLISH_PASS` in `.env` (D-045).  |
-| WHIP address (built)   | `http://<address>:8889/live/whip`                   | Port and path are fixed (D-035).                      |
-| Output                 | H264 video to MediaMTX path `live`, no audio        | The API's sampler reads it over RTSP.                 |
-| Question language      | EN/FR button on the main screen, in the Keychain    | Sent as `lang`; also sets the recognizer and voice.   |
-| Question (out)         | `POST /api/ask` JSON `{question, lang}`, or `audio` | Audio only in the fallback; never stored (CLAUDE.md). |
-| Answer (in)            | `{answer, guard, evidence_frame_ids, …}`            | Checked with a local copy of the schema (D-066).      |
-| Evidence picture (in)  | `GET /api/frames/:id/thumb`                         | Hidden from VoiceOver.                                |
-| Alerts (in)            | `/ws` messages of type `alert`                      | Test one: `POST /api/alerts/test`.                    |
+| Item                   | Where it comes from                                 | Notes                                                |
+| ---------------------- | --------------------------------------------------- | ---------------------------------------------------- |
+| Mac address            | Typed on the settings screen, saved in the Keychain | The value of `LAN_IP`, from `scripts/lan-ip.sh`.     |
+| Publish user, password | Typed on the settings screen, saved in the Keychain | `PUBLISH_USER` and `PUBLISH_PASS` in `.env` (D-045). |
+| WHIP address (built)   | `http://<address>:8889/live/whip`                   | Port and path are fixed (D-035).                     |
+| Output                 | H264 video to MediaMTX path `live`, no audio        | The API's sampler reads it over RTSP.                |
+| Question language      | EN/FR button on the main screen, in the Keychain    | Sent as `lang`; also sets the recognizer and voice.  |
+| Question (out)         | `POST /api/ask` JSON `{question, lang}`             | Text only: no audio leaves the phone (D-069).        |
+| Answer (in)            | `{answer, guard, evidence_frame_ids, …}`            | Checked with a local copy of the schema (D-066).     |
+| Evidence picture (in)  | `GET /api/frames/:id/thumb`                         | Hidden from VoiceOver.                               |
+| Alerts (in)            | `/ws` messages of type `alert`                      | Test one: `POST /api/alerts/test`.                   |
 
 ## How to run and check it
 
@@ -288,7 +292,7 @@ To build, install and open the app on the iPhone (plugged into the Mac, unlocked
 npx expo run:ios --device 00008030-0005348102DB402E   # the iPhone's UDID; skips the device picker
 ```
 
-The first launch shows Settings; after saving, the expected screen is the camera status line, the huge Talk button, and Language / Start camera / Settings below it. The command stays running as the JavaScript server (Metro). When only JavaScript changed, `npx expo start --dev-client` is enough and no rebuild is needed.
+The first launch shows Settings; after saving, the expected screen is the camera status line, the huge Start button, and Language / Settings below it. The command stays running as the JavaScript server (Metro). When only JavaScript changed, `npx expo start --dev-client` is enough and no rebuild is needed.
 
 To check that the phone's video reaches the server, with Docker running, run this from the repo root and tap Start, then Stop, when it asks:
 
@@ -315,7 +319,7 @@ node scripts/smoke/phase7.js            # all sections; or: config client alerts
 curl -X POST http://localhost:3000/api/alerts/test   # the phone says the test alert
 ```
 
-`phase7.js` checks the voice packages and permission texts, runs `askClient.js` and `alerts.js` from Node against the real API (the same files the phone runs), and compares the EN and FR texts (both present, no "safe"). `make verify PHASE=7` runs it after the Phase 6 checks. What only a person can check (hearing the answer, VoiceOver, the fallback with a dictation language removed) is the by-eye list in `docs/MOBILE_SETUP.md` → "Voice".
+`phase7.js` checks the voice packages and permission texts, the "no recording, no speech permission" rules in the code, runs `askClient.js` and `alerts.js` from Node against the real API (the same files the phone runs), compares the EN and FR texts (both present, no "safe"), and sorts a table of sentences with the wake word. `make verify PHASE=7` runs it after the Phase 6 checks. What only a person can check (hearing, the session loop, VoiceOver) is the by-ear list in `docs/MOBILE_SETUP.md` → "Voice".
 
 ## Signing on a free Apple account
 
@@ -333,20 +337,21 @@ Expo only passes `-allowProvisioningUpdates` when it has to set up signing itsel
 
 Full text in `docs/DECISIONS.md`.
 
-| ID    | In one line                                                                                                                                                         |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-004 | Expo dev build compiled locally with Xcode, outside Docker and the npm workspaces. Expo Go cannot run WebRTC.                                                       |
-| D-045 | Bundle ID, settings typed on the phone and kept in the Keychain, Node 22, plain HTTP to local addresses only, first device build before any WHIP code.              |
-| D-046 | Linting from the root config and a pinned `expo-doctor` still hold. Its SDK choice was superseded by D-047.                                                         |
-| D-047 | Expo SDK 57, because `expo-doctor` fails SDK 56 on a Hermes memory regression.                                                                                      |
-| D-048 | `react-native-webrtc` pinned to 124.0.8, keep-awake and secure store installed early, arbitrary HTTP loads turned off on purpose.                                   |
-| D-049 | `expo-doctor`'s directory check excludes `react-native-webrtc` only.                                                                                                |
-| D-050 | WHIP client follows the browser page, with the session address built by hand and a 10 s limit on the POST.                                                          |
-| D-051 | Reconnect rule and waits, no retry on a wrong password or camera failure, same camera across reconnects, keep-awake only while streaming, no preview, Zod settings. |
-| D-052 | Pause in the background: close the connection, turn the camera off, start fresh on return.                                                                          |
-| D-065 | Phase 7 built first, tested once at the end.                                                                                                                        |
-| D-066 | One screen with a huge Talk button; tap to talk (ends on a pause); on-device speech-to-text with an m4a fallback to the server; language follows the phone first.   |
-| D-067 | "On the phone only" is enforced by never asking iOS for the speech-recognition permission (microphone only).                                                        |
+| ID    | In one line                                                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-004 | Expo dev build compiled locally with Xcode, outside Docker and the npm workspaces. Expo Go cannot run WebRTC.                                                          |
+| D-045 | Bundle ID, settings typed on the phone and kept in the Keychain, Node 22, plain HTTP to local addresses only, first device build before any WHIP code.                 |
+| D-046 | Linting from the root config and a pinned `expo-doctor` still hold. Its SDK choice was superseded by D-047.                                                            |
+| D-047 | Expo SDK 57, because `expo-doctor` fails SDK 56 on a Hermes memory regression.                                                                                         |
+| D-048 | `react-native-webrtc` pinned to 124.0.8, keep-awake and secure store installed early, arbitrary HTTP loads turned off on purpose.                                      |
+| D-049 | `expo-doctor`'s directory check excludes `react-native-webrtc` only.                                                                                                   |
+| D-050 | WHIP client follows the browser page, with the session address built by hand and a 10 s limit on the POST.                                                             |
+| D-051 | Reconnect rule and waits, no retry on a wrong password or camera failure, same camera across reconnects, keep-awake only while streaming, no preview, Zod settings.    |
+| D-052 | Pause in the background: close the connection, turn the camera off, start fresh on return.                                                                             |
+| D-065 | Phase 7 built first, tested once at the end.                                                                                                                           |
+| D-066 | One screen; on-device speech-to-text; language follows the phone first. Its tap-to-talk and recording fallback are superseded by D-069.                                |
+| D-067 | "On the phone only" is enforced by never asking iOS for the speech-recognition permission (microphone only).                                                           |
+| D-069 | Hands-free sessions: the helper's Start / long-press Stop, wake word "Assistant", never listening while speaking, no recording fallback. Replaces D-066's tap to talk. |
 
 ## Known limits
 
@@ -355,9 +360,11 @@ Full text in `docs/DECISIONS.md`.
 - **The publish password crosses the Wi-Fi in plain HTTP.** Anyone able to read that network's traffic could capture it. This is accepted for a demo on our own network (D-045).
 - **One stream path, so one phone at a time** (`live`, D-035).
 - **iOS only.** The `android` block in `app.json` is left over from the template, and no Android build exists.
-- **First-time settings need a sighted helper,** and the Settings screen is in English only. After that, everything is done with the Talk button.
-- **Speech-to-text needs the dictation language on the phone.** Without it every question takes the fallback: a recording sent to the server, two Gemini requests out of the free 20 per day (D-064).
-- **The loudness rule can stop too early or too late** in a very noisy street; a second tap always ends the question.
+- **First-time settings need a sighted helper,** and the Settings screen is in English only. After that, the helper only taps Start and long-presses Stop; the blind user only speaks.
+- **Speech-to-text needs the dictation language on the phone** (keyboard added in iPhone Settings). Without it the app says so and the session stops (D-069).
+- **iOS ends a sentence at a pause.** A question with a long pause in the middle arrives cut ("Assistant can I walk through"); say it in one breath.
+- **Words in the gap between rounds are lost** (about half a second after each answer or ignored sentence). Waiting for the beep after "Yes?" avoids it.
+- **No interrupting a long answer** (user decision, D-069); answers are one or two sentences.
 - **The camera status line and the publisher's details are not translated** beyond the state names in `labels.js`.
 - **Alerts are only a test until Phase 8,** and an alert sent while the phone's socket is reconnecting is lost (no replay, like the dashboard, D-043).
 - **Icons and splash image are the template's placeholders.**

@@ -26,11 +26,17 @@ const CUES = {
 const players = {};
 
 /**
- * Once at start: cues and speech must play even when the iPhone's silent switch is on — a blind
- * user relies on them.
+ * Once at start, and never changed afterwards: the app records and plays (listening, beeps and
+ * speech take turns all session long), through the loudspeaker, even with the silent switch on — a
+ * blind user relies on the sounds. Switching this mode around every question made iOS refuse with
+ * "insufficient priority" (OSStatus 561017449) while the microphone was busy, in the P7 by-ear test.
  */
-export function prepareAudio() {
-  return setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+export async function prepareAudio() {
+  try {
+    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+  } catch (error) {
+    console.warn(`audio mode not set: ${error.message}`); // sounds may follow the silent switch
+  }
 }
 
 /**

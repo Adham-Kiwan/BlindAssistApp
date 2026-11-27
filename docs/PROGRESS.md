@@ -20,13 +20,14 @@
 
 ## Current focus
 
-Phase 7 (mobile voice experience) is **built and its scripted checks pass**: tap to talk, on-device speech-to-text with a recording fallback, spoken EN/FR answers, cues + haptics, VoiceOver, answer card, spoken errors, alert listener (D-065…D-067). `make verify PHASE=7` 931 PASS / 0 FAIL, 9 planted faults caught. **Not ticked yet:** the by-ear check on the iPhone (the "verified by" of Phase 7 is the full loop on the phone, EN and FR).
+Phase 7 (mobile voice experience) is **built and tested by ear on the iPhone, not closed yet**. After the first by-ear test the design changed to **hands-free sessions** (D-069: helper's Start / Stop, wake word "Assistant", no recording fallback) and the walking-question prompt rule (D-070); paid testing model Claude Haiku 5.5 (D-068). Last test (2026-11-27): 33 wake-word questions answered in one session, memory example from the brief works, "Can I walk through the door?" → "I can't decide that for you…" + description. Checkpoint committed with `make verify` **not run** (Docker was stopped).
 
 ## Next up (in order)
 
-1. P7 by-ear check on the iPhone (needs the user): `docs/MOBILE_SETUP.md` → section 5 → "Voice", steps 1–5, with `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` for real answers (~10 of the 20 daily requests); plus one pass with VoiceOver on and the largest text size, and one fallback run with a dictation language removed (Settings → General → Keyboard → Keyboards: delete French, ask in French). The D-067 rule is confirmed only if that fallback run says "dictation is not on this phone" and still answers.
-2. Then tick P7-T01…T10 ✅, tag `phase-7`, push `main` + tag. Fixes found by the check get `P7-fix:` commits.
-3. Then P8-T01 (read Phase 8 in `docs/PLAN.md`; alerts reuse the `alert` socket type and `cues.js`'s alert cue).
+1. Small fixes from the last test: accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own wording when a low-confidence answer already starts with "I'm not sure" (needs a short decision note); a visible Stop button (user request, in progress).
+2. Remove the TEMP debug logs (`[camera]`, `[session]`, `[crash]`, `[listen]` in `apps/mobile/index.js`, `useStreaming.js`, `useAssistant.js`, `listen.js`).
+3. Finish the by-ear checks: alert while listening, Stop, French session, VoiceOver (`docs/MOBILE_SETUP.md` → "Voice").
+4. `.env` → `VLM_PROVIDER=mock`, `make up`, `node scripts/smoke/phase7.js`, `make verify PHASE=7`, planted faults; then tick P7-T01…T10, tag `phase-7`, push; `.env` back to `claude`.
 
 ## Blockers / needs user
 

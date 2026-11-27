@@ -4,23 +4,47 @@
 import * as Speech from 'expo-speech';
 
 const VOICE_LANGUAGE = { en: 'en-US', fr: 'fr-FR' };
+const START_UP_MS = 1500; // iOS needs a moment before isSpeakingAsync() says true
+const POLL_MS = 500;
+const MAX_SENTENCE_MS = 60000; // never more than this, whatever the length
 
 /**
- * Say a sentence. Resolves when it is finished, stopped or failed, so the caller can go back to
- * idle; it never rejects (a voice problem must not leave the screen stuck on "Speaking").
+ * Say a sentence. Resolves when it is finished, stopped or failed, so the caller can go on; it
+ * never rejects (a voice problem must not leave the screen stuck on "Speaking").
  * @param {string} text  @param {'en' | 'fr'} lang
  * @returns {Promise<void>}
  */
 export async function speak(text, lang) {
   await Speech.stop();
   return new Promise((resolve) => {
+    let finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearInterval(poll);
+      clearTimeout(cap);
+      resolve();
+    }
     Speech.speak(text, {
       language: VOICE_LANGUAGE[lang],
       rate: 1.0, // the normal speed; VoiceOver users can still change their system voice speed
-      onDone: resolve,
-      onStopped: resolve,
-      onError: () => resolve(),
+      // Speech gets its own iOS audio session instead of sharing the app's with the microphone.
+      // Sharing it, iOS often never reported the end of an answer (P7 by-ear test).
+      useApplicationAudioSession: false,
+      onDone: finish,
+      onStopped: finish,
+      onError: finish,
     });
+    // Safety net: iOS sometimes never reports the end of a sentence (seen in the P7 by-ear test,
+    // after listening had changed the audio setup), which left the session stuck on "speaking"
+    // forever. So also ask twice a second whether it is still talking (after a short start-up).
+    const startedAt = Date.now();
+    const poll = setInterval(async () => {
+      if (Date.now() - startedAt < START_UP_MS) return;
+      if (!(await Speech.isSpeakingAsync())) finish();
+    }, POLL_MS);
+    // Last resort, from the text's length: about 12 characters per second, plus a margin.
+    const cap = setTimeout(finish, Math.min(MAX_SENTENCE_MS, 3000 + text.length * 85));
   });
 }
 

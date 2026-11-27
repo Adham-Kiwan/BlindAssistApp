@@ -474,8 +474,8 @@ verify_phase_7() {
   verify_phase_6
   echo "== Phase 7: Mobile voice experience =="
   # P7-T01..T09: the phone's voice files, the cue sounds, the alert route, the smoke check (D-065, D-066).
-  for f in MainScreen.js useStreaming.js useAssistant.js askClient.js listen.js useFallbackRecorder.js \
-    speak.js cues.js labels.js AnswerCard.js errorMessages.js alerts.js; do check_file "apps/mobile/src/$f"; done
+  for f in MainScreen.js useStreaming.js useAssistant.js askClient.js listen.js wakeWord.js \
+    speak.js cues.js labels.js AnswerCard.js spokenMessages.js alerts.js; do check_file "apps/mobile/src/$f"; done
   for f in listen sent error alert; do check_file "apps/mobile/assets/sounds/$f.wav"; done
   for f in scripts/make-sounds.sh apps/api/src/routes/alerts.js scripts/smoke/phase7.js; do check_file "$f"; done
   [ ! -e apps/mobile/src/StreamScreen.js ] && pass "StreamScreen.js replaced by MainScreen.js" \

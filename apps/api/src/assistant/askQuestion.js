@@ -121,6 +121,11 @@ export async function askQuestion({ question, lang, sessionId, at }) {
     lang,
     suppliedIds: frames.map((f) => f.id),
   });
+  // When a guardrail replaced the model's words, keep them in the server log (text only, never
+  // spoken or stored): it shows what was blocked, for tuning the prompt and for Phase 9.
+  if (checked.guard === 'banned_phrase' || checked.guard === 'low_confidence') {
+    console.log(`assistant: guard ${checked.guard} replaced: ${String(raw).slice(0, 300)}`);
+  }
   return finish({ ...checked, provider: provider.name }, vlmMs, lap());
 }
 

@@ -1,10 +1,14 @@
-// The app's main screen (P7-T01, D-066): one huge Talk button, with the camera status above it and
-// the small controls below. Replaces StreamScreen (P4-T05). There is still no camera preview: the
-// user is blind and drawing it costs battery.
+// The app's main screen (P7-T01, D-069): one huge button for the sighted helper, the camera status
+// above it, the last answer and the setup buttons below. Replaces StreamScreen (P4-T05). There is
+// still no camera preview: the user is blind and drawing it costs battery.
+//
+// The big button: a tap on Start begins a hands-free session (camera + listening); during the
+// session a tap only speaks a hint, and a 2-second long-press stops it, so the blind user holding
+// the phone cannot end it by accident.
 //
 // VoiceOver and large text (P7-T06): every control has a label and a hint in the chosen language;
 // camera changes are announced; text follows the iPhone's text size, with a cap only on the giant
-// Talk word; the lower part scrolls, so nothing is cut off at the largest sizes.
+// button word; the lower part scrolls, so nothing is cut off at the largest sizes.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -17,6 +21,8 @@ import { useStreaming } from './useStreaming';
 
 // Camera states worth interrupting the user for. "connecting" and each retry are not.
 const ANNOUNCED_STATES = ['live', 'reconnecting', 'stopped', 'error'];
+// Long enough that a hand holding the phone does not trigger it, short enough for the helper.
+const STOP_PRESS_MS = 2000;
 
 /**
  * @param {{ settings: import('./settings').Settings, onOpenSettings: () => void }} props
@@ -28,18 +34,16 @@ export default function MainScreen({ settings, onOpenSettings }) {
     loadLanguage().then(setLang);
     prepareAudio();
   }, []);
-  const assistant = useAssistant({ settings, lang, ensureStreaming: streaming.start });
-  const running = streaming.status.running;
+  const assistant = useAssistant({ settings, lang, streaming });
   const text = LABELS[lang];
   const cameraState = cameraStateOf(streaming.status.text);
 
-  // Tell VoiceOver users when the camera goes on or is lost — but not while they are asking or
-  // hearing an answer (the microphone would hear it, or it would talk over the answer).
+  // Tell VoiceOver users when the camera goes on or is lost — but not over an answer.
   const announcedRef = useRef(cameraState);
   useEffect(() => {
     if (cameraState === announcedRef.current || !ANNOUNCED_STATES.includes(cameraState)) return;
     announcedRef.current = cameraState;
-    if (assistant.phase === 'idle') {
+    if (assistant.phase === 'off' || assistant.phase === 'waiting') {
       AccessibilityInfo.announceForAccessibility(`${text.camera} ${text.cameraState[cameraState]}`);
     }
   }, [cameraState, assistant.phase, text]);
@@ -50,6 +54,8 @@ export default function MainScreen({ settings, onOpenSettings }) {
     saveLanguage(next);
   }
 
+  const running = assistant.running;
+
   return (
     <View style={styles.container}>
       <Text style={styles.status} maxFontSizeMultiplier={2}>
@@ -57,42 +63,45 @@ export default function MainScreen({ settings, onOpenSettings }) {
       </Text>
 
       <Pressable
-        style={[styles.talk, styles[`talk_${assistant.phase}`]]}
-        onPress={assistant.onTalkPress}
+        style={[styles.big, styles[`big_${assistant.phase}`]]}
+        onPress={running ? assistant.hint : assistant.start}
+        onLongPress={running ? assistant.stop : undefined}
+        delayLongPress={STOP_PRESS_MS}
         accessibilityRole="button"
-        accessibilityLabel={text.talk[assistant.phase]}
-        accessibilityHint={assistant.phase === 'speaking' ? text.speakingHint : text.talkHint}
+        accessibilityLabel={text.button[assistant.phase]}
+        accessibilityHint={running ? text.runningHint : text.startHint}
         accessibilityState={{ busy: assistant.phase === 'thinking' }}
       >
         {/* Already 56 pt: a bigger system text size would push it out of the button. */}
         <Text
-          style={styles.talkText}
+          style={styles.bigText}
           maxFontSizeMultiplier={1.3}
           numberOfLines={1}
           adjustsFontSizeToFit
         >
-          {text.talk[assistant.phase]}
+          {text.button[assistant.phase]}
         </Text>
+        {assistant.phase === 'waiting' ? (
+          <Text style={styles.bigSub} maxFontSizeMultiplier={1.5}>
+            {text.buttonSub}
+          </Text>
+        ) : null}
       </Pressable>
 
       <ScrollView style={styles.lower} contentContainerStyle={styles.lowerContent}>
         <AnswerCard last={assistant.last} text={text} />
+        {/* Setup is the helper's job, before Start: both buttons are off during a session. */}
         <View style={styles.row}>
           <Pressable
             style={styles.small}
             onPress={toggleLanguage}
+            disabled={running}
             accessibilityRole="button"
             accessibilityLabel={text.languageLabel}
-            accessibilityHint={text.languageHint}
+            accessibilityHint={running ? text.settingsHint : text.languageHint}
+            accessibilityState={{ disabled: running }}
           >
-            <Text style={styles.smallText}>{text.language}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.small}
-            onPress={running ? streaming.stop : streaming.start}
-            accessibilityRole="button"
-          >
-            <Text style={styles.smallText}>{running ? text.stopCamera : text.startCamera}</Text>
+            <Text style={[styles.smallText, running && styles.disabledText]}>{text.language}</Text>
           </Pressable>
           <Pressable
             style={styles.small}
@@ -123,8 +132,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
-  // The Talk button takes all the free height: easy to hit without looking.
-  talk: {
+  // The big button takes all the free height: easy to hit without looking.
+  big: {
     flex: 1,
     minHeight: 220,
     borderRadius: 24,
@@ -132,14 +141,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  talk_idle: { backgroundColor: '#000' },
-  talk_listening: { backgroundColor: '#0b5394' },
-  talk_thinking: { backgroundColor: '#555' },
-  talk_speaking: { backgroundColor: '#1e6b34' },
-  talkText: {
+  big_off: { backgroundColor: '#000' },
+  big_waiting: { backgroundColor: '#0b5394' },
+  big_thinking: { backgroundColor: '#555' },
+  big_speaking: { backgroundColor: '#1e6b34' },
+  bigText: {
     color: '#fff',
     fontSize: 56,
     fontWeight: 'bold',
+  },
+  bigSub: {
+    color: '#fff',
+    fontSize: 24,
+    marginTop: 12,
   },
   // The lower part never takes more than 45 % of the screen; with big text it scrolls.
   lower: {

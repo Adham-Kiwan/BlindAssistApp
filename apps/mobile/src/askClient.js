@@ -1,6 +1,6 @@
 // Talks to the assistant on the Mac: POST /api/ask (P7-T01, D-066). Plain fetch, no React Native
 // import, so the Phase 7 smoke check can run this same file in Node against the real API.
-// Every failure becomes an AskError with a `kind`; errorMessages.js turns the kind into a spoken
+// Every failure becomes an AskError with a `kind`; spokenMessages.js turns the kind into a spoken
 // sentence in the user's language.
 import { z } from 'zod';
 
@@ -35,8 +35,6 @@ export const askReplySchema = z.object({
  * Why a question got no answer. kind:
  *   offline          the Mac did not answer (wrong address, Wi-Fi off, server stopped)
  *   timeout          the Mac took longer than ASK_TIMEOUT_MS
- *   not_understood   the recording was sent but nothing was understood (422)
- *   no_audio_fallback recordings need GEMINI_API_KEY on the server (503)
  *   busy             the server refused because of too many requests (429)
  *   server           any other error from the server, or a reply in the wrong shape
  */
@@ -50,8 +48,6 @@ export class AskError extends Error {
 
 /** Turn an HTTP status into a kind. */
 export function kindForStatus(status) {
-  if (status === 422) return 'not_understood';
-  if (status === 503) return 'no_audio_fallback';
   if (status === 429) return 'busy';
   return 'server';
 }
@@ -105,18 +101,23 @@ export function createAskClient(address) {
     },
 
     /**
-     * Ask with a recording, when the phone could not do speech-to-text itself (D-066). The server
-     * transcribes it with Gemini and forgets it. The recording is m4a from expo-audio.
-     * @param {string} fileUri  file:// address of the recording  @param {'en'|'fr'} lang
-     * @returns {Promise<AskReply>}
+     * Has the server stored a frame from the phone since `since`? (GET /api/stream, P3-T03.) Used
+     * before saying "Ready", so the first question has a picture to look at. Any problem → false.
+     * @param {Date} since
+     * @returns {Promise<boolean>}
      */
-    askAudio(fileUri, lang) {
-      const form = new FormData();
-      // React Native's FormData sends a file given as { uri, name, type }. No Content-Type header
-      // here: fetch adds it with the multipart boundary.
-      form.append('audio', { uri: fileUri, name: 'question.m4a', type: 'audio/m4a' });
-      form.append('lang', lang);
-      return post(form, {});
+    async hasFrameSince(since) {
+      try {
+        const response = await fetch(`${base}/api/stream`);
+        const status = await response.json();
+        return (
+          status.state === 'live' &&
+          typeof status.last_frame_at === 'string' &&
+          new Date(status.last_frame_at) >= since
+        );
+      } catch {
+        return false;
+      }
     },
 
     /** Address of a frame's small picture (GET /api/frames/:id/thumb), for the evidence image. */

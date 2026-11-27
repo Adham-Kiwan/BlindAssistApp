@@ -56,9 +56,12 @@ export async function ensureMicrophone() {
 /**
  * Listen to one question.
  * @param {'en' | 'fr'} lang
+ * @param {() => void} [onReady]  called once the microphone is really recording: the moment to
+ *   beep "speak now". Beeping earlier lost the first words (P7 by-ear test: "Is there a chair?"
+ *   arrived as "A chair"), because iOS needs a moment to start the audio.
  * @returns {Promise<{ text: string } | { error: string }>}
  */
-export async function listenOnce(lang) {
+export async function listenOnce(lang, onReady) {
   if (!(await ensureMicrophone())) return { error: 'mic_denied' };
 
   return new Promise((resolve) => {
@@ -76,12 +79,14 @@ export async function listenOnce(lang) {
     const heardResult = () => (heard.trim() ? { text: heard.trim() } : { error: 'no_speech' });
 
     subscriptions.push(
+      Recognizer.addListener('audiostart', () => onReady?.()),
       Recognizer.addListener('result', (event) => {
         heard = event.results[0]?.transcript ?? heard;
         if (event.isFinal) finish(heardResult());
       }),
       Recognizer.addListener('nomatch', () => finish({ error: 'no_speech' })),
       Recognizer.addListener('error', (event) => {
+        console.log(`[listen] error ${event.error}: ${event.message}`); // TEMP P7 by-ear debug
         finish({ error: ourError(event.error) });
       }),
       Recognizer.addListener('end', () => finish(heardResult())),
@@ -92,7 +97,7 @@ export async function listenOnce(lang) {
       lang: LOCALE[lang],
       requiresOnDeviceRecognition: true,
       continuous: false, // iOS ends the session by itself after a pause
-      interimResults: true, // keeps `heard` up to date, so a second tap can finish early
+      interimResults: true, // keeps `heard` up to date, so the 15 s safety stop keeps what was said
       addsPunctuation: true,
       maxAlternatives: 1,
       // iOS audio: record + play in one session, and play through the loudspeaker. Without
@@ -106,12 +111,7 @@ export async function listenOnce(lang) {
   });
 }
 
-/** Second tap while listening: stop now and use what was heard so far. */
-export function finishListening() {
-  Recognizer.stop();
-}
-
-/** Throw away the current question (the screen is closing). */
+/** Stop listening now and drop what was heard (Stop, an alert, the hint, the screen closing). */
 export function cancelListening() {
   Recognizer.abort();
 }

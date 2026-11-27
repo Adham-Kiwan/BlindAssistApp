@@ -1,12 +1,19 @@
 // Every word the main screen shows or VoiceOver reads, in English and French (P7-T06). One table,
 // so a missing translation is easy to spot (the Phase 7 smoke check compares the two languages).
-// Spoken error sentences are in errorMessages.js.
+// Spoken sentences are in spokenMessages.js.
 
 export const LABELS = {
   en: {
-    talk: { idle: 'Talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking' },
-    talkHint: 'Ask a question about what the camera sees. Tap again when you have finished.',
-    speakingHint: 'Tap to stop the answer and ask again.',
+    // The big button (D-069): what it says in each phase of a session.
+    button: {
+      off: 'Start',
+      waiting: 'Listening',
+      thinking: 'Thinking…',
+      speaking: 'Speaking',
+    },
+    buttonSub: 'Say “Assistant…”',
+    startHint: 'Starts the camera and listening. Long-press for two seconds to stop.',
+    runningHint: 'Tap to hear how to ask. Long-press for two seconds to stop.',
     camera: 'Camera',
     cameraState: {
       live: 'on',
@@ -16,10 +23,8 @@ export const LABELS = {
       stopped: 'off',
       error: 'problem',
     },
-    startCamera: 'Start camera',
-    stopCamera: 'Stop camera',
     settings: 'Settings',
-    settingsHint: 'Stop the camera first.',
+    settingsHint: 'Stop the session first.',
     language: 'English',
     languageLabel: 'Language: English',
     languageHint: 'Switches to French',
@@ -40,14 +45,16 @@ export const LABELS = {
     },
   },
   fr: {
-    talk: {
-      idle: 'Parler',
-      listening: 'J’écoute…',
+    button: {
+      off: 'Démarrer',
+      waiting: 'J’écoute',
       thinking: 'Je réfléchis…',
       speaking: 'Réponse',
     },
-    talkHint: 'Posez une question sur ce que voit la caméra. Touchez encore quand vous avez fini.',
-    speakingHint: 'Touchez pour arrêter la réponse et reposer une question.',
+    buttonSub: 'Dites « Assistant… »',
+    startHint: 'Allume la caméra et l’écoute. Appui long de deux secondes pour arrêter.',
+    runningHint:
+      'Touchez pour savoir comment poser une question. Appui long de deux secondes pour arrêter.',
     camera: 'Caméra',
     cameraState: {
       live: 'allumée',
@@ -57,10 +64,8 @@ export const LABELS = {
       stopped: 'éteinte',
       error: 'problème',
     },
-    startCamera: 'Allumer la caméra',
-    stopCamera: 'Éteindre la caméra',
     settings: 'Réglages',
-    settingsHint: 'Éteignez d’abord la caméra.',
+    settingsHint: 'Arrêtez d’abord la session.',
     language: 'Français',
     languageLabel: 'Langue : français',
     languageHint: 'Passe à l’anglais',

@@ -144,23 +144,27 @@ Expected: every line says PASS. Tap Stop as soon as the script asks, because it 
 
 To see the video yourself, tap Start and open <http://localhost:8889/live/> in a browser on the Mac.
 
-The main screen's buttons are **Talk** (huge), then **Start camera** / **Stop camera** and **Settings** below it: "Start" in the steps above means Start camera.
+The main screen has one huge **Start** button, with **Language** and **Settings** below it. "Start" in the steps above means that button: it starts the camera and the listening together.
 
 ### Voice (Phase 7)
 
-**Once on the iPhone, so questions are understood on the phone itself:** Settings → General → Keyboard → turn on **Enable Dictation**, and add the **English (US)** and **French (France)** keyboards (Settings → General → Keyboard → Keyboards → Add New Keyboard). iOS then downloads both dictation languages; wait a few minutes on Wi-Fi. A missing language still works, through the recording fallback (it uses the Mac's Gemini quota, 2 requests per question).
+**Once on the iPhone, so questions are understood on the phone itself:** Settings → General → Keyboard → turn on **Enable Dictation**, and add the **English (US)** and **French (France)** keyboards (Settings → General → Keyboard → Keyboards → Add New Keyboard). iOS then downloads both dictation languages; wait a few minutes on Wi-Fi. If a language is missing, the app says so when you start and stops listening (D-069).
 
-**Permissions:** the first Talk tap asks for the **microphone**: tap Allow. The app never asks for "Speech Recognition", on purpose (D-067). If the microphone was refused: Settings → BlindAssist → Microphone.
+**Permissions:** the first Start asks for the **microphone**: tap Allow. The app never asks for "Speech Recognition", on purpose (D-067). If the microphone was refused: Settings → BlindAssist → Microphone.
+
+**How a session works (D-069):** the helper picks the language, taps **Start** and hands over the phone. After "Ready", the blind user asks out loud, always starting with the wake word: "Assistant, what is in front of me?" / « Assistant, qu'est-ce qu'il y a devant moi ? ». Sentences without "Assistant" are ignored. A bare "Assistant" gets "Yes?", then a beep: ask after the beep. A short tap on the screen says how to ask. The helper ends the session with a **2-second long-press**.
 
 **Check by ear** (Docker running, app open):
 
-1. Tap Talk, hear the rising beep, ask "What do you see?". Expected: a short beep, then a spoken answer, and the answer card on screen.
-2. Tap the language button (it says the current language), then ask in French.
-3. Tap Talk while it is speaking: speech stops and it listens again.
-4. Turn the Mac's Wi-Fi off, ask: expected "No connection to the computer…".
-5. From the Mac: `curl -X POST http://localhost:3000/api/alerts/test`: expected three beeps, a warning vibration and "Test alert: there may be an obstacle ahead."
+1. Tap Start. Expected: "Thinking…" for a few seconds, then "Ready. Say Assistant, then your question."
+2. Point at a cup: "Assistant, is there a cup on the table?" Expected: a short beep, then a spoken answer, and the answer card on screen.
+3. "What do you see?" without the wake word: nothing happens. Then "Assistant, what do you see?": answered.
+4. "Assistant", wait for "Yes?" and the beep, then "Is there a book on the floor?": answered.
+5. Point at a closed door: "Assistant, can I walk through the door?" Expected: "I can't decide that for you…" followed by a description (never "safe", never yes or no).
+6. From the Mac while it listens: `curl -X POST http://localhost:3000/api/alerts/test`. Expected: three beeps, a warning vibration and "Test alert: there may be an obstacle ahead."
+7. Long-press 2 s: "Stopped.", Camera off. Switch to Français, Start, « Assistant, qu'est-ce que tu vois ? »: a French answer.
 
-Real answers need `VLM_PROVIDER=gemini` (see `docs/services/assistant.md`); with `mock` the answers are fixed test sentences.
+Real answers need a real provider in `.env` (`VLM_PROVIDER=claude` or `gemini`, see `docs/services/assistant.md`); with `mock` the answers are fixed test sentences.
 
 ## 6. Every day
 

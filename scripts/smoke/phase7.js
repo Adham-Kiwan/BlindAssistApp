@@ -4,7 +4,7 @@
 //
 // - config:  voice packages installed, permission texts in app.json, the cue sounds, and the D-067
 //            rule in the code (microphone permission only, on-device recognition required)
-// - strings: the phone's EN/FR texts (screen labels, spoken errors) are complete in both languages
+// - strings: the phone's EN/FR texts (screen labels, spoken sentences, the wake word) are complete in both languages
 //            and never say "safe"; the phone's schema copies match packages/shared
 // - client:  apps/mobile/src/askClient.js — the same file the phone runs — against the real API
 //            (mock provider): EN/FR answers, evidence thumbnail, error kinds
@@ -29,7 +29,8 @@ const { createAskClient, askReplySchema, AskError, kindForStatus } = await impor
   new URL('src/askClient.js', MOBILE)
 );
 const { connectAlerts, alertMessageSchema } = await import(new URL('src/alerts.js', MOBILE));
-const { ERROR_MESSAGES, errorMessage } = await import(new URL('src/errorMessages.js', MOBILE));
+const { SPOKEN_MESSAGES, spokenMessage } = await import(new URL('src/spokenMessages.js', MOBILE));
+const { matchWakeWord } = await import(new URL('src/wakeWord.js', MOBILE));
 const { LABELS, cameraStateOf } = await import(new URL('src/labels.js', MOBILE));
 
 let failed = false;
@@ -52,7 +53,6 @@ async function sectionConfig() {
     'expo-haptics',
     'expo-audio',
     'expo-asset', // expo-audio's peer: without it npm picks a newer major and bundling fails
-    'expo-file-system',
   ]) {
     check(Boolean(pkg.dependencies[name]), `package.json depends on ${name}`);
     const installed = await stat(new URL(`node_modules/${name}/package.json`, MOBILE)).catch(
@@ -103,14 +103,9 @@ async function sectionConfig() {
   // D-067: the voice may only be recognised on the phone. The app asks for the microphone, never
   // for iOS speech-recognition permission, and always requires on-device recognition.
   const sources = await Promise.all(
-    [
-      'listen.js',
-      'useAssistant.js',
-      'MainScreen.js',
-      'useFallbackRecorder.js',
-      'cues.js',
-      'speak.js',
-    ].map((f) => readText(`src/${f}`)),
+    ['listen.js', 'useAssistant.js', 'MainScreen.js', 'cues.js', 'speak.js'].map((f) =>
+      readText(`src/${f}`),
+    ),
   );
   const all = sources.join('\n');
   check(
@@ -125,9 +120,14 @@ async function sectionConfig() {
     /requiresOnDeviceRecognition:\s*true/.test(sources[0]),
     'listen.js requires on-device recognition',
   );
+  // D-069: no recording is made or uploaded any more; questions leave the phone as text only.
   check(
-    /deleteRecording\(/.test(sources[1]) && /\.delete\(\)/.test(sources[3]),
-    'the fallback recording is deleted after the upload',
+    !/useAudioRecorder|askAudio|FormData/.test(all + (await readText('src/askClient.js'))),
+    'no audio recording or upload in the phone code (D-069)',
+  );
+  check(
+    !/"expo-file-system"/.test(await readText('package.json')),
+    'expo-file-system removed (it only deleted recordings)',
   );
 }
 
@@ -138,38 +138,62 @@ async function sectionStrings() {
   // Spoken errors: every kind has both languages, and none says "safe".
   let complete = 0;
   const banned = [];
-  for (const [kind, texts] of Object.entries(ERROR_MESSAGES)) {
+  for (const [kind, texts] of Object.entries(SPOKEN_MESSAGES)) {
     if (texts.en?.trim() && texts.fr?.trim()) complete += 1;
     for (const text of [texts.en ?? '', texts.fr ?? '']) {
       if (containsBannedPhrase(text)) banned.push(`${kind}: ${text}`);
     }
   }
-  const kinds = Object.keys(ERROR_MESSAGES);
+  const kinds = Object.keys(SPOKEN_MESSAGES);
   check(
     complete === kinds.length,
-    `every spoken error has EN and FR (${complete}/${kinds.length})`,
+    `every spoken sentence has EN and FR (${complete}/${kinds.length})`,
   );
-  check(banned.length === 0, `no spoken error says "safe" (${banned.join(' | ')})`);
+  check(banned.length === 0, `no spoken sentence says "safe" (${banned.join(' | ')})`);
   check(
-    errorMessage('no-such-kind', 'fr') === ERROR_MESSAGES.server.fr,
-    'an unknown error kind still says something (the general message)',
+    spokenMessage('no-such-kind', 'fr') === SPOKEN_MESSAGES.server.fr,
+    'an unknown kind still says something (the general message)',
   );
   // Every kind the code can produce has a sentence.
+  // Every kind the code can say: session notices, ask errors, listening errors that end a session.
   const produced = [
+    'ready',
+    'hint',
+    'yes',
+    'stopped',
     'offline',
     'timeout',
     'busy',
     'server',
-    'not_understood',
-    'no_audio_fallback',
-    'no_speech',
     'mic_denied',
-    'interrupted',
-    'stt_failed',
     'language_missing',
+    'stt_failed',
   ];
-  const missing = produced.filter((k) => !ERROR_MESSAGES[k]);
-  check(missing.length === 0, `a sentence for every error kind (${missing.join(', ')})`);
+  const missing = produced.filter((k) => !SPOKEN_MESSAGES[k]);
+  check(missing.length === 0, `a sentence for every kind the app says (${missing.join(', ')})`);
+
+  // The wake word (D-069): what is and is not a question for the app.
+  const wakeCases = [
+    ['Assistant, what do you see?', 'what do you see?'],
+    ['assistant what color is the wall', 'what color is the wall'],
+    ['Hey Assistant, is there a chair?', 'is there a chair?'],
+    ["Assistant, qu'est-ce que tu vois ?", "qu'est-ce que tu vois ?"],
+    ['Dis Assistante, où est la porte ?', 'où est la porte ?'],
+    ['Assistant', ''],
+    ['Assistant.', ''],
+    ['What do you see?', null],
+    ['I asked the assistant yesterday', null],
+    ['Hey, can you pass the salt', null],
+    ['', null],
+  ];
+  const wrong = wakeCases.filter(([heard, want]) => {
+    const got = matchWakeWord(heard);
+    return want === null ? got !== null : got?.question !== want;
+  });
+  check(
+    wrong.length === 0,
+    `wake word: ${wakeCases.length - wrong.length}/${wakeCases.length} sentences sorted right (${wrong.map(([h]) => `"${h}"`).join(', ')})`,
+  );
 
   // Screen labels: same keys in both languages (nested), no empty text, no "safe".
   const flatten = (obj, prefix = '') =>
@@ -311,11 +335,10 @@ async function sectionClient() {
     'unreachable Mac → kind "offline"',
   );
   check(
-    kindForStatus(422) === 'not_understood' &&
-      kindForStatus(503) === 'no_audio_fallback' &&
-      kindForStatus(429) === 'busy' &&
-      kindForStatus(500) === 'server',
-    'HTTP 422 / 503 / 429 / 500 → not_understood / no_audio_fallback / busy / server',
+    kindForStatus(429) === 'busy' &&
+      kindForStatus(500) === 'server' &&
+      kindForStatus(400) === 'server',
+    'HTTP 429 / 500 / 400 → busy / server / server',
   );
   check(client.socketUrl() === 'ws://localhost:3000/ws', `socket address ${client.socketUrl()}`);
 }
