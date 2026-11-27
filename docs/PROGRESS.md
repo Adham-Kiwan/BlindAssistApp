@@ -33,7 +33,7 @@ Phase 7 (mobile voice experience) is **built and its scripted checks pass**: tap
 - [ ] **P7 by-ear check on the iPhone** (see Next up 1). The app with the voice libraries was built and installed on the iPhone in session 26 (check the SESSION_LOG entry for the result).
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Decide before Phase 9 whether to set up **billing** on the Gemini project (free tier = 20 requests/day; billing raises limits and stops Google using testers' frames; add a budget alert). See D-064.
-- [ ] `GEMINI_API_KEY` is in `.env`, but **`VLM_PROVIDER` is still `mock`** there. For real answers set `VLM_PROVIDER=gemini` in `.env` and run `docker compose up -d --no-deps api` (verify recreates the API from `.env`, the smoke checks expect `mock`, so switch back before `make verify`).
+- [ ] **`.env` is on `VLM_PROVIDER=claude`** (Claude Haiku 5.5, paid, D-068). Switch it back to `mock` before `make verify` (the smoke checks expect the mock), then `docker compose up -d --no-deps --wait api`.
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
 - [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
