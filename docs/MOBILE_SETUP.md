@@ -152,7 +152,7 @@ The main screen has one huge **Start** button, with **Language** and **Settings*
 
 **Permissions:** the first Start asks for the **microphone**: tap Allow. The app never asks for "Speech Recognition", on purpose (D-067). If the microphone was refused: Settings → BlindAssist → Microphone.
 
-**How a session works (D-069):** the helper picks the language, taps **Start** and hands over the phone. After "Ready", the blind user asks out loud, always starting with the wake word: "Assistant, what is in front of me?" / « Assistant, qu'est-ce qu'il y a devant moi ? ». Sentences without "Assistant" are ignored. A bare "Assistant" gets "Yes?", then a beep: ask after the beep. A short tap on the screen says how to ask. The helper ends the session with a **2-second long-press**.
+**How a session works (D-069):** the helper picks the language, taps **Start** and hands over the phone. After "Ready", the blind user asks out loud, always starting with the wake word: "Assistant, what is in front of me?" / « Assistant, qu'est-ce qu'il y a devant moi ? ». Sentences without "Assistant" are ignored. A bare "Assistant" gets "Yes?", then a beep: ask after the beep. A short tap on the screen says how to ask. The helper ends the session with the red **Stop** button under the answer, or a **2-second long-press** on the big button.
 
 **Check by ear** (Docker running, app open):
 
@@ -162,7 +162,7 @@ The main screen has one huge **Start** button, with **Language** and **Settings*
 4. "Assistant", wait for "Yes?" and the beep, then "Is there a book on the floor?": answered.
 5. Point at a closed door: "Assistant, can I walk through the door?" Expected: "I can't decide that for you…" followed by a description (never "safe", never yes or no).
 6. From the Mac while it listens: `curl -X POST http://localhost:3000/api/alerts/test`. Expected: three beeps, a warning vibration and "Test alert: there may be an obstacle ahead."
-7. Long-press 2 s: "Stopped.", Camera off. Switch to Français, Start, « Assistant, qu'est-ce que tu vois ? »: a French answer.
+7. Tap the red **Stop** button (or long-press the big button 2 s): "Stopped.", Camera off. Switch to Français, Start, « Assistant, qu'est-ce que tu vois ? »: a French answer.
 
 Real answers need a real provider in `.env` (`VLM_PROVIDER=claude` or `gemini`, see `docs/services/assistant.md`); with `mock` the answers are fixed test sentences.
 

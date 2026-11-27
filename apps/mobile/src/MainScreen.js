@@ -90,6 +90,19 @@ export default function MainScreen({ settings, onOpenSettings }) {
 
       <ScrollView style={styles.lower} contentContainerStyle={styles.lowerContent}>
         <AnswerCard last={assistant.last} text={text} />
+        {/* The helper's visible Stop (user request): one tap ends the session. Shown only during a
+            session; the 2-second long-press on the big button stays as a second way. */}
+        {running ? (
+          <Pressable
+            style={[styles.small, styles.stop]}
+            onPress={assistant.stop}
+            accessibilityRole="button"
+            accessibilityLabel={text.stop}
+            accessibilityHint={text.stopHint}
+          >
+            <Text style={[styles.smallText, styles.stopText]}>{text.stop}</Text>
+          </Pressable>
+        ) : null}
         {/* Setup is the helper's job, before Start: both buttons are off during a session. */}
         <View style={styles.row}>
           <Pressable
@@ -183,6 +196,13 @@ const styles = StyleSheet.create({
   smallText: {
     fontSize: 20,
     fontWeight: '600',
+  },
+  stop: {
+    backgroundColor: '#b00020',
+    borderColor: '#b00020',
+  },
+  stopText: {
+    color: '#fff',
   },
   disabledText: {
     color: '#595959', // 7:1 on white, still readable when disabled
