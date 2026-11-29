@@ -59,6 +59,8 @@ sequenceDiagram
 | `app/detect.py` | YOLOv8 nano object detection (label, confidence, box) | Classes only. **No faces, no identification.** |
 | `app/embed.py` | CLIP image vector and multilingual text vector (512 numbers, length 1) | Image and text live in one space, so "une fleur" finds the flower photo |
 | `app/hazards.py` | P8: "maybe a closed door / stairs / obstacle?" scores from the CLIP vector + YOLO boxes | Zero-shot: compare the frame's vector with a few sentences, softmax → shares; no training, ~1 ms |
+| `app/textmetrics.py` | P8: character error rate (CER) = Levenshtein distance / length of the right text | Reused by Phase 9 for the OCR metric |
+| `app/showcase.py` | P8: spoils the two sign fixtures (dark, blur, both, noise), reads them with OCR before and after `enhance()`, writes `preprocessing-showcase.json` + before/after pictures | Same steps as the pipeline, so it measures what the user really gets |
 | `app/pipeline.py` | Runs the stages in order, stops early, times every stage | The cooling design: cheap → expensive |
 | `app/schemas.py` | Pydantic models for the JSON in/out | Validated at the boundary, like Zod on the JS side |
 | `app/main.py` | FastAPI: `/health`, `/analyze`, `/embed-text`; loads models once | Models load at start-up, not per request |
@@ -109,6 +111,19 @@ When there is text, **each line is cut out and read separately**: inside the cro
 ### Objects (YOLO nano) and meaning vectors (CLIP)
 
 YOLOv8 nano finds objects among 80 everyday classes (person, bus, chair…); detections under 0.35 confidence are dropped (we prefer to miss than to invent). CLIP maps pictures and text into the same 512-number space; we normalise vectors to length 1, so similarity = dot product. English CLIP only understands English, so for text we use the **multilingual** student model whose French sentences land at the same place as the English ones.
+
+### Pre-processing showcase — does repair help OCR? (P8-T04, D-076)
+
+`python -m app.showcase` takes the two sign fixtures (known text: "EXIT PUSH TO OPEN", "SORTIE DE
+SECOURS à é") and spoils each one 8 ways: darker (×0.35, ×0.20, ×0.12), blurrier (σ 1.0, 1.5),
+dark + blur, dark + sensor noise, all three. Fixed numbers and a fixed random seed, so every run
+is the same. Each of the 16 images is read by OCR **as it is** and **after `enhance()`**, exactly
+as the pipeline would (the text gate included, so a frame whose text is not even found scores
+CER 1.0). The error is the **character error rate**: letters to insert, delete or change to get
+the right text, divided by its length (0 = perfect). `check_fixtures.py showcase` fails unless the
+mean CER after repair is lower than before and more images get better than worse.
+
+_Results table and before/after pictures: filled in by the P8 final test (D-074)._
 
 ### Hazard scores — CLIP zero-shot (P8-T01, D-075)
 

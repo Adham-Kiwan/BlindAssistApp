@@ -1,7 +1,8 @@
 """Scripted smoke check for the vision service (our replacement for unit tests, see D-003).
 
 Run inside the container:  python check_fixtures.py [section ...]
-Sections: quality dedupe enhance ocr detect embed hazards api (default: all). Exit code 1 on any failure.
+Sections: quality dedupe enhance ocr detect embed hazards showcase api (default: all).
+Exit code 1 on any failure.
 The expected answers live in fixtures/expected.json, so you can read what "correct" means.
 """
 
@@ -181,6 +182,32 @@ def section_hazards() -> None:
         check(f"{name} stays quiet", not loud, shown(found))
 
 
+def section_showcase() -> None:
+    """P8-T04: enhancement must lower the OCR error on the spoiled sign set (app/showcase.py)."""
+    from app.showcase import run_showcase
+    from app.textmetrics import character_error_rate
+
+    print("== showcase ==")
+    check("CER of identical text is 0", character_error_rate("Sortie", "SORTIE") == 0.0)
+    check("CER of one wrong letter in EXIT is 0.25", character_error_rate("EXlT", "EXIT") == 0.25)
+
+    summary = run_showcase()["summary"]
+    detail = (
+        f"mean CER {summary['mean_cer_before']} -> {summary['mean_cer_after']}, "
+        f"{summary['improved']} better / {summary['unchanged']} same / {summary['worse']} worse, "
+        f"{summary['dropped_unrecoverable']} dropped"
+    )
+    check(
+        "most spoiled images can be compared", summary["compared"] >= summary["images"] - 2, detail
+    )
+    check(
+        "enhancement lowers the mean CER",
+        summary["mean_cer_after"] < summary["mean_cer_before"],
+        detail,
+    )
+    check("more images get better than worse", summary["improved"] > summary["worse"], detail)
+
+
 API = "http://localhost:8000"
 
 
@@ -266,6 +293,7 @@ SECTIONS = {
     "detect": section_detect,
     "embed": section_embed,
     "hazards": section_hazards,
+    "showcase": section_showcase,
     "api": section_api,
 }
 
