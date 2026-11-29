@@ -14,19 +14,20 @@
 | 5     | Web dashboard                                       | ✅     |
 | 6     | AI assistant backend                                | ✅     |
 | 7     | Mobile voice experience                             | ✅     |
-| 8     | Bonus (proactive warnings, pre-processing showcase) | ⬜     |
+| 8     | Bonus (proactive warnings, pre-processing showcase) | 🟨     |
 | 9     | Evaluation & test results                           | ⬜     |
 | 10    | Docs, presentation, demo                            | ⬜     |
 
 ## Current focus
 
-Phase 7 (mobile voice experience) is complete and tagged `phase-7`: hands-free sessions on the iPhone (helper's Start / red Stop, wake word "Assistant", on-device speech-to-text, spoken EN/FR answers, cues, alerts), verified by ear in English (33 questions) plus the alert, and by `make verify PHASE=7` (931 PASS) with 9 planted faults (D-065…D-073). French session and VoiceOver pass on the phone were waived by the user and moved to the Phase 10 demo checklist (D-072, D-073). Phase 8 (bonus) is next.
+Phase 7 (mobile voice experience) is complete and tagged `phase-7`: hands-free sessions on the iPhone (helper's Start / red Stop, wake word "Assistant", on-device speech-to-text, spoken EN/FR answers, cues, alerts), verified by ear in English (33 questions) plus the alert, and by `make verify PHASE=7` (931 PASS) with 9 planted faults (D-065…D-073). French session and VoiceOver pass on the phone were waived by the user and moved to the Phase 10 demo checklist (D-072, D-073). Phase 8 (bonus) is being **built first and tested once at the end** (D-074): P8-T01…T05 are committed one by one as 🟨, then one full test.
 
 ## Next up (in order)
 
-1. P8-T01 (read Phase 8 in `docs/PLAN.md` first). Proactive warnings reuse the `alert` socket type (`packages/shared/src/events.js`), `POST /api/alerts/test`'s pattern and the phone's alert cue.
-2. Small P7 leftovers worth doing early in P8 (not blockers): accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own wording when a low-confidence answer already starts with "I'm not sure" (needs a decision note).
-3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
+1. P8-T01 → P8-T05 in order (plan: `docs/PLAN.md` Phase 8 + D-074). Only lint / `node --check` / `py_compile` while building.
+2. P8 final test (D-074): `check_fixtures.py hazards showcase` (tune thresholds), `scripts/smoke/phase8.js`, planted faults, `make verify PHASE=8`, by-ear door check on the iPhone. Then tick ✅, tag `phase-8`.
+3. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
+4. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
 ## Blockers / needs user
 
