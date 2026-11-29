@@ -58,12 +58,14 @@ sequenceDiagram
 | `app/ocr.py` | Finds text lines, then reads each with Tesseract (`eng+fra`) | Cheap shape test first; OCR each line separately with its own black/white split |
 | `app/detect.py` | YOLOv8 nano object detection (label, confidence, box) | Classes only. **No faces, no identification.** |
 | `app/embed.py` | CLIP image vector and multilingual text vector (512 numbers, length 1) | Image and text live in one space, so "une fleur" finds the flower photo |
+| `app/hazards.py` | P8: "maybe a closed door / stairs / obstacle?" scores from the CLIP vector + YOLO boxes | Zero-shot: compare the frame's vector with a few sentences, softmax → shares; no training, ~1 ms |
 | `app/pipeline.py` | Runs the stages in order, stops early, times every stage | The cooling design: cheap → expensive |
 | `app/schemas.py` | Pydantic models for the JSON in/out | Validated at the boundary, like Zod on the JS side |
 | `app/main.py` | FastAPI: `/health`, `/analyze`, `/embed-text`; loads models once | Models load at start-up, not per request |
 | `app/cli.py` | `python -m app.cli analyze <img>` | Same pipeline without the web server |
 | `app/benchmark.py` | p50/p95 per stage inside Docker | Produces the latency table below |
 | `make_fixtures.py`, `fixtures/` | Synthetic test images + `expected.json` | We know the right answer for each image |
+| `fixtures/hazards/` | 13 real CC0 / public-domain photos (doors, stairs, obstacles, empty hallways) + `SOURCES.md` | CLIP needs photos; drawn doors would not test it |
 | `check_fixtures.py` | The smoke check run by `make verify PHASE=1` | Replaces unit tests (D-003) |
 
 ## Algorithms explained simply
@@ -107,6 +109,19 @@ When there is text, **each line is cut out and read separately**: inside the cro
 ### Objects (YOLO nano) and meaning vectors (CLIP)
 
 YOLOv8 nano finds objects among 80 everyday classes (person, bus, chair…); detections under 0.35 confidence are dropped (we prefer to miss than to invent). CLIP maps pictures and text into the same 512-number space; we normalise vectors to length 1, so similarity = dot product. English CLIP only understands English, so for text we use the **multilingual** student model whose French sentences land at the same place as the English ones.
+
+### Hazard scores — CLIP zero-shot (P8-T01, D-075)
+
+At startup `app/hazards.py` turns a few English sentences per kind ("a photo of a closed door",
+"a staircase going down", "a chair in the middle of a corridor") plus neutral sentences ("a photo
+of an empty hallway", "a photo of a plain wall"…) into CLIP vectors, using the **image model's own
+text encoder** (trained together with the image encoder, so better for this than the multilingual
+one). For each kept frame it takes the dot product of the frame's vector with every sentence,
+multiplies by 100 (CLIP's temperature) and applies a softmax, so all sentences share 100 %. A
+kind's score is the sum of its sentences' shares. It is **"likely"** when the score passes
+`HAZARD_THRESHOLDS[kind]`. An obstacle only counts when a YOLO box crosses the middle third of the
+picture and covers ≥ 8 % of it. The API decides whether to speak (confirmation, cooldown), see
+`docs/services/streaming.md`.
 
 ## Thresholds (calibrated on the fixtures — recheck in Phase 9 with real footage)
 

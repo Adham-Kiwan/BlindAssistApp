@@ -4,6 +4,7 @@ Cheap checks come first and can reject the frame, so the expensive models (YOLO,
 only run on frames that are worth keeping. This is the "cooling design" of the project.
 
     quality -> (repair if recoverable) -> perceptual hash -> duplicate? -> OCR + YOLO + CLIP
+            -> hazard scores (P8: reuses the CLIP vector and the YOLO boxes, ~1 ms)
 """
 
 import threading
@@ -15,6 +16,7 @@ from app.dedupe import is_new_scene, nearest_distance, phash
 from app.detect import Detector
 from app.embed import Embedder
 from app.enhance import enhance
+from app.hazards import HazardScorer
 from app.ocr import read_text
 from app.quality import QualityReport, assess_quality
 from app.schemas import AnalyzeResponse
@@ -41,6 +43,7 @@ class Pipeline:
     def __init__(self, detector: Detector, embedder: Embedder) -> None:
         self.detector = detector
         self.embedder = embedder
+        self.hazards = HazardScorer(embedder)  # encodes its sentences once, at startup
         # One frame at a time: the models are not built for parallel calls and the CPU is capped.
         self.lock = threading.Lock()
 
@@ -79,6 +82,8 @@ class Pipeline:
         watch.lap("detect")
         embedding = self.embedder.embed_image(working)
         watch.lap("embed")
+        hazards = self.hazards.score(embedding, objects)
+        watch.lap("hazards")
 
         return AnalyzeResponse(
             keep=True,
@@ -90,6 +95,7 @@ class Pipeline:
             ocr=ocr.to_dict(),
             objects=objects,
             embedding=embedding,
+            hazards=hazards,
             timings_ms=watch.finish(),
         )
 
@@ -114,5 +120,6 @@ class Pipeline:
             ocr=None,
             objects=[],
             embedding=None,
+            hazards=None,
             timings_ms=watch.finish(),
         )

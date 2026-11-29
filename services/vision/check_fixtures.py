@@ -1,7 +1,7 @@
 """Scripted smoke check for the vision service (our replacement for unit tests, see D-003).
 
 Run inside the container:  python check_fixtures.py [section ...]
-Sections: quality dedupe enhance ocr detect embed api (default: all). Exit code 1 on any failure.
+Sections: quality dedupe enhance ocr detect embed hazards api (default: all). Exit code 1 on any failure.
 The expected answers live in fixtures/expected.json, so you can read what "correct" means.
 """
 
@@ -150,6 +150,37 @@ def section_embed() -> None:
         )
 
 
+def section_hazards() -> None:
+    """P8-T01: doors/stairs/obstacles must be "likely", empty hallways must stay quiet.
+
+    Prints every score, so this is also where HAZARD_THRESHOLDS in app/hazards.py are tuned.
+    """
+    from app.detect import Detector
+    from app.embed import Embedder
+    from app.hazards import HazardScorer
+
+    print("== hazards ==")
+    embedder = Embedder()
+    detector = Detector()
+    scorer = HazardScorer(embedder)
+
+    def scores_of(name: str) -> dict:
+        image = load(f"hazards/{name}")
+        hazards = scorer.score(embedder.embed_image(image), detector.detect(image))
+        return {h["kind"]: h for h in hazards}
+
+    def shown(found: dict) -> str:
+        return " ".join(f"{k}={h['score']:.2f}" for k, h in found.items())
+
+    for name, kind in EXPECTED["hazards"]["fires"].items():
+        found = scores_of(name)
+        check(f"{name} -> {kind} likely", found[kind]["likely"], shown(found))
+    for name in EXPECTED["hazards"]["quiet"]:
+        found = scores_of(name)
+        loud = [k for k, h in found.items() if h["likely"]]
+        check(f"{name} stays quiet", not loud, shown(found))
+
+
 API = "http://localhost:8000"
 
 
@@ -190,6 +221,11 @@ def section_api() -> None:
     check("fresh frame is kept", status == 200 and first["keep"] and first["drop_reason"] is None)
     check("kept frame has a 512-number embedding", len(first.get("embedding") or []) == 512)
     check(
+        "kept frame has 3 hazard scores (P8)",
+        sorted(h["kind"] for h in first.get("hazards") or [])
+        == ["closed_door", "obstacle", "stairs"],
+    )
+    check(
         "kept frame OCR reads SORTIE", "SORTIE" in plain(first["ocr"]["text"]), first["ocr"]["text"]
     )
     check(
@@ -204,7 +240,7 @@ def section_api() -> None:
     )
     check(
         "dropped frame skipped OCR, objects and embedding",
-        again["ocr"] is None and again["embedding"] is None,
+        again["ocr"] is None and again["embedding"] is None and again["hazards"] is None,
     )
 
     status, blurry = post_image("blurry.jpg")
@@ -229,6 +265,7 @@ SECTIONS = {
     "ocr": section_ocr,
     "detect": section_detect,
     "embed": section_embed,
+    "hazards": section_hazards,
     "api": section_api,
 }
 

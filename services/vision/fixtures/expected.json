@@ -13,7 +13,9 @@
     "bus.jpg": []
   },
   "dedupe": {
-    "duplicates": { "duplicate.jpg": "sharp_text_en.jpg" },
+    "duplicates": {
+      "duplicate.jpg": "sharp_text_en.jpg"
+    },
     "new_scenes": {
       "sharp_text_fr.jpg": ["sharp_text_en.jpg"],
       "bus.jpg": ["sharp_text_en.jpg", "sharp_text_fr.jpg"],
@@ -21,10 +23,20 @@
     }
   },
   "enhance": {
-    "dark.jpg": { "recoverable": true, "improves": "brightness" },
-    "mild_blur.jpg": { "recoverable": true, "improves": "sharpness" },
-    "blurry.jpg": { "recoverable": false },
-    "very_dark.jpg": { "recoverable": false }
+    "dark.jpg": {
+      "recoverable": true,
+      "improves": "brightness"
+    },
+    "mild_blur.jpg": {
+      "recoverable": true,
+      "improves": "sharpness"
+    },
+    "blurry.jpg": {
+      "recoverable": false
+    },
+    "very_dark.jpg": {
+      "recoverable": false
+    }
   },
   "ocr": {
     "reads": {
@@ -33,7 +45,9 @@
     },
     "no_text": ["flower.jpg", "china.jpg"]
   },
-  "detect": { "bus.jpg": ["bus", "person"] },
+  "detect": {
+    "bus.jpg": ["bus", "person"]
+  },
   "embed": {
     "images": ["flower.jpg", "china.jpg"],
     "queries": {
@@ -42,5 +56,20 @@
       "a temple": "china.jpg",
       "un temple": "china.jpg"
     }
+  },
+  "hazards": {
+    "_note": "P8-T01. Photos and credits in fixtures/hazards/SOURCES.md. 'fires' = that kind must be likely; 'quiet' = no kind may be likely.",
+    "fires": {
+      "door_1.jpg": "closed_door",
+      "door_2.jpg": "closed_door",
+      "door_3.jpg": "closed_door",
+      "stairs_1.jpg": "stairs",
+      "stairs_2.jpg": "stairs",
+      "stairs_3.jpg": "stairs",
+      "obstacle_1.jpg": "obstacle",
+      "obstacle_2.jpg": "obstacle",
+      "obstacle_3.jpg": "obstacle"
+    },
+    "quiet": ["hallway_1.jpg", "hallway_2.jpg", "hallway_3.jpg", "hallway_4.jpg"]
   }
 }

@@ -25,6 +25,15 @@ class Embedder:
         vector = self.image_model.encode(picture, normalize_embeddings=True)
         return [round(float(v), 6) for v in vector]
 
+    def embed_prompt(self, text: str) -> list[float]:
+        """English-only text vector from the image model's own text encoder (P8-T01 hazards).
+
+        The original CLIP text encoder is trained together with the image encoder, so it is the
+        better choice for zero-shot labels; the multilingual one is for users' questions.
+        """
+        vector = self.image_model.encode(text, normalize_embeddings=True)
+        return [round(float(v), 6) for v in vector]
+
     def embed_text(self, text: str) -> list[float]:
         vector = self.text_model.encode(text, normalize_embeddings=True)
         return [round(float(v), 6) for v in vector]

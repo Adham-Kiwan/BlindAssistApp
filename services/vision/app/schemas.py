@@ -44,6 +44,14 @@ class DetectedObject(BaseModel):
     bbox: list[float]  # [x1, y1, x2, y2] as fractions of the image (0-1)
 
 
+class Hazard(BaseModel):
+    """P8-T01: CLIP zero-shot share for one hazard kind (app/hazards.py)."""
+
+    kind: str  # "closed_door", "stairs" or "obstacle"
+    score: float  # share 0-1 against the other sentences
+    likely: bool  # score >= that kind's threshold
+
+
 class Timings(BaseModel):
     """Milliseconds per stage. A stage that did not run is simply absent."""
 
@@ -53,6 +61,7 @@ class Timings(BaseModel):
     ocr: float | None = None
     detect: float | None = None
     embed: float | None = None
+    hazards: float | None = None
     total: float = 0.0
 
 
@@ -66,6 +75,7 @@ class AnalyzeResponse(BaseModel):
     ocr: Ocr | None  # None when the frame was dropped before OCR
     objects: list[DetectedObject]
     embedding: list[float] | None  # 512 numbers; None when the frame was dropped
+    hazards: list[Hazard] | None  # P8-T01; None when the frame was dropped
     timings_ms: Timings
 
 

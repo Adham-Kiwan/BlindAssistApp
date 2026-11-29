@@ -41,6 +41,13 @@ export const detectedObjectSchema = z.object({
   bbox: z.array(z.number()).length(4), // [x1, y1, x2, y2] as fractions 0-1
 });
 
+/** P8-T01: CLIP zero-shot share for one hazard kind (services/vision/app/hazards.py). */
+export const hazardSchema = z.object({
+  kind: z.enum(['closed_door', 'stairs', 'obstacle']),
+  score: z.number().min(0).max(1),
+  likely: z.boolean(),
+});
+
 export const analyzeResponseSchema = z.object({
   keep: z.boolean(),
   drop_reason: z.enum(['unrecoverable', 'duplicate']).nullable(),
@@ -51,10 +58,12 @@ export const analyzeResponseSchema = z.object({
   ocr: ocrSchema.nullable(),
   objects: z.array(detectedObjectSchema),
   embedding: z.array(z.number()).length(512).nullable(),
+  hazards: z.array(hazardSchema).length(3).nullable(), // null when the frame was dropped
   timings_ms: z.record(z.string(), z.number().nullable()),
 });
 
 /** @typedef {z.infer<typeof analyzeResponseSchema>} AnalyzeResponse */
+/** @typedef {z.infer<typeof hazardSchema>} Hazard */
 
 /** The vision service's POST /embed-text reply: the query text as a normalised 512-d CLIP vector. */
 export const embedTextResponseSchema = z.object({
