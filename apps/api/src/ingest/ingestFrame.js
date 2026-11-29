@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ingestResultSchema } from '@blindassist/shared';
+import { noteKeptFrame, noteRepeatedFrame } from '../alerts/hazardAlerts.js';
 import { findIdBySha, insertFrame, recentHashes } from '../db/framesRepo.js';
 import { events } from '../events/bus.js';
 import { deleteFiles, writeFrame } from '../storage/frameFiles.js';
@@ -20,16 +21,27 @@ const since = (start) => Math.round((performance.now() - start) * 10) / 10;
  * @param {Date} input.capturedAt
  * @param {Buffer} input.image      JPEG or PNG bytes
  * @param {string} input.mimeType
+ * @param {boolean} [input.checkHazards]  true for live stream frames only: may send a spoken
+ *   warning (P8-T02). Uploads leave it false.
  * @returns {Promise<import('@blindassist/shared').IngestResult>}
  */
-export async function ingestFrame({ sessionId, capturedAt, image, mimeType }) {
+export async function ingestFrame({
+  sessionId,
+  capturedAt,
+  image,
+  mimeType,
+  checkHazards = false,
+}) {
   const start = performance.now();
 
   // 1. Idempotency: identical bytes → identical hash → answer from the database, skip vision.
   const sha256 = createHash('sha256').update(image).digest('hex');
   const existingId = await findIdBySha(sha256);
-  if (existingId !== null)
+  if (existingId !== null) {
+    // Same bytes = same scene as before: for warnings it repeats the last kept frame (P8-T02).
+    if (checkHazards) noteRepeatedFrame({ sessionId });
     return ingestResultSchema.parse({ status: 'already_stored', frame_id: existingId });
+  }
 
   // 2. Ask the stateless vision service, giving it this session's recent history.
   const hashes = await recentHashes(sessionId, DEDUPE_HISTORY);
@@ -38,6 +50,7 @@ export async function ingestFrame({ sessionId, capturedAt, image, mimeType }) {
 
   // 3. Dropped frames are not stored at all (D-026): only the decision is returned.
   if (!analysis.keep) {
+    if (checkHazards && analysis.drop_reason === 'duplicate') noteRepeatedFrame({ sessionId });
     return ingestResultSchema.parse({
       status: 'dropped',
       drop_reason: analysis.drop_reason,
@@ -89,6 +102,9 @@ export async function ingestFrame({ sessionId, capturedAt, image, mimeType }) {
     labels: analysis.objects.map((o) => o.label),
     thumb_url: `/api/frames/${frameId}/thumb`, // same URL as toApiFrame() in http/frameJson.js
   });
+
+  // 7. Proactive warnings (P8-T02): stream frames only; the rules live in alerts/hazardAlerts.js.
+  if (checkHazards) noteKeptFrame({ sessionId, frameId, hazards: analysis.hazards });
 
   return ingestResultSchema.parse({
     status: 'stored',

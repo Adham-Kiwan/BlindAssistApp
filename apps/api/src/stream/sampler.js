@@ -209,6 +209,7 @@ async function ingestOne(connection, frame) {
       capturedAt: frame.capturedAt,
       image: frame.jpeg,
       mimeType: 'image/jpeg',
+      checkHazards: true, // only the live stream may speak a warning (P8-T02, D-075)
     });
     status.counts[result.status] += 1; // 'stored' | 'dropped' | 'already_stored'
   } catch (error) {

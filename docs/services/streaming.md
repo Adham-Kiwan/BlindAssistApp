@@ -174,6 +174,34 @@ sequenceDiagram
   end
 ```
 
+### Proactive warnings (P8-T02, D-075)
+
+Vision scores every kept frame for `closed_door`, `stairs` and `obstacle` (`services/vision/app/hazards.py`, see `vision.md`) and marks a kind **likely** above its threshold. `apps/api/src/alerts/hazardAlerts.js` turns "likely" into a spoken warning only when four rules agree:
+
+1. **Live stream only.** The sampler calls `ingestFrame({ …, checkHazards: true })`; uploads through `POST /api/frames` never speak.
+2. **Confirmation.** The kind is likely in at least **2 of the last 3 frames**. A frame dropped as a duplicate (or with the same bytes) shows the same scene as the last kept frame, so it repeats that frame's hazards: a phone held still in front of a door confirms on the next frame, although vision scored only the first one.
+3. **Cooldown.** The same kind is not repeated for `HAZARD_COOLDOWN_SECONDS` (30 s).
+4. **Global gap.** At most one warning every 8 s, whatever the kind.
+
+The sentence is fixed and hedged per kind ("There may be a closed door ahead." / "Il y a peut-être une porte fermée devant vous."), checked with `containsBannedPhrase()` when the file loads. `alerts/recentAlerts.js` sends it on the socket (`alert`) and keeps the last 20 in memory for `GET /api/alerts/recent`. All of this state is in memory and is reset when a new stream session starts.
+
+```mermaid
+sequenceDiagram
+  participant S as sampler.js
+  participant I as ingestFrame()
+  participant V as vision /analyze
+  participant H as hazardAlerts.js
+  participant R as recentAlerts.js
+  participant P as phone + dashboard
+  S->>I: frame (checkHazards: true)
+  I->>V: JPEG
+  V-->>I: keep + hazards [{kind, score, likely}]
+  I->>H: noteKeptFrame (or noteRepeatedFrame for a duplicate)
+  H->>H: window of 3, 2 needed? cooldown? 8 s gap?
+  H->>R: sendAlert({kind, message_en, message_fr, frame_id})
+  R-->>P: socket `alert` (phone: cue + vibration + speech; dashboard: Alerts panel)
+```
+
 | File                                             | Job                                                                                                                       | Key idea                                                                                                                                                                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `infra/mediamtx/mediamtx.yml`                    | MediaMTX settings: which protocols are on, which ports, who may publish/read, the paths                                   | Only RTSP + WebRTC are on; one path `live`; user #0 = anyone may read, user #1 = the publisher, user #2 = control API from inside the container only. No secret is written in this file.                                                 |
@@ -191,7 +219,9 @@ sequenceDiagram
 | `apps/api/src/events/bus.js`                     | One shared `EventEmitter`                                                                                                 | The "notice board": sampler and ingest emit, the socket listens; neither side imports the other.                                                                                                                                         |
 | `apps/api/src/events/socket.js`                  | WebSocket server at `/ws`: snapshot on connect, broadcast, heartbeat                                                      | Message built and checked with `wsMessageSchema` once, sent to every open client; errors are caught so a bad event never breaks frame storage; ping every 30 s, silent clients are terminated.                                           |
 | `packages/shared/src/events.js`                  | Zod schemas `frameStoredSchema`, `alertSchema`, `wsMessageSchema`                                                         | `stream_status.data` reuses `streamStatusSchema`, so the socket and `GET /api/stream` can never disagree on the shape.                                                                                                                   |
-| `apps/api/src/routes/alerts.js`                  | `POST /api/alerts/test` → one fixed test alert on the socket (P7-T09)                                                     | Hedged EN/FR wording ("there may be…"), checked with the assistant's `containsBannedPhrase()` when the API starts. The phone (`apps/mobile/src/alerts.js`) speaks it; Phase 8 sends real alerts through the same `alert` type (D-066).   |
+| `apps/api/src/alerts/hazardAlerts.js`            | P8-T02: decides when a likely hazard becomes a spoken warning                                                             | Confirmation (2 of the last 3 frames, duplicates repeat the last kept frame), per-kind cooldown, 8 s global gap, fixed hedged EN/FR sentences checked for banned words at load.                                                          |
+| `apps/api/src/alerts/recentAlerts.js`            | P8-T02: `sendAlert()` (socket + last 20 in memory) and `recentAlerts()`                                                   | One door for every warning, test ones included, so the dashboard list and the phone always agree.                                                                                                                                        |
+| `apps/api/src/routes/alerts.js`                  | `POST /api/alerts/test` → one fixed test alert on the socket (P7-T09); `GET /api/alerts/recent` → last 20 (P8-T02)        | Hedged EN/FR wording ("there may be…"), checked with the assistant's `containsBannedPhrase()` when the API starts. The phone (`apps/mobile/src/alerts.js`) speaks it; Phase 8 sends real alerts through the same `alert` type (D-066).   |
 | `apps/api/src/stream/sampler.js` (`notify()`)    | Emits `stream_status` after every status change                                                                           | One call after each change (connecting, frame received, ingest outcome, offline, new retry delay, settings).                                                                                                                             |
 | `apps/api/src/ingest/ingestFrame.js` (step 6)    | Emits `frame_stored` after a frame row is inserted                                                                        | In ingest, not in the sampler, so uploads (`POST /api/frames`) are announced too.                                                                                                                                                        |
 | `scripts/smoke/phase3.js`                        | Scripted checks (`mediamtx`, `publisher`, `sampler`, `resilience`, `events`, `load` sections)                             | Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; `sampler` streams a slideshow of vision fixtures and checks the stored frames. |
@@ -262,6 +292,10 @@ A phone that locks or loses Wi-Fi often does not close its socket properly; the 
 | Live events                            | `ws://<host>:3000/ws`, server → client JSON `{ type, at, data }` (D-043); anything clients send is ignored; any other path is refused                      |
 | ↳ `stream_status`                      | `data` = the `GET /api/stream` object; sent on connect and after every change                                                                              |
 | ↳ `frame_stored`                       | `data` = `{ frame_id, session_id, captured_at, ocr_text, labels, thumb_url }`; sent when ingest keeps a frame (stream or upload)                           |
+| ↳ `alert`                              | `data` = `{ kind, message_en, message_fr, frame_id }`; test alert or a hazard warning from the stream (P8-T02)                                             |
+| Recent warnings                        | `GET http://localhost:3000/api/alerts/recent` → `{ alerts: [{ kind, message_en, message_fr, frame_id, at }] }`, newest first, ≤ 20, in memory              |
+| `.env`: `HAZARD_ALERTS`                | `true` or `false` (default `true`; anything else stops the API): speak hazard warnings while streaming (D-075)                                             |
+| `.env`: `HAZARD_COOLDOWN_SECONDS`      | default 30: the same kind of warning is not repeated sooner                                                                                                |
 | API env: `MEDIAMTX_RTSP_URL`           | `rtsp://mediamtx:8554` (set in `docker-compose.yml`); the sampler appends `/live`                                                                          |
 
 ## How to run and check it

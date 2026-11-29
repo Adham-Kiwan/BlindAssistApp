@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { alertSchema } from '@blindassist/shared';
+import { alertSchema, recentAlertsResponseSchema } from '@blindassist/shared';
+import { recentAlerts, sendAlert } from '../alerts/recentAlerts.js';
 import { containsBannedPhrase } from '../assistant/guardrails.js';
-import { events } from '../events/bus.js';
 
 // /api/alerts — warnings pushed to the phone over the WebSocket (P7-T09, D-066).
-// Phase 8 will emit real alerts from the frame pipeline; for now one fixed test alert lets the
-// phone's listener (apps/mobile/src/alerts.js) be checked end to end.
+// Real warnings come from the live stream (alerts/hazardAlerts.js, P8-T02); the fixed test alert
+// lets the phone's listener (apps/mobile/src/alerts.js) be checked without a door.
 export const alertsRouter = Router();
 
 /** Hedged wording, both languages: it says "may", never that anything is safe or certain. */
@@ -24,6 +24,12 @@ if (containsBannedPhrase(TEST_ALERT.message_en) || containsBannedPhrase(TEST_ALE
 
 // POST /api/alerts/test → 202 { sent: Alert }. Every connected phone speaks it.
 alertsRouter.post('/test', (_req, res) => {
-  events.emit('alert', TEST_ALERT);
+  sendAlert(TEST_ALERT);
   res.status(202).json({ sent: TEST_ALERT });
+});
+
+// GET /api/alerts/recent → { alerts: [...] }, newest first, at most 20, kept in memory (P8-T02).
+// The dashboard fills its Alerts panel with it, then adds each new `alert` socket message.
+alertsRouter.get('/recent', (_req, res) => {
+  res.json(recentAlertsResponseSchema.parse({ alerts: recentAlerts() }));
 });

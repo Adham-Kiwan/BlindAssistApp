@@ -56,6 +56,14 @@ const envSchema = z.object({
   // need not line up.
   VLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   VLM_MAX_RPM: z.coerce.number().int().min(1).default(4),
+  // Proactive warnings (P8-T02, D-075). Same strict true/false check as ECO_MODE. When false the
+  // hazard scores are still computed by vision, but nothing is spoken.
+  HAZARD_ALERTS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  // The same kind of warning is not repeated within this many seconds.
+  HAZARD_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(30),
 });
 
 /** @typedef {z.infer<typeof envSchema>} Config */

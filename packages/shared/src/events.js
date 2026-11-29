@@ -29,6 +29,11 @@ export const alertSchema = z.object({
   frame_id: z.number().int().positive().nullable(), // the frame it was seen in; null for `test`
 });
 
+/** GET /api/alerts/recent (P8-T02): the last warnings, newest first; `at` = when it was sent. */
+export const recentAlertsResponseSchema = z.object({
+  alerts: z.array(alertSchema.extend({ at: z.string() })).max(20),
+});
+
 /** One WebSocket message. `at` = when the API sent it. */
 export const wsMessageSchema = z.discriminatedUnion('type', [
   z.object({
