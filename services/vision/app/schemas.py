@@ -23,6 +23,7 @@ class Enhancement(BaseModel):
     applied: list[str]  # e.g. ["gamma", "clahe"]; empty when nothing had to be fixed
     before: dict
     after: dict
+    ocr_source: str | None = None  # D-077: "original" or "repaired" = which reading OCR kept
 
 
 class OcrWord(BaseModel):

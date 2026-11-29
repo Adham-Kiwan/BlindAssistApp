@@ -6,12 +6,15 @@ Run inside the container:
 1. Take the two sharp sign fixtures, whose text we know exactly.
 2. Spoil each one in the ways a phone camera does (DEGRADATIONS below): darker, blurrier, both,
    plus sensor noise. Fixed numbers and a fixed random seed, so every run gives the same images.
-3. Read each spoiled image with OCR as it is ("before"), then after app/enhance.py repaired it
-   ("after"), exactly as the pipeline would. Compare both texts with the right text (CER).
+3. Read each spoiled image with OCR three ways and compare each text with the right text (CER):
+   - "before": the spoiled image as it is;
+   - "after":  the image repaired by app/enhance.py alone;
+   - "best":   what the pipeline really does since D-077: read both, keep the more confident one.
 4. Write the numbers to DIR/preprocessing-showcase.json and a few before/after pictures.
 
-check_fixtures.py (section `showcase`) runs the same comparison and fails if enhancement does not
-lower the average error.
+The first run (P8 final test) showed that "after" alone is worse than "before" on noisy frames,
+which led to D-077. check_fixtures.py (section `showcase`) fails unless "best" lowers the average
+error and makes no image worse.
 """
 
 import argparse
@@ -23,7 +26,7 @@ import cv2
 import numpy as np
 
 from app.enhance import enhance
-from app.ocr import read_text
+from app.ocr import read_best, read_text
 from app.quality import assess_quality
 from app.textmetrics import character_error_rate
 
@@ -48,7 +51,7 @@ DEGRADATIONS = {
 }
 
 # Written as pictures for the docs (the others are only in the JSON).
-PICTURES = ["dark_20", "blur_15", "dark_25_blur_10"]
+PICTURES = ["dark_20", "blur_15", "dark_25_blur_10", "dark_20_noise_4"]
 
 
 def degrade(image: np.ndarray, brightness: float, blur: float, noise: float) -> np.ndarray:
@@ -64,7 +67,7 @@ def degrade(image: np.ndarray, brightness: float, blur: float, noise: float) -> 
 
 
 def compare(image: np.ndarray, reference: str) -> dict:
-    """OCR before and after enhancement on one spoiled image, as the pipeline would do it."""
+    """OCR before, after enhancement alone, and best-of-two (the pipeline, D-077) on one image."""
     quality = assess_quality(image)
     start = time.perf_counter()
     before = read_text(image)
@@ -82,16 +85,20 @@ def compare(image: np.ndarray, reference: str) -> dict:
     }
     if not repaired.recoverable:
         # The pipeline drops such a frame, so there is no "after" to compare.
-        return row | {"text_after": None, "cer_after": None}
+        return row | {"text_after": None, "cer_after": None, "cer_best": None}
 
     start = time.perf_counter()
     after = read_text(repaired.image)
     after_ms = (time.perf_counter() - start) * 1000
+    best, source = read_best(image, repaired.image)  # exactly the pipeline's call
     return row | {
         "quality_after": {k: repaired.after[k] for k in ("brightness", "sharpness")},
         "text_after": after.text,
         "cer_after": character_error_rate(after.text, reference),
         "ocr_ms_after": round(after_ms, 1),
+        "ocr_source": source,
+        "text_best": best.text,
+        "cer_best": character_error_rate(best.text, reference),
         "image_after": repaired.image,  # removed before writing JSON
     }
 
@@ -114,10 +121,15 @@ def run_showcase() -> dict:
         "compared": len(compared),
         "dropped_unrecoverable": len(rows) - len(compared),
         "mean_cer_before": mean([r["cer_before"] for r in compared]),
+        # enhancement alone (kept to show why D-077 was needed)
         "mean_cer_after": mean([r["cer_after"] for r in compared]),
-        "improved": sum(r["cer_after"] < r["cer_before"] for r in compared),
-        "unchanged": sum(r["cer_after"] == r["cer_before"] for r in compared),
-        "worse": sum(r["cer_after"] > r["cer_before"] for r in compared),
+        "after_improved": sum(r["cer_after"] < r["cer_before"] for r in compared),
+        "after_worse": sum(r["cer_after"] > r["cer_before"] for r in compared),
+        # the pipeline: best of two (D-077)
+        "mean_cer_best": mean([r["cer_best"] for r in compared]),
+        "improved": sum(r["cer_best"] < r["cer_before"] for r in compared),
+        "unchanged": sum(r["cer_best"] == r["cer_before"] for r in compared),
+        "worse": sum(r["cer_best"] > r["cer_before"] for r in compared),
     }
     return {"rows": rows, "summary": summary}
 
@@ -142,12 +154,18 @@ def write_results(result: dict, out: Path) -> None:
 
 
 def print_table(result: dict) -> None:
-    print("| sign | degradation | applied | CER before | CER after |")
-    print("| --- | --- | --- | --- | --- |")
+    print("| sign | degradation | repair applied | CER before | CER repaired only | CER pipeline |")
+    print("| --- | --- | --- | --- | --- | --- |")
     for r in result["rows"]:
-        after = "dropped" if r["cer_after"] is None else f"{r['cer_after']:.2f}"
         applied = "+".join(r["applied"]) or "-"
-        print(f"| {r['sign']} | {r['degradation']} | {applied} | {r['cer_before']:.2f} | {after} |")
+        if r["cer_after"] is None:
+            after = best = "dropped"
+        else:
+            after, best = f"{r['cer_after']:.2f}", f"{r['cer_best']:.2f} ({r['ocr_source']})"
+        print(
+            f"| {r['sign']} | {r['degradation']} | {applied} | {r['cer_before']:.2f} "
+            f"| {after} | {best} |"
+        )
     print("\n", json.dumps(result["summary"]))
 
 

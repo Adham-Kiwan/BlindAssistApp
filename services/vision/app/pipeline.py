@@ -4,6 +4,7 @@ Cheap checks come first and can reject the frame, so the expensive models (YOLO,
 only run on frames that are worth keeping. This is the "cooling design" of the project.
 
     quality -> (repair if recoverable) -> perceptual hash -> duplicate? -> OCR + YOLO + CLIP
+            (a repaired frame is read by OCR twice, original and repaired; the more confident wins)
             -> hazard scores (P8: reuses the CLIP vector and the YOLO boxes, ~1 ms)
 """
 
@@ -17,7 +18,7 @@ from app.detect import Detector
 from app.embed import Embedder
 from app.enhance import enhance
 from app.hazards import HazardScorer
-from app.ocr import read_text
+from app.ocr import read_best, read_text
 from app.quality import QualityReport, assess_quality
 from app.schemas import AnalyzeResponse
 
@@ -76,7 +77,11 @@ class Pipeline:
         if not is_new_scene(frame_hash, recent_hashes):
             return self._dropped("duplicate", image_bgr, recent_hashes, quality, enhancement, watch)
 
-        ocr = read_text(working)
+        if enhancement is not None and enhancement["applied"]:
+            # A repaired frame: OCR both versions and keep the more confident reading (D-077).
+            ocr, enhancement["ocr_source"] = read_best(image_bgr, working)
+        else:
+            ocr = read_text(working)
         watch.lap("ocr")
         objects = self.detector.detect(working)
         watch.lap("detect")

@@ -55,7 +55,7 @@ sequenceDiagram
 | `app/quality.py` | Sharpness, brightness, contrast, clipping + labels (`blurry`, `dark`, `bright`, `low_contrast`, `clipped`) | Variance of the Laplacian = how many sharp edges there are |
 | `app/dedupe.py` | 64-bit perceptual hash and "is this a new scene?" | Similar pictures → hashes that differ in only a few bits |
 | `app/enhance.py` | Repairs dark (gamma + CLAHE) and slightly blurry (unsharp mask) frames; says if a frame is hopeless | Don't amplify noise: below a floor we give up |
-| `app/ocr.py` | Finds text lines, then reads each with Tesseract (`eng+fra`) | Cheap shape test first; OCR each line separately with its own black/white split |
+| `app/ocr.py` | Finds text lines, then reads each with Tesseract (`eng+fra`); `read_best()` reads the original and the repaired frame and keeps the more confident text (D-077) | Cheap shape test first; OCR each line separately with its own black/white split |
 | `app/detect.py` | YOLOv8 nano object detection (label, confidence, box) | Classes only. **No faces, no identification.** |
 | `app/embed.py` | CLIP image vector and multilingual text vector (512 numbers, length 1) | Image and text live in one space, so "une fleur" finds the flower photo |
 | `app/hazards.py` | P8: "maybe a closed door / stairs / obstacle?" scores from the CLIP vector + YOLO boxes | Zero-shot: compare the frame's vector with a few sentences, softmax → shares; no training, ~1 ms |
@@ -121,9 +121,50 @@ is the same. Each of the 16 images is read by OCR **as it is** and **after `enha
 as the pipeline would (the text gate included, so a frame whose text is not even found scores
 CER 1.0). The error is the **character error rate**: letters to insert, delete or change to get
 the right text, divided by its length (0 = perfect). `check_fixtures.py showcase` fails unless the
-mean CER after repair is lower than before and more images get better than worse.
+mean CER of what the pipeline reads is lower than before and no image is read worse.
 
-_Results table and before/after pictures: filled in by the P8 final test (D-074)._
+**What the first run showed (P8 final test, D-077).** Repair **alone** made OCR worse: mean CER
+0.129 → **0.365** (2 better, 5 worse). Two reasons, both visible in the table: (1) OCR already
+gives each text line its own black/white split (Otsu), so plain darkness costs it almost nothing;
+(2) gamma + CLAHE also lift the **sensor noise**, and on the noisy frames the text gate then finds
+no letter-shaped blobs at all (CER 1.0). So since D-077, when a frame was repaired, OCR reads
+**both** the original and the repaired frame and keeps the reading with the higher Tesseract mean
+confidence (`read_best()` in `app/ocr.py`; recorded as `enhancement.ocr_source`). That uses no
+right answer, only Tesseract's own confidence. Result: mean CER 0.129 → **0.109**, 1 better,
+14 the same, **0 worse**. The cost is one extra OCR (~0.35–1 s), only on repaired frames.
+
+| sign | degradation | repair applied | CER before | CER repaired only | CER pipeline |
+| --- | --- | --- | --- | --- | --- |
+| EN | dark_35 | gamma+clahe | 0.00 | 0.00 | 0.00 (original) |
+| EN | dark_20 | gamma+clahe | 0.00 | 0.00 | 0.00 (original) |
+| EN | dark_12 | gamma+clahe | 0.29 | 0.00 | 0.00 (repaired) |
+| EN | blur_10 | unsharp | 0.00 | 0.00 | 0.00 (original) |
+| EN | blur_15 | - | 0.00 | dropped | dropped |
+| EN | dark_25_blur_10 | gamma+clahe+unsharp | 0.00 | 0.00 | 0.00 (original) |
+| EN | dark_20_noise_4 | gamma+clahe | 0.00 | 1.00 | 0.00 (original) |
+| EN | dark_30_blur_08_noise_3 | gamma+clahe | 0.12 | 1.00 | 0.12 (original) |
+| FR | dark_35 | gamma+clahe | 0.19 | 0.19 | 0.19 (repaired) |
+| FR | dark_20 | gamma+clahe | 0.19 | 0.14 | 0.19 (original) |
+| FR | dark_12 | gamma+clahe | 0.19 | 0.19 | 0.19 (repaired) |
+| FR | blur_10 | unsharp | 0.19 | 0.19 | 0.19 (repaired) |
+| FR | blur_15 | unsharp | 0.19 | 0.19 | 0.19 (original) |
+| FR | dark_25_blur_10 | gamma+clahe+unsharp | 0.19 | 0.57 | 0.19 (original) |
+| FR | dark_20_noise_4 | gamma+clahe | 0.19 | 1.00 | 0.19 (original) |
+| FR | dark_30_blur_08_noise_3 | gamma+clahe | 0.19 | 1.00 | 0.19 (original) |
+
+Summary (`docs/services/preprocessing-showcase.json`): 16 images, 15 compared (1 dropped as
+unrecoverable: blur σ 1.5 on the English sign), mean CER before 0.129, repaired only 0.365,
+pipeline 0.109. The French sign's 0.19 floor is the accents "à é", which OCR does not read on this
+sign. One honest miss: on French `dark_20` the repaired reading was slightly better (0.14) but
+Tesseract was more confident about the original, so the pipeline kept 0.19.
+
+| Case | Spoiled (before) | Repaired | What OCR kept |
+| --- | --- | --- | --- |
+| very dark, EN `dark_12` | — | — | repaired: CER 0.29 → 0.00 |
+| dark ×0.20, EN | ![](img/showcase/sharp_text_en_dark_20_before.jpg) | ![](img/showcase/sharp_text_en_dark_20_after.jpg) | original (both perfect) |
+| dark + noise, EN | ![](img/showcase/sharp_text_en_dark_20_noise_4_before.jpg) | ![](img/showcase/sharp_text_en_dark_20_noise_4_after.jpg) | original: repaired alone reads nothing (noise grain) |
+| dark + blur, FR | ![](img/showcase/sharp_text_fr_dark_25_blur_10_before.jpg) | ![](img/showcase/sharp_text_fr_dark_25_blur_10_after.jpg) | original: repaired alone 0.57 (double reading) |
+| blur σ 1.5, FR | ![](img/showcase/sharp_text_fr_blur_15_before.jpg) | ![](img/showcase/sharp_text_fr_blur_15_after.jpg) | original (same text) |
 
 ### Hazard scores — CLIP zero-shot (P8-T01, D-075)
 
@@ -166,6 +207,10 @@ flowchart LR
 | `MIN_TEXT_BLOBS` | 2 | EN sign 4, FR sign 3, flower 1, china 1 (a busy bus photo scores 14: the gate is cheap and errs towards running OCR) |
 | `MIN_WORD_CONFIDENCE` | 50 | |
 | YOLO `MIN_CONFIDENCE` | 0.35 | |
+| `HAZARD_THRESHOLDS["closed_door"]` (P8) | 0.9 | doors head-on 1.00; corridors with doors along the side walls 0.70–0.72 (must stay quiet); other hallways ≤ 0.06 |
+| `HAZARD_THRESHOLDS["stairs"]` (P8) | 0.5 | stairs 0.61–1.00; everything else ≤ 0.02 |
+| `HAZARD_THRESHOLDS["obstacle"]` (P8) | 0.35 | obstacles 0.39–0.83 (bicycles 0.39); hallways 0 (no object in the centre) |
+| `MIN_OBSTACLE_AREA` (P8) | 8 % of the frame | |
 
 ## Inputs, outputs, config
 

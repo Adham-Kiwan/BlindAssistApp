@@ -1,0 +1,500 @@
+{
+  "summary": {
+    "images": 16,
+    "compared": 15,
+    "dropped_unrecoverable": 1,
+    "mean_cer_before": 0.129,
+    "mean_cer_after": 0.365,
+    "after_improved": 2,
+    "after_worse": 5,
+    "mean_cer_best": 0.109,
+    "improved": 1,
+    "unchanged": 14,
+    "worse": 0
+  },
+  "rows": [
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "dark_35",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 48.817197265625,
+        "sharpness": 531.082708882761
+      },
+      "text_before": "EXIT PUSH TO OPEN",
+      "cer_before": 0.0,
+      "ocr_ms_before": 520.4,
+      "quality_after": {
+        "brightness": 110.107314453125,
+        "sharpness": 533.4421312221876
+      },
+      "text_after": "EXIT PUSH TO OPEN",
+      "cer_after": 0.0,
+      "ocr_ms_after": 469.6,
+      "ocr_source": "original",
+      "text_best": "EXIT PUSH TO OPEN",
+      "cer_best": 0.0
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "dark_20",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 27.875322265625,
+        "sharpness": 575.4227581814699
+      },
+      "text_before": "EXIT PUSH TO OPEN",
+      "cer_before": 0.0,
+      "ocr_ms_before": 937.0,
+      "quality_after": {
+        "brightness": 109.8326953125,
+        "sharpness": 610.9614801478215
+      },
+      "text_after": "EXIT PUSH TO OPEN",
+      "cer_after": 0.0,
+      "ocr_ms_after": 572.2,
+      "ocr_source": "original",
+      "text_best": "EXIT PUSH TO OPEN",
+      "cer_best": 0.0
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "dark_12",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 16.325891927083333,
+        "sharpness": 534.1689838131961
+      },
+      "text_before": "EXIT PUSH TO OPEN EE |",
+      "cer_before": 0.294,
+      "ocr_ms_before": 609.6,
+      "quality_after": {
+        "brightness": 110.311015625,
+        "sharpness": 481.10290552499947
+      },
+      "text_after": "EXIT PUSH TO OPEN",
+      "cer_after": 0.0,
+      "ocr_ms_after": 429.0,
+      "ocr_source": "repaired",
+      "text_best": "EXIT PUSH TO OPEN",
+      "cer_best": 0.0
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "blur_10",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "blurry"
+      ],
+      "applied": [
+        "unsharp"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 140.17938151041668,
+        "sharpness": 41.515751193839904
+      },
+      "text_before": "EXIT PUSH TO OPEN",
+      "cer_before": 0.0,
+      "ocr_ms_before": 414.8,
+      "quality_after": {
+        "brightness": 140.059736328125,
+        "sharpness": 80.18504785722547
+      },
+      "text_after": "EXIT PUSH TO OPEN",
+      "cer_after": 0.0,
+      "ocr_ms_after": 476.0,
+      "ocr_source": "original",
+      "text_best": "EXIT PUSH TO OPEN",
+      "cer_best": 0.0
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "blur_15",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "blurry"
+      ],
+      "applied": [],
+      "recoverable": false,
+      "quality_before": {
+        "brightness": 140.15863606770833,
+        "sharpness": 15.132991585879454
+      },
+      "text_before": "EXIT PUSH TO OPEN",
+      "cer_before": 0.0,
+      "ocr_ms_before": 406.5,
+      "text_after": null,
+      "cer_after": null,
+      "cer_best": null
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "dark_25_blur_10",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "blurry",
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe",
+        "unsharp"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 34.34715169270833,
+        "sharpness": 44.641526740181305
+      },
+      "text_before": "EXIT PUSH TO OPEN",
+      "cer_before": 0.0,
+      "ocr_ms_before": 433.8,
+      "quality_after": {
+        "brightness": 108.84096354166667,
+        "sharpness": 73.59999075923794
+      },
+      "text_after": "EXIT PUSH TO OPEN",
+      "cer_after": 0.0,
+      "ocr_ms_after": 484.6,
+      "ocr_source": "original",
+      "text_best": "EXIT PUSH TO OPEN",
+      "cer_best": 0.0
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "dark_20_noise_4",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 27.588606770833334,
+        "sharpness": 4185.59439537231
+      },
+      "text_before": "EXIT PUSH TO OPEN",
+      "cer_before": 0.0,
+      "ocr_ms_before": 573.4,
+      "quality_after": {
+        "brightness": 114.46423502604166,
+        "sharpness": 10825.860465276328
+      },
+      "text_after": "",
+      "cer_after": 1.0,
+      "ocr_ms_after": 941.3,
+      "ocr_source": "original",
+      "text_best": "EXIT PUSH TO OPEN",
+      "cer_best": 0.0
+    },
+    {
+      "sign": "sharp_text_en.jpg",
+      "degradation": "dark_30_blur_08_noise_3",
+      "reference": "EXIT PUSH TO OPEN",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 41.61220703125,
+        "sharpness": 1113.7101808690363
+      },
+      "text_before": "| EXIT PUSH TO OPEN",
+      "cer_before": 0.118,
+      "ocr_ms_before": 766.0,
+      "quality_after": {
+        "brightness": 112.46680989583334,
+        "sharpness": 3831.8128615709675
+      },
+      "text_after": "",
+      "cer_after": 1.0,
+      "ocr_ms_after": 808.4,
+      "ocr_source": "original",
+      "text_best": "| EXIT PUSH TO OPEN",
+      "cer_best": 0.118
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "dark_35",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 38.72312174479167,
+        "sharpness": 853.3990709243513
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 313.9,
+      "quality_after": {
+        "brightness": 109.06611653645834,
+        "sharpness": 710.3724772564194
+      },
+      "text_after": "SORTIE DE SECOURS",
+      "cer_after": 0.19,
+      "ocr_ms_after": 500.8,
+      "ocr_source": "repaired",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "dark_20",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 22.0823828125,
+        "sharpness": 836.2545015701681
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 326.4,
+      "quality_after": {
+        "brightness": 109.50914388020833,
+        "sharpness": 622.7057402428097
+      },
+      "text_after": "SORTIE DE SECOURS =",
+      "cer_after": 0.143,
+      "ocr_ms_after": 411.5,
+      "ocr_source": "original",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "dark_12",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 12.844827473958333,
+        "sharpness": 821.0530714708951
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 309.1,
+      "quality_after": {
+        "brightness": 103.45907877604166,
+        "sharpness": 627.9066380435493
+      },
+      "text_after": "SORTIE DE SECOURS",
+      "cer_after": 0.19,
+      "ocr_ms_after": 565.7,
+      "ocr_source": "repaired",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "blur_10",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "blurry"
+      ],
+      "applied": [
+        "unsharp"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 111.34779947916667,
+        "sharpness": 73.1670448338355
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 322.9,
+      "quality_after": {
+        "brightness": 111.19578125,
+        "sharpness": 137.66084079745283
+      },
+      "text_after": "SORTIE DE SECOURS",
+      "cer_after": 0.19,
+      "ocr_ms_after": 318.3,
+      "ocr_source": "repaired",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "blur_15",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "blurry"
+      ],
+      "applied": [
+        "unsharp"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 110.98043294270833,
+        "sharpness": 28.351532557410284
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 307.7,
+      "quality_after": {
+        "brightness": 110.93131510416667,
+        "sharpness": 45.15950079250001
+      },
+      "text_after": "SORTIE DE SECOURS",
+      "cer_after": 0.19,
+      "ocr_ms_after": 328.3,
+      "ocr_source": "original",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "dark_25_blur_10",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "blurry",
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe",
+        "unsharp"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 27.549410807291668,
+        "sharpness": 81.13157621848664
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 334.4,
+      "quality_after": {
+        "brightness": 108.73690104166667,
+        "sharpness": 113.82384180709428
+      },
+      "text_after": "| SORTIE | SORTIE DE SECOURS à |",
+      "cer_after": 0.571,
+      "ocr_ms_after": 583.3,
+      "ocr_source": "original",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "dark_20_noise_4",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 21.8031640625,
+        "sharpness": 5902.062526041138
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 393.5,
+      "quality_after": {
+        "brightness": 118.7758203125,
+        "sharpness": 16444.05002680555
+      },
+      "text_after": "",
+      "cer_after": 1.0,
+      "ocr_ms_after": 890.0,
+      "ocr_source": "original",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    },
+    {
+      "sign": "sharp_text_fr.jpg",
+      "degradation": "dark_30_blur_08_noise_3",
+      "reference": "SORTIE DE SECOURS à é",
+      "labels": [
+        "dark",
+        "low_contrast"
+      ],
+      "applied": [
+        "gamma",
+        "clahe"
+      ],
+      "recoverable": true,
+      "quality_before": {
+        "brightness": 32.940120442708334,
+        "sharpness": 1656.3668227731969
+      },
+      "text_before": "SORTIE DE SECOURS",
+      "cer_before": 0.19,
+      "ocr_ms_before": 327.1,
+      "quality_after": {
+        "brightness": 114.051572265625,
+        "sharpness": 5773.697795015244
+      },
+      "text_after": "",
+      "cer_after": 1.0,
+      "ocr_ms_after": 970.5,
+      "ocr_source": "original",
+      "text_best": "SORTIE DE SECOURS",
+      "cer_best": 0.19
+    }
+  ]
+}

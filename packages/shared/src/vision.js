@@ -20,6 +20,8 @@ export const enhancementSchema = z.object({
   applied: z.array(z.string()),
   before: z.record(z.string(), z.unknown()),
   after: z.record(z.string(), z.unknown()),
+  // D-077: which reading OCR kept when the frame was repaired; null/absent when OCR did not run
+  ocr_source: z.enum(['original', 'repaired']).nullish(),
 });
 
 export const ocrWordSchema = z.object({

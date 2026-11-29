@@ -69,7 +69,8 @@ verify_phase_1() {
   if docker info >/dev/null 2>&1 && [ -n "$(docker compose ps -q vision 2>/dev/null)" ]; then
     # The check script runs inside the container: that is where Tesseract and the models live.
     # `-t` is off on purpose (no TTY needed); the script's own exit code decides pass/fail.
-    if docker compose exec -T vision python check_fixtures.py; then
+    # Phase 1's own sections; Phase 8 adds `hazards` and `showcase` in verify_phase_8.
+    if docker compose exec -T vision python check_fixtures.py quality dedupe enhance ocr detect embed api; then
       pass "vision fixture checks"
     else
       fail "vision fixture checks (see FAIL lines above)"
@@ -508,6 +509,45 @@ verify_phase_7() {
   fi
 }
 
+verify_phase_8() {
+  verify_phase_7
+  echo "== Phase 8: Bonus (proactive warnings, pre-processing showcase) =="
+  # P8-T01..T04 files (D-074, D-075, D-076).
+  for f in services/vision/app/hazards.py services/vision/app/showcase.py services/vision/app/textmetrics.py \
+    services/vision/fixtures/hazards/SOURCES.md apps/api/src/alerts/hazardAlerts.js \
+    apps/api/src/alerts/recentAlerts.js apps/web/src/components/AlertsPanel.jsx scripts/smoke/phase8.js \
+    docs/services/preprocessing-showcase.json; do check_file "$f"; done
+  photos="$(find services/vision/fixtures/hazards -name '*.jpg' | wc -l | tr -d ' ')"
+  [ "$photos" -ge 12 ] && pass "hazard photos present ($photos)" || fail "hazard photos: only $photos (need 12+)"
+  for f in $(find services/vision/fixtures/hazards -name '*.jpg' -exec basename {} \; | sort); do
+    grep -qF -- "\`$f\`" services/vision/fixtures/hazards/SOURCES.md || fail "SOURCES.md does not credit $f"
+  done
+
+  # P8-T05: docs and decisions.
+  for pair in 'docs/services/vision.md|### Hazard scores' 'docs/services/vision.md|### Pre-processing showcase' \
+    'docs/services/vision.md|app/hazards.py' 'docs/services/streaming.md|### Proactive warnings' \
+    'docs/services/streaming.md|hazardAlerts.js' 'docs/services/web.md|AlertsPanel.jsx' \
+    'docs/DEFENSE.md|How does it know there is a door' 'docs/DECISIONS.md|| D-075 |' 'docs/DECISIONS.md|| D-076 |'; do
+    file="${pair%%|*}"; needle="${pair#*|}"
+    grep -qF -- "$needle" "$file" && pass "$file mentions '$needle'" || fail "$file is missing '$needle'"
+  done
+
+  if docker info >/dev/null 2>&1 && [ -n "$(docker compose ps -q vision 2>/dev/null)" ]; then
+    if docker compose exec -T vision python check_fixtures.py hazards showcase; then
+      pass "hazard photos + pre-processing showcase (check_fixtures.py hazards showcase)"
+    else
+      fail "hazards / showcase — see the FAIL lines above"
+    fi
+    if node scripts/smoke/phase8.js; then
+      pass "proactive warnings end to end (scripts/smoke/phase8.js)"
+    else
+      fail "proactive warnings — see the FAIL lines above (scripts/smoke/phase8.js)"
+    fi
+  else
+    skip "containers not running (run: make up) — Phase 8 checks not executed"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
@@ -517,6 +557,7 @@ case "$PHASE" in
   5) verify_phase_5 ;;
   6) verify_phase_6 ;;
   7) verify_phase_7 ;;
+  8) verify_phase_8 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

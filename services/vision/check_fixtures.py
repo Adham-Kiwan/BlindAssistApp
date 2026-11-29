@@ -183,7 +183,7 @@ def section_hazards() -> None:
 
 
 def section_showcase() -> None:
-    """P8-T04: enhancement must lower the OCR error on the spoiled sign set (app/showcase.py)."""
+    """P8-T04: repair must lower the OCR error on the spoiled sign set (app/showcase.py, D-077)."""
     from app.showcase import run_showcase
     from app.textmetrics import character_error_rate
 
@@ -193,19 +193,22 @@ def section_showcase() -> None:
 
     summary = run_showcase()["summary"]
     detail = (
-        f"mean CER {summary['mean_cer_before']} -> {summary['mean_cer_after']}, "
-        f"{summary['improved']} better / {summary['unchanged']} same / {summary['worse']} worse, "
+        f"mean CER before {summary['mean_cer_before']}, repaired only {summary['mean_cer_after']}, "
+        f"pipeline {summary['mean_cer_best']}; pipeline {summary['improved']} better / "
+        f"{summary['unchanged']} same / {summary['worse']} worse; "
         f"{summary['dropped_unrecoverable']} dropped"
     )
     check(
         "most spoiled images can be compared", summary["compared"] >= summary["images"] - 2, detail
     )
+    # D-077: the pipeline reads both and keeps the more confident text; that must help on average
+    # and never make an image worse than reading it unrepaired.
     check(
-        "enhancement lowers the mean CER",
-        summary["mean_cer_after"] < summary["mean_cer_before"],
+        "the pipeline's OCR (best of two, D-077) lowers the mean CER",
+        summary["mean_cer_best"] < summary["mean_cer_before"],
         detail,
     )
-    check("more images get better than worse", summary["improved"] > summary["worse"], detail)
+    check("no image is read worse than without repair", summary["worse"] == 0, detail)
 
 
 API = "http://localhost:8000"

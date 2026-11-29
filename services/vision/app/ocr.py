@@ -111,3 +111,18 @@ def read_text(image_bgr: np.ndarray, force: bool = False) -> OcrResult:
     text = " ".join(w["text"] for w in words)
     mean = sum(w["confidence"] for w in words) / len(words) if words else 0.0
     return OcrResult(ran=True, text=text, mean_confidence=mean, words=words)
+
+
+def read_best(original_bgr: np.ndarray, repaired_bgr: np.ndarray) -> tuple[OcrResult, str]:
+    """P8 (D-077): read the original and the repaired frame; keep the one Tesseract trusts more.
+
+    Repairing (app/enhance.py) helps a very dark frame but can also amplify sensor noise until the
+    text is lost. Tesseract's mean word confidence says which reading is better without knowing
+    the right answer. A reading that found nothing has confidence 0. Ties keep the original.
+    Returns (result, "original" or "repaired").
+    """
+    original = read_text(original_bgr)
+    repaired = read_text(repaired_bgr)
+    if repaired.mean_confidence > original.mean_confidence:
+        return repaired, "repaired"
+    return original, "original"
