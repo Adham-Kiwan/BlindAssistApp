@@ -218,7 +218,8 @@ p {
   outline-offset: 2px;
 }
 
-.timeline-note {
+.timeline-note,
+.alerts-note {
   margin-bottom: 8px;
   padding: 6px 10px;
   border-radius: 6px;

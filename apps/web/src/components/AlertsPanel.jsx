@@ -46,7 +46,7 @@ export default function AlertsPanel({ connection, latestAlertAt }) {
   return (
     <Panel title="Warnings">
       {!online && (
-        <p className="timeline-note" role="status">
+        <p className="alerts-note" role="status">
           Not connected. Warnings reload when the connection returns.
         </p>
       )}
