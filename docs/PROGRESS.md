@@ -24,17 +24,22 @@ Phase 7 (mobile voice experience) is complete and tagged `phase-7`: hands-free s
 
 ## Next up (in order)
 
-1. P8-T01 → P8-T05 in order (plan: `docs/PLAN.md` Phase 8 + D-074). Only lint / `node --check` / `py_compile` while building.
-2. P8 final test (D-074): `check_fixtures.py hazards showcase` (tune thresholds), `scripts/smoke/phase8.js`, planted faults, `make verify PHASE=8`, by-ear door check on the iPhone. Then tick ✅, tag `phase-8`.
-3. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
-4. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
+1. **Finish the P8 final test (D-074).** All of P8-T01…T05 is built and committed (🟨). Done so far: `check_fixtures.py hazards` 13/13, `check_fixtures.py showcase` pass after D-077 (best-of-two OCR, CER 0.129 → 0.109, 0 worse), `scripts/smoke/phase8.js` all sections pass, first `make verify PHASE=8` = 997 PASS / 2 FAIL (Phase 5 timeline note; fixed in the last `P8-fix` commit and `phase5.js` passed after it) / 1 SKIP (LAN_IP, fixed in `.env`). The second full run was stopped by the user at Phase 3 (295 PASS, 0 FAIL). Remaining, in order:
+   1. `make up`, then `make verify PHASE=8` in full → must be 0 FAIL.
+   2. Planted faults (commit first; each must make its check fail, then revert): closed_door threshold > 1.0 (`check_fixtures.py hazards` + `phase8.js stream`); cooldown bypassed in `hazardAlerts.js` (double door warning, rebuild api); "safe" in a `MESSAGES` sentence (API must refuse to start); `read_best()` always returns the repaired text (`showcase` "0 worse" fails); `hazards` removed from `analyzeResponseSchema` (no warnings, `phase8.js stream`).
+   3. By-ear check on the iPhone: point the camera at a real closed door → hear "There may be a closed door ahead"; walk an empty corridor → no warning. The profile expires 2026-11-30 20:09 UTC: rebuild first if expired (`docs/MOBILE_SETUP.md` §7).
+   4. Tick P8-T01…T05 ✅, PROGRESS + SESSION_LOG, commit, tag `phase-8`, push `main` + tag.
+2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
+3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
 ## Blockers / needs user
 
 - [ ] **P7 by-ear check on the iPhone** (see Next up 1). The app with the voice libraries was built and installed on the iPhone in session 26 (check the SESSION_LOG entry for the result).
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Decide before Phase 9 whether to set up **billing** on the Gemini project (free tier = 20 requests/day; billing raises limits and stops Google using testers' frames; add a budget alert). See D-064.
-- [ ] **`.env` is on `VLM_PROVIDER=claude`** (Claude Haiku 5.5, paid, D-068). Switch it back to `mock` before `make verify` (the smoke checks expect the mock), then `docker compose up -d --no-deps --wait api`.
+- [ ] **`.env` is now on `VLM_PROVIDER=mock`** (switched for the P8 final test). For real answers on the phone set it back to `claude` (Claude Haiku 5.5, paid, D-068), then `docker compose up -d --no-deps --wait api`. `LAN_IP` in `.env` was updated to 192.168.10.146 (session 28).
+- [ ] **Port 8000 clash:** another project, `movies_web_app` (7 containers), held port 8000; it was stopped with `docker stop` in session 28 (user agreed) so the vision service could start. Start it again yourself when you need it, and stop it before `make up` here.
+- [ ] Docker containers sometimes cannot resolve internet names (seen in session 28: vision's Hugging Face check retried 5× before starting, the host was fine). The models are cached, so it still starts, just slower. Restarting Docker Desktop usually fixes it.
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
 - [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
