@@ -48,9 +48,13 @@ PROMPTS: dict[str, list[str]] = {
 # CLIP's own temperature: similarities (about 0.2-0.3) times 100 before the softmax.
 LOGIT_SCALE = 100.0
 
-# A kind is "likely" when its share is at least this. Set from the photos in
-# fixtures/hazards/ during the P8 final test (check_fixtures.py hazards prints the scores).
-HAZARD_THRESHOLDS = {"closed_door": 0.5, "stairs": 0.5, "obstacle": 0.5}
+# A kind is "likely" when its share is at least this. Set from the photos in fixtures/hazards/
+# in the P8 final test (check_fixtures.py hazards prints the scores):
+# - closed_door 0.9: doors seen head-on scored 1.00, but corridors with doors along the side walls
+#   scored 0.70-0.72, and those must stay quiet;
+# - stairs 0.5: stairs scored 0.61-1.00, everything else at most 0.02;
+# - obstacle 0.35: obstacles scored 0.39-0.83, no hallway got any (the centre rule gives 0).
+HAZARD_THRESHOLDS = {"closed_door": 0.9, "stairs": 0.5, "obstacle": 0.35}
 
 # "Obstacle in the centre": a YOLO box must cross the middle third of the picture (left to right)
 # and cover at least this fraction of the frame. Something small at the edge is not in the way.

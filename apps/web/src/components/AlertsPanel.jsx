@@ -15,6 +15,18 @@ const KIND_LABELS = {
 };
 
 /**
+ * True when the list's newest warning is the one the socket just announced. The list stamps `at`
+ * when the alert is recorded and the socket stamps its own `at` a few milliseconds later, so the
+ * two are compared with a little slack instead of exactly.
+ * @param {string} listAt
+ * @param {string | undefined} socketAt
+ */
+function justArrived(listAt, socketAt) {
+  if (!socketAt) return false; // nothing arrived since the page opened
+  return Math.abs(Date.parse(listAt) - Date.parse(socketAt)) < 2000;
+}
+
+/**
  * Warnings the phone spoke (P8-T03, D-075). Like the timeline and the Q&A history (D-057), the list
  * is always the API's reply (GET /api/alerts/recent); an `alert` socket message only says "load
  * again". The newest row is highlighted when it is the one that just arrived.
@@ -47,7 +59,9 @@ export default function AlertsPanel({ connection, latestAlertAt }) {
             <li
               key={`${alert.at}-${index}`}
               className={
-                index === 0 && alert.at === latestAlertAt ? 'alert-row alert-new' : 'alert-row'
+                index === 0 && justArrived(alert.at, latestAlertAt)
+                  ? 'alert-row alert-new'
+                  : 'alert-row'
               }
             >
               {alert.frame_id !== null && <EvidenceThumb frameId={alert.frame_id} />}
