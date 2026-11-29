@@ -192,7 +192,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 - [ ] 🟨 P8-T01 CLIP zero-shot hazard prompts (closed door / stairs / obstacle) — built, verify deferred (D-074)
 - [ ] 🟨 P8-T02 Alert logic with cooldown + dedupe + hedged wording — built, verify deferred (D-074)
-- [ ] P8-T03 Push alerts to phone (TTS + haptic) and dashboard
+- [ ] 🟨 P8-T03 Push alerts to phone (TTS + haptic) and dashboard — built, verify deferred (D-074); phone path unchanged from P7-T09
 - [ ] P8-T04 Pre-processing showcase: before/after + OCR accuracy comparison
 - [ ] P8-T05 Docs, DEFENSE Q&A
 

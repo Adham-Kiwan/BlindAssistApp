@@ -540,3 +540,45 @@ p {
 .ask-box .setting-note {
   grid-column: 1 / -1;
 }
+
+/* Warnings panel (P8-T03): newest first; the one that just arrived gets a brief highlight. */
+.alerts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.alert-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.alert-row p {
+  margin: 2px 0 0;
+}
+
+.alert-new {
+  animation: alert-flash 3s ease-out;
+}
+
+@keyframes alert-flash {
+  from {
+    background: #fde68a;
+  }
+  to {
+    background: transparent;
+  }
+}
+
+/* People who asked their system for less motion get no flash. */
+@media (prefers-reduced-motion: reduce) {
+  .alert-new {
+    animation: none;
+    outline: 2px solid var(--accent);
+  }
+}
