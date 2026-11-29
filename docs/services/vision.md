@@ -138,6 +138,21 @@ kind's score is the sum of its sentences' shares. It is **"likely"** when the sc
 picture and covers ≥ 8 % of it. The API decides whether to speak (confirmation, cooldown), see
 `docs/services/streaming.md`.
 
+```mermaid
+flowchart LR
+  F[kept frame] --> E[CLIP image vector<br/>already computed]
+  F --> Y[YOLO boxes<br/>already computed]
+  P[sentences<br/>3 per kind + 8 neutral<br/>encoded once at startup] --> D
+  E --> D[dot products x 100]
+  D --> S[softmax: shares add up to 1]
+  S --> K[score per kind = sum of its shares]
+  Y --> C{box in the middle third<br/>and >= 8 % of the frame?}
+  C -- no --> O[obstacle score = 0]
+  K --> L[likely = score >= threshold]
+  O --> L
+  L --> A[API: hazardAlerts.js<br/>confirmation, cooldown, gap]
+```
+
 ## Thresholds (calibrated on the fixtures — recheck in Phase 9 with real footage)
 
 | Constant | Value | Measured examples |
