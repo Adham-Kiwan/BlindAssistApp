@@ -14,34 +14,29 @@
 | 5     | Web dashboard                                       | ✅     |
 | 6     | AI assistant backend                                | ✅     |
 | 7     | Mobile voice experience                             | ✅     |
-| 8     | Bonus (proactive warnings, pre-processing showcase) | 🟨     |
+| 8     | Bonus (proactive warnings, pre-processing showcase) | ✅     |
 | 9     | Evaluation & test results                           | ⬜     |
 | 10    | Docs, presentation, demo                            | ⬜     |
 
 ## Current focus
 
-Phase 7 (mobile voice experience) is complete and tagged `phase-7`: hands-free sessions on the iPhone (helper's Start / red Stop, wake word "Assistant", on-device speech-to-text, spoken EN/FR answers, cues, alerts), verified by ear in English (33 questions) plus the alert, and by `make verify PHASE=7` (931 PASS) with 9 planted faults (D-065…D-073). French session and VoiceOver pass on the phone were waived by the user and moved to the Phase 10 demo checklist (D-072, D-073). Phase 8 (bonus) is being **built first and tested once at the end** (D-074): P8-T01…T05 are committed one by one as 🟨, then one full test.
+Phase 8 (bonus) is complete and tagged `phase-8`: proactive warnings (CLIP zero-shot closed door / stairs / obstacle, 2-of-3 confirmation, 30 s cooldown, hedged EN/FR, phone + dashboard) and the pre-processing showcase (best-of-two OCR, CER 0.121 → 0.102, 0 worse), D-074…D-078. Verified by `make verify PHASE=8` (1002 PASS / 0 FAIL / 0 SKIP), 5 planted faults, and by ear on the iPhone (door warning heard; bed/wall views quiet). The iPhone check found that real phone frames were dropped as "too blurry" (11 of 205 kept); fixed by D-078 (blur alone never drops a frame). Next: Phase 9 (evaluation).
 
 ## Next up (in order)
 
-1. **Finish the P8 final test (D-074).** All of P8-T01…T05 is built and committed (🟨). Done so far: `check_fixtures.py hazards` 13/13, `check_fixtures.py showcase` pass after D-077 (best-of-two OCR, CER 0.129 → 0.109, 0 worse), `scripts/smoke/phase8.js` all sections pass, first `make verify PHASE=8` = 997 PASS / 2 FAIL (Phase 5 timeline note; fixed in the last `P8-fix` commit and `phase5.js` passed after it) / 1 SKIP (LAN_IP, fixed in `.env`). The second full run was stopped by the user at Phase 3 (295 PASS, 0 FAIL). Remaining, in order:
-   1. ✅ `make verify PHASE=8` in full: **1000 PASS / 0 FAIL / 0 SKIP** (session 29; one earlier run stalled for an hour at the Phase 5 browser check because the headless browser died, `phase5.js` alone then passed 191/0 and the re-run was clean).
-   2. ✅ Planted faults, all 5 caught then reverted: closed_door threshold 1.01 (3 doors FAIL in `check_fixtures.py hazards`); `read_best()` always repaired (showcase: pipeline CER 0.365, 5 worse); "safe" in a warning (hazardAlerts.js refuses to load → API would not start); cooldown bypassed (`phase8.js stream`: closed_door twice); `hazards` removed from the Zod schema (`phase8.js stream`: no warnings). After reverting: `phase8.js` and `check_fixtures.py hazards showcase` pass.
-   3. By-ear check on the iPhone: point the camera at a real closed door → hear "There may be a closed door ahead"; walk an empty corridor → no warning. The profile expires 2026-11-30 20:09 UTC: rebuild first if expired (`docs/MOBILE_SETUP.md` §7).
-   4. Tick P8-T01…T05 ✅, PROGRESS + SESSION_LOG, commit, tag `phase-8`, push `main` + tag.
+1. **Phase 9 — Evaluation & test results**, starting with P9-T01 (consent note + test protocol in `docs/eval/`). Decide first: Claude Haiku 5.5 (paid, D-068) for the real answers, and whether to set up Gemini billing (D-064). Phase 9 also recalibrates the quality and hazard thresholds on real phone footage (D-078 showed the synthetic fixtures miss real cases; one bed/wall view scored 0.79 for closed_door, close to the 0.9 threshold).
 2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
 ## Blockers / needs user
 
-- [ ] **P7 by-ear check on the iPhone** (see Next up 1). The app with the voice libraries was built and installed on the iPhone in session 26 (check the SESSION_LOG entry for the result).
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
 - [ ] Decide before Phase 9 whether to set up **billing** on the Gemini project (free tier = 20 requests/day; billing raises limits and stops Google using testers' frames; add a budget alert). See D-064.
-- [ ] **`.env` is now on `VLM_PROVIDER=mock`** (switched for the P8 final test). For real answers on the phone set it back to `claude` (Claude Haiku 5.5, paid, D-068), then `docker compose up -d --no-deps --wait api`. `LAN_IP` in `.env` was updated to 192.168.10.146 (session 28).
+- [ ] **`.env` is now on `VLM_PROVIDER=mock`** (switched for the P8 final test). For real answers on the phone set it back to `claude` (Claude Haiku 5.5, paid, D-068), then `docker compose up -d --no-deps --wait api`. `LAN_IP` in `.env` is 192.168.10.179 (session 29).
 - [ ] **Port 8000 clash:** another project, `movies_web_app` (7 containers), held port 8000; it was stopped with `docker stop` in session 28 (user agreed) so the vision service could start. Start it again yourself when you need it, and stop it before `make up` here.
 - [ ] Docker containers sometimes cannot resolve internet names (seen in session 28: vision's Hugging Face check retried 5× before starting, the host was fine). The models are cached, so it still starts, just slower. Restarting Docker Desktop usually fixes it.
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
-- [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (7 days). After that, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
+- [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (today, end of session 29). Before the next phone test, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
 
@@ -195,11 +190,11 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 8 — Bonus
 
-- [ ] 🟨 P8-T01 CLIP zero-shot hazard prompts (closed door / stairs / obstacle) — built, verify deferred (D-074)
-- [ ] 🟨 P8-T02 Alert logic with cooldown + dedupe + hedged wording — built, verify deferred (D-074)
-- [ ] 🟨 P8-T03 Push alerts to phone (TTS + haptic) and dashboard — built, verify deferred (D-074); phone path unchanged from P7-T09
-- [ ] 🟨 P8-T04 Pre-processing showcase: before/after + OCR accuracy comparison — built, verify deferred (D-074)
-- [ ] 🟨 P8-T05 Docs, DEFENSE Q&A — built, verify deferred (D-074)
+- [x] P8-T01 CLIP zero-shot hazard prompts (closed door / stairs / obstacle) — verified in the P8 final test (D-074): `make verify PHASE=8` 1002 PASS / 0 FAIL / 0 SKIP + door warning heard on the iPhone
+- [x] P8-T02 Alert logic with cooldown + dedupe + hedged wording — verified in the P8 final test (D-074): `make verify PHASE=8` 1002 PASS / 0 FAIL / 0 SKIP + door warning heard on the iPhone
+- [x] P8-T03 Push alerts to phone (TTS + haptic) and dashboard — verified in the P8 final test (D-074): `make verify PHASE=8` 1002 PASS / 0 FAIL / 0 SKIP + door warning heard on the iPhone
+- [x] P8-T04 Pre-processing showcase: before/after + OCR accuracy comparison — verified in the P8 final test (D-074): `make verify PHASE=8` 1002 PASS / 0 FAIL / 0 SKIP
+- [x] P8-T05 Docs, DEFENSE Q&A — verified in the P8 final test (D-074): `make verify PHASE=8` 1002 PASS / 0 FAIL / 0 SKIP
 
 ## Phase 9 — Evaluation & test results
 
