@@ -10,7 +10,7 @@ Read this to every tester (or let them read it) **before** the camera starts. As
 
 **What happens during the test.**
 
-- You hold the phone (or wear it on a strap) while walking a short, familiar route with the developer next to you the whole time.
+- You hold the phone while moving around one room (the developer's), with the developer next to you the whole time.
 - You start questions with the word "Assistant". The app answers out loud. It may also give warnings such as "There may be a closed door ahead."
 - The session lasts about 15 minutes, then you fill in a short form (2 minutes).
 
@@ -38,7 +38,7 @@ Read this to every tester (or let them read it) **before** the camera starts. As
 
 **Déroulement du test.**
 
-- Vous tenez le téléphone (ou le portez sur une sangle) en suivant un court trajet connu ; le développeur reste à côté de vous tout le temps.
+- Vous tenez le téléphone en vous déplaçant dans une seule pièce (celle du développeur) ; le développeur reste à côté de vous tout le temps.
 - Vous commencez chaque question par le mot « Assistant ». L'application répond à voix haute. Elle peut aussi donner des avertissements comme « Il y a peut-être une porte fermée devant vous. »
 - La séance dure environ 15 minutes, puis vous remplissez un court questionnaire (2 minutes).
 

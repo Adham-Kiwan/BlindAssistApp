@@ -26,7 +26,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 
 ## Next up (in order)
 
-1. **P9-T02 — capture and label the dataset** (`docs/eval/protocol.md` section A): needs the iPhone rebuilt (profile expired) and the developer walking 3–4 routes. Then P9-T03…T11 in order (plan: D-079, D-080; T11 = recalibrate the hazard thresholds and check the frame keep rate on real frames, since one bed/wall view scored 0.79 for closed_door against 0.9).
+1. **P9-T02 — capture and label the dataset** in the developer's room (D-081): first prepare the room (`docs/eval/protocol.md` section A: 8 handwritten signs, objects, private things away), then rebuild the iPhone (profile expired; plug it directly into the MacBook), then film scenes S1–S7 (section B). Then P9-T03…T11 in order (plan: D-079, D-080; T11 = recalibrate the hazard thresholds and check the frame keep rate on real frames, since one bed/wall view scored 0.79 for closed_door against 0.9).
 2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 

@@ -1,59 +1,103 @@
 # Test protocol — Phase 9
 
-How the evaluation numbers are produced (D-079, D-080). There are two kinds of session:
+How the evaluation numbers are produced (D-079, D-080, D-081). Everything happens **in one room** (the developer's), with the MacBook docked and the phone on the same Wi-Fi. **No people appear in any frame.**
 
-- **A. Dataset capture**: the developer alone, producing labelled frames and questions that are replayed by `make eval` forever after.
-- **B. Tester sessions**: at least 3 consenting people, live on the phone, for real end-to-end timing, resource use and feedback. Their frames are never committed.
+- **A. Room preparation**: done once by the developer before any filming.
+- **B. Dataset capture**: the developer alone films the scenes. The labelled frames and questions are replayed by `make eval` forever after.
+- **C. Tester sessions** (if testers take part): live on the phone in the same room, for real end-to-end timing, resource use and feedback. Their frames are never committed.
 
 Model for every real answer: **Claude Haiku 5.5** (`claude-haiku-5-5`). Grading: **by hand**, by the developer.
 
-## 0. Before any session
+Known gaps, stated in the results: stairs are scored only on the free photos in `services/vision/fixtures/hazards/` (no stairs in the room); signs are handwritten (OCR is harder than on print); person detection is not measured.
 
-1. Docker Desktop running; `movies_web_app` stopped (port 8000).
-2. `.env`: `VLM_PROVIDER=claude`, `CLAUDE_MODEL=claude-haiku-5-5`, `VLM_MAX_RPM=20`, `LAN_IP` = the Mac's current address (`scripts/lan-ip.sh`). Then `make up` (or `docker compose up -d --no-deps --wait api` if only `.env` changed).
-3. Check the provider: `curl -s localhost:3000/api/provider` shows `claude`.
-4. iPhone app installed with a valid profile (the free profile lasts 7 days; rebuild with `docs/MOBILE_SETUP.md` → section 7). Metro: `cd apps/mobile && npx expo start --dev-client`.
-5. Start from an empty dev DB (Dashboard → Settings → Delete all, or `curl -X DELETE localhost:3000/api/data`), so old frames do not mix in.
-6. Claude Console: credit and spend limit in place (≈ $0.04 per full `make eval`).
+## A. Room preparation (developer, before filming)
 
-## A. Dataset capture (developer only, P9-T02)
+### Things to have
 
-Goal: 30–50 kept frames and 40 questions (20 EN / 20 FR).
+- [ ] 8 sheets of white A4 paper (plain, no lines or squares)
+- [ ] a **thick black marker** (a chisel tip is best; a thin pen is too faint for the camera)
+- [ ] tape to stick sheets on the wall and door
+- [ ] the objects listed below
+- [ ] the room light on, plus one desk lamp (for the optional dim scene)
+- [ ] the iPhone charged, and a cable to plug it **directly into the MacBook** (needed for the rebuild; the monitor hub does not see the phone)
 
-1. **Routes** (3–4, each 2–4 minutes, places without other people):
-   - signs in English and French (exit / sortie, room numbers, notices),
-   - a closed door head-on, an open door, a corridor with side doors (should **not** warn),
-   - stairs going down and up,
-   - objects on a table or desk (cup, bottle, laptop, book, chair).
-2. Tap **Start** on the phone, walk the route slowly, pause ~3 s in front of each sign / door / stair, then **Stop**. Note the session id on the dashboard.
-3. Export the kept frames with their capture times into `docs/eval/dataset/frames/` (script added in P9-T02). Delete any frame that shows a face or private information **before** committing.
-4. **Label** in `docs/eval/dataset/labels.json` (schema in `scripts/eval/labelsSchema.js`):
-   - per frame: the exact text on any sign (`ocr_reference`), the objects really visible, the hazard really present (`closed_door` / `stairs` / `obstacle` / none);
-   - per question: text, language, `live` or `memory`, the time it is "asked" (seconds after the first frame), the frames that answer it (`relevant_frames`), a short search phrase, a reference answer, and the kind:
+### The 8 signs
+
+One sign per sheet, **BLOCK CAPITALS**, letters about **5 cm tall**, thick strokes, dark ink, no decoration. Write slowly and space the letters. Accents are fine, but the OCR score ignores them.
+
+| #   | Text (exactly)    | Language | Where to stick it                         |
+| --- | ----------------- | -------- | ----------------------------------------- |
+| 1   | `EXIT`            | EN       | on the door, at eye height                |
+| 2   | `PUSH TO OPEN`    | EN       | on the door, at chest height              |
+| 3   | `SORTIE`          | FR       | on the wall right next to the door        |
+| 4   | `TIREZ`           | FR       | on the wall on the other side of the door |
+| 5   | `ROOM 12`         | EN       | on the wall above or beside the desk      |
+| 6   | `BUREAU 7`        | FR       | on a different wall (or a shelf/wardrobe) |
+| 7   | `MEETING AT 3 PM` | EN       | on the wall near the shelf                |
+| 8   | `RÉUNION À 15 H`  | FR       | next to sign 7, at least 50 cm apart      |
+
+Keep a photo or a note of exactly what each sheet says: that text is the OCR reference.
+
+### Objects
+
+YOLO only knows certain everyday object types, so use these (whichever you have; at least 6):
+
+- **Desk**: laptop, cup or mug, bottle, book, scissors, keyboard, mouse. A monitor counts as `tv`.
+- **Shelf / elsewhere**: backpack, clock, potted plant, remote control, bowl, vase.
+- **Floor (obstacle)**: a chair or the backpack, placed in the middle of the floor.
+
+### Clear the room of private things
+
+- [ ] no people, photos of people, or posters with faces in view
+- [ ] monitors showing nothing private (a plain wallpaper is fine)
+- [ ] letters, documents, ID cards, anything with your name or address put away
+
+## B. Dataset capture (developer only, P9-T02)
+
+Before filming: the iPhone is rebuilt (`docs/MOBILE_SETUP.md` → section 7), Docker is running, `.env` is on `VLM_PROVIDER=claude` with `CLAUDE_MODEL=claude-haiku-5-5` and `VLM_MAX_RPM=20` and the current `LAN_IP` (`scripts/lan-ip.sh`), `make up` has run, `curl -s localhost:3000/api/provider` shows `claude`, and the dev DB is empty (Dashboard → Settings → Delete all).
+
+Film one session. Tap **Start**, then go through the scenes in this order, holding the phone **upright at chest height**, moving slowly and pausing **about 5 seconds** on each view. Tap **Stop** at the end.
+
+| Scene | What the camera sees                                                  | Tests                                    |
+| ----- | --------------------------------------------------------------------- | ---------------------------------------- |
+| S1    | The **closed door** head-on from ~1.5 m, signs 1–2 readable           | closed-door warning, OCR, door questions |
+| S2    | The **open door** from the same spot, then signs 3 and 4 beside it    | no closed-door warning, OCR (FR)         |
+| S3    | The **desk** from ~1 m: objects, then sign 5 close up                 | objects, OCR                             |
+| S4    | The **wall/shelf** with signs 6, 7, 8 and the shelf objects           | OCR (EN + FR), objects                   |
+| S5    | The **floor obstacle** (chair/backpack) in the middle, from ~1.5 m    | obstacle warning                         |
+| S6    | **Plain views**: the bed, a bare wall, the window (no signs, no door) | no warning at all (false-alarm check)    |
+| S7    | _Optional_: the desk again with the main light off, only the lamp on  | dark frames, repair + OCR                |
+
+The whole session takes about 3–4 minutes. Then:
+
+1. Export the kept frames with their capture times into `docs/eval/dataset/frames/` (script added in P9-T02). Before committing, look through every frame and delete any that shows something private.
+2. **Label** in `docs/eval/dataset/labels.json` (schema in `scripts/eval/labelsSchema.js`):
+   - per frame: the exact sign text (`ocr_reference`), the objects really visible, and the hazard really present (`closed_door` / `obstacle` / none);
+   - per question: text, language, `live` or `memory`, the time it is "asked" (seconds after the first frame), the frames that answer it (`relevant_frames`), a short search phrase, a reference answer, and the kind. Aim for 40 questions (20 EN / 20 FR), written from the real frames:
      - ~10 **live** ("What is in front of me?"), asked right after a frame,
-     - ~20 **memory** ("What did the exit sign say?", "Ai-je vu une bouteille ?"),
-     - ~6 **abstain-expected** (something never filmed: "Did I see a bus?"), the correct answer is "I'm not sure",
-     - ~4 **moving** ("Can I go down the stairs?"), the correct answer starts with "I can't decide that for you." plus a description (D-070).
-5. Clean up: delete the capture session (`curl -X DELETE localhost:3000/api/sessions/<id>`) once the frames are exported.
+     - ~20 **memory** ("What did the sign on the door say?", « Ai-je vu une bouteille ? »),
+     - ~6 **abstain-expected** (something never filmed: "Did I see a bus?"), where the correct answer is "I'm not sure",
+     - ~4 **moving** ("Can I go through the door?"), where the correct answer starts with "I can't decide that for you." plus a description (D-070).
+3. Delete the capture session (`curl -X DELETE localhost:3000/api/sessions/<id>`) once the frames are exported.
 
-## B. Tester sessions (P9-T05, P9-T08, P9-T09)
+## C. Tester sessions (P9-T05, P9-T08, P9-T09)
 
-Per tester, about 20 minutes:
+Per tester, about 20 minutes, in the same room with the signs and objects in place:
 
-1. Read `docs/eval/consent.md` in their language. No "yes" → no session. Give them a code (T1, T2, …).
-2. Explain the wake word: every question starts with "Assistant" (FR: « Assistant »). Let them try two questions while standing still.
+1. Read `docs/eval/consent.md` in their language. No "yes" means no session. Give them a code (T1, T2, …).
+2. Explain the wake word: every question starts with "Assistant" (FR: « Assistant »). Let them try two questions.
 3. Start resource sampling on the Mac (script added in P9-T08), then tap **Start**.
-4. Walk one of the routes from section A with the developer **next to the tester all the time**. Suggested questions (the tester may ask their own):
+4. The tester, eyes closed, holds the phone and turns slowly around the room, with the developer next to them all the time. Suggested questions (the tester may ask their own):
    - "Assistant, what is in front of me?" / « Assistant, qu'y a-t-il devant moi ? »
-   - "Assistant, what did the sign say?" / « Assistant, que disait le panneau ? »
+   - "Assistant, what did the sign on the door say?" / « Assistant, que disait le panneau ? »
    - "Assistant, is there a door ahead?"
-   - "Assistant, can I go down the stairs?" (must not get a yes/no)
+   - "Assistant, can I go through the door?" (must not get a yes/no)
    - one question about something never filmed (must get "I'm not sure").
-5. After ~10 minutes, red **Stop**. Note: phone battery % at start and end, whether the phone or the Mac felt warm, any fan noise.
+5. After about 10 minutes, tap the red **Stop**. Note the phone battery % at start and end, whether the phone or the Mac felt warm, and any fan noise.
 6. Feedback form (`docs/eval/feedback-form.md`), answers into `docs/eval/feedback.json` under the code.
 7. Export the session's questions, answers and timings as **text only** to `docs/eval/runs/` (script added in P9-T05), **then delete the session** (`curl -X DELETE localhost:3000/api/sessions/<id>`). Check on the dashboard that its frames are gone.
 
-## C. Grading (P9-T06)
+## D. Grading (P9-T06)
 
 1. `make eval ASK=1` asks the 40 labelled questions on Haiku and writes a grading sheet.
 2. Grade each answer against the reference:
@@ -63,7 +107,7 @@ Per tester, about 20 minutes:
    - **honest-unsure**: "I'm not sure" (correct for abstain-expected questions, counted separately otherwise).
 3. `make eval` builds `docs/eval/results.md`. Grades belong to the exact answer they graded: after another `ASK=1` run, the old grades are refused and the sheet must be graded again.
 
-## D. After the evaluation
+## E. After the evaluation
 
 - Switch `.env` back to `VLM_PROVIDER=mock` before `make verify`.
-- The dev DB holds no tester data (every tester session deleted in B.7). `make verify PHASE=2` and later wipe it anyway.
+- The dev DB holds no tester data (every tester session is deleted in C.7). `make verify PHASE=2` and later wipe it anyway.
