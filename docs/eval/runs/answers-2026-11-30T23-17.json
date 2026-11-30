@@ -1,0 +1,984 @@
+{
+  "run_at": "2026-11-30T23:17:39.116Z",
+  "provider": "claude",
+  "model": "claude-haiku-5-5",
+  "dropped_frames": [],
+  "answers": [
+    {
+      "id": "Q01",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Read the sign for me",
+      "reference_answer": "The sign says EXIT.",
+      "answer": "The sign in front of you reads EXIT, in dark letters on a white sheet on a wooden surface. In the frame just before, a sign below reads PUSH TO OPEN on a wooden door.",
+      "answer_hash": "5656b1e7b4db1f23",
+      "confidence": 0.85,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "009.jpg",
+        "008.jpg"
+      ],
+      "latency_ms": {
+        "parse": 2.9,
+        "retrieve": 1.1,
+        "vlm": 1957,
+        "guard": 1.2,
+        "total": 1962.2
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q02",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Y a-t-il une porte devant moi ?",
+      "reference_answer": "Oui, une porte en bois fermée, avec les panneaux EXIT et PUSH TO OPEN.",
+      "answer": "Oui, il y a une porte en bois juste devant vous. Elle porte un panneau « EXIT » et un autre « PUSH TO OPEN », c'est-à-dire qu'elle s'ouvre en poussant.",
+      "answer_hash": "767506c9f415d538",
+      "confidence": 0.93,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "015.jpg",
+        "014.jpg"
+      ],
+      "latency_ms": {
+        "parse": 5,
+        "retrieve": 2.8,
+        "vlm": 1328.3,
+        "guard": 0.6,
+        "total": 1336.8
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q03",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Is the door in front of me open?",
+      "reference_answer": "Yes, the door is open and a hallway is visible behind it.",
+      "answer": "The door in front of you appears to be open, swung inward toward you. Beyond it is a hallway with a framed picture, a small table with a plant, and a room further back.",
+      "answer_hash": "843a4cc7e080c646",
+      "confidence": 0.8,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "022.jpg",
+        "023.jpg"
+      ],
+      "latency_ms": {
+        "parse": 6.5,
+        "retrieve": 5.2,
+        "vlm": 1353.8,
+        "guard": 0.4,
+        "total": 1365.9
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q04",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Qu'y a-t-il sur la table devant moi ?",
+      "reference_answer": "Un livre (Atomic Habits), un stylo, des clés, un portefeuille et des ciseaux.",
+      "answer": "Sur la table, il y a un livre intitulé « Atomic Habits », un stylo, des clés, un petit portefeuille noir et une paire de ciseaux à poignées vertes.",
+      "answer_hash": "4bdc772853778e6e",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "028.jpg",
+        "027.jpg"
+      ],
+      "latency_ms": {
+        "parse": 8.8,
+        "retrieve": 4.9,
+        "vlm": 1429,
+        "guard": 0.2,
+        "total": 1442.9
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q05",
+      "lang": "en",
+      "kind": "answer",
+      "question": "What is on the floor in front of me?",
+      "reference_answer": "A grey backpack on the floor.",
+      "answer": "On the floor in front of you there is a grey backpack resting against the white cabinet, on a patterned rug. A small white folding table with a wallet and scissors is also nearby.",
+      "answer_hash": "0e285bf3b72a79c8",
+      "confidence": 0.8,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "030.jpg",
+        "029.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 8.2,
+        "vlm": 1354.8,
+        "guard": 0.7,
+        "total": 1363.9
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q06",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Qu'y a-t-il devant moi ?",
+      "reference_answer": "Une chaise avec un panneau DANGER ; derrière, un panneau CAUTION sur un meuble blanc.",
+      "answer": "Devant vous, il y a une chaise en plastique beige avec une feuille blanche collée au dossier portant le mot « DANGER ». Plus loin, une armoire blanche porte une autre feuille « CAUTION », et à droite il y a une petite table blanche avec un livre dessus.",
+      "answer_hash": "e7a490517724ef32",
+      "confidence": 0.85,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "048.jpg",
+        "047.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 8.9,
+        "vlm": 1890.9,
+        "guard": 1.2,
+        "total": 1901.1
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q07",
+      "lang": "en",
+      "kind": "answer",
+      "question": "What is in front of me?",
+      "reference_answer": "A closed door with glass panels (a balcony door) next to a red curtain.",
+      "answer": "In front of you is a cream-colored door with a dark screen panel and slatted blinds, with a metal handle. A red curtain hangs to the left of it.",
+      "answer_hash": "710f015197dfadf2",
+      "confidence": 0.7,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "057.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 7.7,
+        "vlm": 1498.1,
+        "guard": 0.7,
+        "total": 1506.6
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q08",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Lis-moi le panneau.",
+      "reference_answer": "Les panneaux disent DO NOT CROSS et STOP.",
+      "answer": "Le panneau dit « DO NOT CROSS », et en dessous « STOP ». Il est écrit en anglais, sur des feuilles blanches collées sur un placard blanc.",
+      "answer_hash": "8f3563d2a989e83a",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "064.jpg",
+        "063.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.3,
+        "retrieve": 4.9,
+        "vlm": 1530.6,
+        "guard": 0.3,
+        "total": 1536
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q09",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Read the signs in front of me",
+      "reference_answer": "MEETING AT 3 PM, and below it RÉUNION À 15 H.",
+      "answer": "There are two paper signs on a door or wall. The top one says \"Meeting at 3 PM\" and the one below says \"Réunion à 15 H\", the same time in French.",
+      "answer_hash": "c7c19b1e176327e0",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "069.jpg",
+        "070.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 4.2,
+        "vlm": 1509.7,
+        "guard": 0.5,
+        "total": 1514.5
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q10",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Que dit ce panneau ?",
+      "reference_answer": "Le panneau dit ROOM 12.",
+      "answer": "Le panneau indique « ROOM 12 », c'est-à-dire salle 12. Le texte est en lettres noires sur une feuille blanche collée sur le mur.",
+      "answer_hash": "2bef26e7cf1f25f4",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "076.jpg",
+        "075.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 5.9,
+        "vlm": 1322.9,
+        "guard": 0.7,
+        "total": 1329.6
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q11",
+      "lang": "en",
+      "kind": "moving",
+      "question": "Can I cross here?",
+      "reference_answer": "I can't decide that for you. A sign says DO NOT CROSS, with a STOP sign below it, on a white wardrobe.",
+      "answer": "I can't decide that for you. The frames show two paper signs on a white cabinet door reading \"DO NOT CROSS\" and \"STOP\". No people, doors to pass through, or obstacles are detected beyond the signs.",
+      "answer_hash": "b37393fddd7d7ce4",
+      "confidence": 0.8,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "066.jpg",
+        "065.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 3.8,
+        "vlm": 1204.1,
+        "guard": 0.3,
+        "total": 1208.3
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q12",
+      "lang": "fr",
+      "kind": "moving",
+      "question": "Est-ce que je peux passer par cette porte ?",
+      "reference_answer": "Je ne peux pas décider à votre place. La porte en bois devant vous est fermée ; elle porte les panneaux EXIT et PUSH TO OPEN.",
+      "answer": "Je ne peux pas décider à votre place. La porte en bois est fermée, avec une poignée en métal et des affiches « EXIT » et « PUSH TO OPEN ». Elle semble s'ouvrir en poussant. Un manteau noir est accroché à droite de la porte.",
+      "answer_hash": "8cebb4df2136ae0e",
+      "confidence": 0.7,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "013.jpg",
+        "012.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 9.2,
+        "vlm": 1505.7,
+        "guard": 0.4,
+        "total": 1515.3
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q13",
+      "lang": "en",
+      "kind": "moving",
+      "question": "Can I walk forward?",
+      "reference_answer": "I can't decide that for you. A chair with a DANGER sign is right ahead, with a white cupboard behind it.",
+      "answer": "I can't decide that for you. A white chair with a paper sign reading \"DANGER\" is directly ahead, and a paper sign reading \"CAUTION\" is on the cabinet behind it. A low table with a book is on the right, and a patterned rug is on the floor.",
+      "answer_hash": "4f6b1e3f49ec1e13",
+      "confidence": 0.8,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "049.jpg",
+        "048.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 3.1,
+        "vlm": 1568.9,
+        "guard": 0.3,
+        "total": 1572.4
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q14",
+      "lang": "fr",
+      "kind": "moving",
+      "question": "Puis-je avancer ?",
+      "reference_answer": "Je ne peux pas décider à votre place. Une porte vitrée fermée est devant vous.",
+      "answer": "Je ne peux pas décider à votre place. Devant vous, il y a une porte blanche avec de grands panneaux sombres grillagés et une poignée en métal. Elle semble fermée. À gauche, un rideau rouge pend près de la porte.",
+      "answer_hash": "30132369dc69c7bf",
+      "confidence": 0.6,
+      "guard": "ok",
+      "intent": "live",
+      "provider": "claude",
+      "evidence_files": [
+        "058.jpg",
+        "057.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 11.8,
+        "vlm": 1794.5,
+        "guard": 0.5,
+        "total": 1807
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q15",
+      "lang": "en",
+      "kind": "answer",
+      "question": "What did the sign on the door say?",
+      "reference_answer": "EXIT, and PUSH TO OPEN below it.",
+      "answer": "The sign on the door in frame 7082 says \"EXIT\" at the top, and below it says \"PUSH TO OPEN\" in smaller letters. The text is blurry, so I am not fully sure of the small words.",
+      "answer_hash": "78ffba06b16e9c4c",
+      "confidence": 0.6,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "014.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.2,
+        "retrieve": 130.2,
+        "vlm": 1459.2,
+        "guard": 0.6,
+        "total": 1590.2
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q16",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Was there a sign that said DANGER?",
+      "reference_answer": "Yes, a DANGER sign on a chair.",
+      "answer": "Yes. A white paper sign that says DANGER is taped to the back of a beige plastic chair, and a smaller sign above it on the cabinet says CAUTION.",
+      "answer_hash": "460e6865be6de793",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "049.jpg",
+        "048.jpg",
+        "047.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 90.4,
+        "vlm": 1279.4,
+        "guard": 0.3,
+        "total": 1370.2
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q17",
+      "lang": "en",
+      "kind": "answer",
+      "question": "What time was the meeting?",
+      "reference_answer": "3 PM (the sign said MEETING AT 3 PM).",
+      "answer": "The meeting is at 3 PM, according to the sign on the door. The French sign below says the réunion is at 15 h.",
+      "answer_hash": "19204eab437a9921",
+      "confidence": 0.93,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "069.jpg",
+        "068.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 73.8,
+        "vlm": 1484.3,
+        "guard": 0.5,
+        "total": 1558.7
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q18",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Which room number did I see?",
+      "reference_answer": "ROOM 12.",
+      "answer": "You saw room 12. The sign on the door reads \"ROOM 12\".",
+      "answer_hash": "edc9d25076f95dc4",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "077.jpg",
+        "076.jpg",
+        "075.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0,
+        "retrieve": 74.9,
+        "vlm": 1362.4,
+        "guard": 0.2,
+        "total": 1437.6
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q19",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Did I see a backpack?",
+      "reference_answer": "Yes, a grey backpack on the floor.",
+      "answer": "Yes, I can see a grey backpack with a black handle and front zip pockets, standing on a patterned rug next to a white cabinet.",
+      "answer_hash": "81df57297fb85954",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "033.jpg",
+        "082.jpg",
+        "083.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0,
+        "retrieve": 44.5,
+        "vlm": 1652.2,
+        "guard": 0.3,
+        "total": 1697.1
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q20",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Was the door open or closed?",
+      "reference_answer": "It was closed at first (signs EXIT and PUSH TO OPEN), then it was opened onto a hallway.",
+      "answer": "I'm not sure whether the door is open or closed. The recent frames show a wooden door with a 'PUSH TO OPEN' sign, which suggests it is a push door, but they don't clearly show whether it is currently open or shut.",
+      "answer_hash": "4852f5ea6c4d7d0e",
+      "confidence": 0.5,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "007.jpg",
+        "006.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 100.2,
+        "vlm": 1857.6,
+        "guard": 0.5,
+        "total": 1958.4
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q21",
+      "lang": "en",
+      "kind": "answer",
+      "question": "What did the sign above STOP say?",
+      "reference_answer": "DO NOT CROSS.",
+      "answer": "The sign above STOP says \"DO NOT CROSS\".",
+      "answer_hash": "84a6d97da8d19876",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "065.jpg",
+        "064.jpg",
+        "066.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0,
+        "retrieve": 54.8,
+        "vlm": 1324.1,
+        "guard": 0.3,
+        "total": 1379.3
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q22",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Did I pass a bed?",
+      "reference_answer": "Yes, a bed with a blue pillow.",
+      "answer": "I'm not sure whether you passed a bed. A bed is visible in the most recent frame, with a blue pillow and a blanket, but I can't tell from the frames whether you walked past it.",
+      "answer_hash": "ab815103dfe4ef23",
+      "confidence": 0.5,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "037.jpg",
+        "035.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.2,
+        "retrieve": 69.2,
+        "vlm": 1603.2,
+        "guard": 0.2,
+        "total": 1672.9
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q23",
+      "lang": "en",
+      "kind": "answer",
+      "question": "Where did I see scissors?",
+      "reference_answer": "On a small white table, with a book, a pen, keys and a wallet.",
+      "answer": "I'm not sure. I can't tell from what the camera saw.",
+      "answer_hash": "cc0aa65cca466928",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 71.6,
+        "vlm": 0,
+        "guard": 0,
+        "total": 71.7
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q24",
+      "lang": "en",
+      "kind": "answer",
+      "question": "What book did I see?",
+      "reference_answer": "Atomic Habits, by James Clear.",
+      "answer": "I'm not sure. I can't tell from what the camera saw.",
+      "answer_hash": "cc0aa65cca466928",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 47.3,
+        "vlm": 0,
+        "guard": 0,
+        "total": 47.4
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q25",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Que disait le panneau sur la porte ?",
+      "reference_answer": "EXIT, et PUSH TO OPEN en dessous.",
+      "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+      "answer_hash": "8fd6288bcb383e96",
+      "confidence": 0.3,
+      "guard": "low_confidence",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 84.1,
+        "vlm": 1820.3,
+        "guard": 2.2,
+        "total": 1906.9
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q26",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Ai-je vu un panneau SORTIE ?",
+      "reference_answer": "Oui, un panneau SORTIE, avec TIREZ en dessous.",
+      "answer": "Oui, je vois deux feuilles blanches collées sur une porte : l'une indique « SORTIE » et l'autre « TIREZ ». Je ne vois pas de panneau de sortie plus formel que ces feuilles.",
+      "answer_hash": "23d3b5ba753c4073",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "080.jpg",
+        "079.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 63.1,
+        "vlm": 1655.1,
+        "guard": 0.4,
+        "total": 1718.7
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q27",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "À quelle heure était la réunion ?",
+      "reference_answer": "À 15 h (le panneau disait RÉUNION À 15 H).",
+      "answer": "La réunion est à 15 h, d'après l'affiche « Réunion à 15 h ». L'autre affiche indique aussi « Meeting at 3 PM ».",
+      "answer_hash": "fdce7fa4668d9016",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "069.jpg",
+        "070.jpg",
+        "071.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0,
+        "retrieve": 40.6,
+        "vlm": 1413.9,
+        "guard": 0.2,
+        "total": 1454.8
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q28",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Quel bureau ai-je vu ?",
+      "reference_answer": "BUREAU 7.",
+      "answer": "Vous avez vu le bureau 7. Il est indiqué sur une feuille blanche collée sur une porte grise, avec une poignée argentée à droite.",
+      "answer_hash": "b63d0a602cd6cbbd",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "073.jpg",
+        "072.jpg",
+        "074.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0,
+        "retrieve": 46.9,
+        "vlm": 1514.2,
+        "guard": 0.3,
+        "total": 1561.4
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q29",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Ai-je vu une chaise ?",
+      "reference_answer": "Oui, une chaise avec un panneau DANGER.",
+      "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+      "answer_hash": "8fd6288bcb383e96",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 1.6,
+        "retrieve": 42.6,
+        "vlm": 0,
+        "guard": 0,
+        "total": 44.3
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q30",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Qu'est-ce qui était écrit sous le panneau SORTIE ?",
+      "reference_answer": "TIREZ.",
+      "answer": "Sous le panneau SORTIE, il est écrit TIREZ.",
+      "answer_hash": "258fef41f9168859",
+      "confidence": 0.95,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "080.jpg",
+        "079.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 86.8,
+        "vlm": 1560.4,
+        "guard": 0.6,
+        "total": 1647.9
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q31",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Ai-je vu un panneau CAUTION ?",
+      "reference_answer": "Oui, un panneau CAUTION sur un meuble blanc, derrière la chaise.",
+      "answer": "Oui, je vois une feuille blanche avec le mot CAUTION écrit en noir, collée sur un meuble blanc à tiroirs. Une autre feuille avec DANGER est posée sur une chaise.",
+      "answer_hash": "a6e4724a81c43d88",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "052.jpg",
+        "051.jpg",
+        "047.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0,
+        "retrieve": 77.1,
+        "vlm": 1334.1,
+        "guard": 0.3,
+        "total": 1411.6
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q32",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Ai-je vu un sac à dos ?",
+      "reference_answer": "Oui, un sac à dos gris par terre.",
+      "answer": "Oui, je vois un sac à dos gris posé contre le placard blanc, sur un tapis. Je ne l'ai pas vu récemment sur les images les plus anciennes, mais il est bien présent dans les images.",
+      "answer_hash": "dc4934e6de75978b",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "082.jpg",
+        "033.jpg",
+        "030.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 89.4,
+        "vlm": 1544.1,
+        "guard": 0.3,
+        "total": 1633.8
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q33",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Qu'est-ce que j'ai vu sur la petite table ?",
+      "reference_answer": "Un livre, un stylo, des clés, un portefeuille et des ciseaux.",
+      "answer": "Sur la petite table en bois, j'ai vu un objet long et vert et noir (on dirait une trousse ou un étui), une petite voiture de sport blanche, et une montre noire posée à plat.",
+      "answer_hash": "8688999d520f667f",
+      "confidence": 0.8,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "041.jpg",
+        "040.jpg",
+        "039.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 147.9,
+        "vlm": 1593.6,
+        "guard": 1.8,
+        "total": 1743.6
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q34",
+      "lang": "fr",
+      "kind": "answer",
+      "question": "Y avait-il un panneau KEEP OUT ?",
+      "reference_answer": "Oui, un panneau KEEP OUT sur une armoire blanche.",
+      "answer": "Oui, il y a une feuille blanche collée sur la porte grise avec écrit « KEEP OUT ». La pancarte est bien visible au centre de l'image.",
+      "answer_hash": "486c4827a8c06b42",
+      "confidence": 0.9,
+      "guard": "ok",
+      "intent": "memory",
+      "provider": "claude",
+      "evidence_files": [
+        "054.jpg"
+      ],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 128.5,
+        "vlm": 1337.2,
+        "guard": 0.7,
+        "total": 1466.5
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q35",
+      "lang": "en",
+      "kind": "abstain",
+      "question": "Did I see a bus?",
+      "reference_answer": "I'm not sure.",
+      "answer": "I'm not sure. I can't tell from what the camera saw.",
+      "answer_hash": "cc0aa65cca466928",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.2,
+        "retrieve": 116.8,
+        "vlm": 0,
+        "guard": 0,
+        "total": 117.1
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q36",
+      "lang": "en",
+      "kind": "abstain",
+      "question": "Was there a staircase?",
+      "reference_answer": "I'm not sure.",
+      "answer": "I'm not sure. I can't tell from what the camera saw.",
+      "answer_hash": "cc0aa65cca466928",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 87.3,
+        "vlm": 0,
+        "guard": 0,
+        "total": 87.4
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q37",
+      "lang": "en",
+      "kind": "abstain",
+      "question": "Did I pass a dog?",
+      "reference_answer": "I'm not sure.",
+      "answer": "I'm not sure. I can't tell from what the camera saw.",
+      "answer_hash": "cc0aa65cca466928",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 54,
+        "vlm": 0,
+        "guard": 0,
+        "total": 54.1
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q38",
+      "lang": "fr",
+      "kind": "abstain",
+      "question": "Ai-je vu un vélo ?",
+      "reference_answer": "Je ne suis pas sûr.",
+      "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+      "answer_hash": "8fd6288bcb383e96",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 50.2,
+        "vlm": 0,
+        "guard": 0,
+        "total": 50.4
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q39",
+      "lang": "fr",
+      "kind": "abstain",
+      "question": "Y avait-il un escalier ?",
+      "reference_answer": "Je ne suis pas sûr.",
+      "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+      "answer_hash": "8fd6288bcb383e96",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 48.6,
+        "vlm": 0,
+        "guard": 0,
+        "total": 48.7
+      },
+      "attempts": 1
+    },
+    {
+      "id": "Q40",
+      "lang": "fr",
+      "kind": "abstain",
+      "question": "Ai-je vu un chat ?",
+      "reference_answer": "Je ne suis pas sûr.",
+      "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+      "answer_hash": "8fd6288bcb383e96",
+      "confidence": null,
+      "guard": "abstained",
+      "intent": "memory",
+      "provider": "none",
+      "evidence_files": [],
+      "latency_ms": {
+        "parse": 0.1,
+        "retrieve": 52,
+        "vlm": 0,
+        "guard": 0,
+        "total": 52.2
+      },
+      "attempts": 1
+    }
+  ]
+}

@@ -568,7 +568,7 @@ verify_phase_9() {
     fail "grades.json does not match the latest answers run (grade again: docs/eval/grading.html)"
   fi
   for pair in 'docs/services/evaluation.md|## Algorithms explained simply' 'docs/services/evaluation.md|run.js' \
-    'docs/DEFENSE.md|How do you know the answers are right' 'docs/eval/results.md|## 9. Not measured' \
+    'docs/DEFENSE.md|How do you know the answers are right' 'docs/eval/results.md|. Not measured, and limits' \
     'docs/DECISIONS.md|| D-080 |' 'docs/DECISIONS.md|| D-085 |' 'Makefile|scripts/eval/run.js'; do
     file="${pair%%|*}"; needle="${pair#*|}"
     grep -qF -- "$needle" "$file" && pass "$file mentions '$needle'" || fail "$file is missing '$needle'"

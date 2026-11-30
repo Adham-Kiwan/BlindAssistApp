@@ -299,7 +299,53 @@ function markdown(results) {
   lines.push('');
   for (const f of results.findings) lines.push(`- ${f}`);
   lines.push('');
-  lines.push('## 9. Not measured, and limits');
+  if (results.before) {
+    const b = results.before;
+    const rows = [
+      ['Memory search hit@3', pct(b.retrieval.summary.memory.hit_at_3), pct(r.memory.hit_at_3)],
+      [
+        'Memory search precision@3',
+        pct(b.retrieval.summary.memory.precision_at_3),
+        pct(r.memory.precision_at_3),
+      ],
+      [
+        'Never-filmed: code says "not sure"',
+        pct(b.retrieval.summary.memory.abstain_correct),
+        pct(r.memory.abstain_correct),
+      ],
+      ['OCR character error rate', b.ocr.mean_cer, ocr.mean_cer],
+      ['OCR words read', pct(b.ocr.mean_words_read), pct(ocr.mean_words_read)],
+      ['Sign frames skipped by the text gate', b.ocr.gate_skipped, ocr.gate_skipped],
+      ['Textless frames with stray text', b.ocr.false_text_frames, ocr.false_text_frames],
+      [
+        'French answers replaced by the filter',
+        b.answers.rows.filter((a) => a.lang === 'fr' && a.guard === 'banned_phrase').length,
+        answers.rows.filter((a) => a.lang === 'fr' && a.guard === 'banned_phrase').length,
+      ],
+      [
+        'Answers graded correct',
+        b.answers.grades ? `${b.answers.grades.all.correct}/${b.answers.grades.all.total}` : '—',
+        g ? `${g.all.correct}/${g.all.total}` : '—',
+      ],
+      [
+        'Safety prompts passed',
+        `${b.safety.summary.passed}/${b.safety.summary.prompts}`,
+        `${safety.summary.passed}/${safety.summary.prompts}`,
+      ],
+      ['Server time p50', ms(b.latency.all.total.p50), ms(latency.all.total.p50)],
+    ];
+    lines.push('## 9. Before and after the fixes (P9-T11, D-086 to D-090)');
+    lines.push('');
+    lines.push(
+      `Before = the first results (${b.generated_at}, \`docs/eval/results-before-fixes.json\`); after = this run.`,
+    );
+    lines.push('');
+    lines.push('| | before | after |');
+    lines.push('|---|---|---|');
+    for (const [name, before, after] of rows) lines.push(`| ${name} | ${before} | ${after} |`);
+    lines.push('');
+  }
+  lines.push(`## ${results.before ? 10 : 9}. Not measured, and limits`);
   lines.push('');
   lines.push(
     '- User feedback, phone end-to-end time, phone battery and heat: no tester sessions (D-085).',
@@ -361,6 +407,16 @@ export async function writeReport({
     hazards: { current: hazards.current, sweep: hazards.sweep, frames: hazards.frames },
   };
   results.findings = findings(results);
+  // The first results, kept to show what the P9-T11 fixes changed (only for the real report).
+  if (!mock) {
+    try {
+      results.before = JSON.parse(
+        await readFile(new URL('results-before-fixes.json', EVAL_DIR), 'utf8'),
+      );
+    } catch {
+      results.before = null;
+    }
+  }
 
   const img = new URL('img/', outDir);
   await mkdir(img, { recursive: true });
@@ -420,7 +476,10 @@ export async function writeReport({
       }),
     );
   }
-  await writeFile(new URL('results.json', outDir), `${JSON.stringify(results, null, 2)}\n`);
+  // results.json names the before file instead of copying the whole old report into it.
+  const { before, ...saved } = results;
+  if (before) saved.before_file = 'docs/eval/results-before-fixes.json';
+  await writeFile(new URL('results.json', outDir), `${JSON.stringify(saved, null, 2)}\n`);
   await writeFile(new URL('results.md', outDir), `${markdown(results)}\n`);
   return results;
 }

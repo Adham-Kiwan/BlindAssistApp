@@ -13,16 +13,15 @@ The sweep repeats the count for other thresholds, to choose them from real frame
 from 13 internet photos). Stairs are not in the room (D-081): only door and obstacle are swept.
 """
 
+import contextlib
 import json
 import sys
 from pathlib import Path
 
 import cv2
 
-from app.detect import Detector
-from app.embed import Embedder
 from app.enhance import enhance
-from app.hazards import HAZARD_THRESHOLDS, HazardScorer
+from app.hazards import HAZARD_THRESHOLDS
 from app.quality import assess_quality
 
 SWEEP = {
@@ -56,8 +55,16 @@ def count(rows, kind, threshold):
 
 def evaluate(dataset: Path) -> dict:
     labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
-    detector, embedder = Detector(), Embedder()
-    scorer = HazardScorer(embedder)
+    # The model libraries print set-up messages on stdout when they are imported ("Creating new
+    # Ultralytics Settings…" in a fresh container); --json must print nothing but the JSON, so they
+    # are imported here, with stdout sent to stderr.
+    with contextlib.redirect_stdout(sys.stderr):
+        from app.detect import Detector
+        from app.embed import Embedder
+        from app.hazards import HazardScorer
+
+        detector, embedder = Detector(), Embedder()
+        scorer = HazardScorer(embedder)
     rows = []
     for frame in labels["frames"]:
         if frame["hazard"] == "unsure":

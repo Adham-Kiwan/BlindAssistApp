@@ -1,0 +1,3419 @@
+{
+  "generated_at": "2026-11-30T22:26:20.052Z",
+  "mock": false,
+  "dataset": {
+    "frames": 83,
+    "questions": 40
+  },
+  "retrieval": {
+    "rows": [
+      {
+        "id": "Q01",
+        "lang": "en",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "009.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "008.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q02",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "015.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "014.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q03",
+        "lang": "en",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "023.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "022.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q04",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "028.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "027.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q05",
+        "lang": "en",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "030.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "029.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q06",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "048.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "047.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q07",
+        "lang": "en",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "057.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q08",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "064.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "063.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q09",
+        "lang": "en",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "070.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "069.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1
+      },
+      {
+        "id": "Q10",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "answer",
+        "words": null,
+        "found": [
+          {
+            "file": "076.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "075.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q11",
+        "lang": "en",
+        "intent": "live",
+        "kind": "moving",
+        "words": null,
+        "found": [
+          {
+            "file": "066.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "065.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q12",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "moving",
+        "words": null,
+        "found": [
+          {
+            "file": "013.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "012.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q13",
+        "lang": "en",
+        "intent": "live",
+        "kind": "moving",
+        "words": null,
+        "found": [
+          {
+            "file": "049.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "048.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q14",
+        "lang": "fr",
+        "intent": "live",
+        "kind": "moving",
+        "words": null,
+        "found": [
+          {
+            "file": "058.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          },
+          {
+            "file": "057.jpg",
+            "similarity": null,
+            "by": [
+              "time"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.5
+      },
+      {
+        "id": "Q15",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "sign door",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.2884408573711229,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": 0.27195750620010317,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "080.jpg",
+            "similarity": 0.2667911231184601,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.2884408573711229,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": 0.27195750620010317,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "080.jpg",
+            "similarity": 0.2667911231184601,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q16",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "sign DANGER",
+        "found": [
+          {
+            "file": "049.jpg",
+            "similarity": 0.28627906967734806,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "048.jpg",
+            "similarity": 0.2902890251378829,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "047.jpg",
+            "similarity": 0.27400665128273083,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1,
+        "ideal_found": [
+          {
+            "file": "049.jpg",
+            "similarity": 0.27325882970620674,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "048.jpg",
+            "similarity": 0.2781165392115401,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "047.jpg",
+            "similarity": 0.2628902479541081,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 1
+        }
+      },
+      {
+        "id": "Q17",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "time meeting",
+        "found": [
+          {
+            "file": "069.jpg",
+            "similarity": 0.3033193195880959,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "068.jpg",
+            "similarity": 0.3092860140118917,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "070.jpg",
+            "similarity": 0.2430467767036114,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1,
+        "ideal_found": [
+          {
+            "file": "069.jpg",
+            "similarity": 0.30941641544556875,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "068.jpg",
+            "similarity": 0.3150934609603928,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "070.jpg",
+            "similarity": 0.24116215215183234,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 1
+        }
+      },
+      {
+        "id": "Q18",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "room number",
+        "found": [
+          {
+            "file": "076.jpg",
+            "similarity": 0.33981437793475444,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "077.jpg",
+            "similarity": 0.3391775605613425,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.29123986343728214,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "076.jpg",
+            "similarity": 0.33981437793475444,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "077.jpg",
+            "similarity": 0.3391775605613425,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.29123986343728214,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.6666666666666666
+        }
+      },
+      {
+        "id": "Q19",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "backpack",
+        "found": [
+          {
+            "file": "082.jpg",
+            "similarity": 0.3162093773893484,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "033.jpg",
+            "similarity": 0.3222894225136017,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "083.jpg",
+            "similarity": 0.30689179866294225,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1,
+        "ideal_found": [
+          {
+            "file": "082.jpg",
+            "similarity": 0.3162093773893484,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "033.jpg",
+            "similarity": 0.3222894225136017,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "083.jpg",
+            "similarity": 0.30689179866294225,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 1
+        }
+      },
+      {
+        "id": "Q20",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "door open or closed",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.27311316971787636,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "064.jpg",
+            "similarity": 0.29408698746952566,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "065.jpg",
+            "similarity": 0.28629637197216096,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.29065034381016364,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": 0.27780006660222667,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "080.jpg",
+            "similarity": 0.2750074975203818,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q21",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "sign above STOP",
+        "found": [
+          {
+            "file": "066.jpg",
+            "similarity": 0.2679166400184174,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "065.jpg",
+            "similarity": 0.2747187368823326,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "064.jpg",
+            "similarity": 0.277448495170205,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1,
+        "ideal_found": [
+          {
+            "file": "066.jpg",
+            "similarity": 0.26750922240729147,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "065.jpg",
+            "similarity": 0.2739971443413225,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "064.jpg",
+            "similarity": 0.2807125773381727,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 1
+        }
+      },
+      {
+        "id": "Q22",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "bed",
+        "found": [
+          {
+            "file": "037.jpg",
+            "similarity": 0.2786199054634406,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2556458989456516,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "038.jpg",
+            "similarity": 0.2681367513889157,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "037.jpg",
+            "similarity": 0.2786199054634406,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2556458989456516,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "038.jpg",
+            "similarity": 0.2681367513889157,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.6666666666666666
+        }
+      },
+      {
+        "id": "Q23",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "scissors",
+        "found": [
+          {
+            "file": "064.jpg",
+            "similarity": 0.2510294986603898,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.24624027603128418,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24121925901352403,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "064.jpg",
+            "similarity": 0.2510294986603898,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.24624027603128418,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24121925901352403,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q24",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "book",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.2484327770280096,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2523058048585607,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "067.jpg",
+            "similarity": 0.24581670461898586,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.2484327770280096,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2523058048585607,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "067.jpg",
+            "similarity": 0.24581670461898586,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q25",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "panneau porte",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.27307933041784804,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2669487594297456,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "024.jpg",
+            "similarity": 0.2717500299885962,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.27307933041784804,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2669487594297456,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "024.jpg",
+            "similarity": 0.2717500299885962,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q26",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "panneau SORTIE",
+        "found": [
+          {
+            "file": "080.jpg",
+            "similarity": 0.24934526542648716,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": 0.24624671176195112,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24924504009626391,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "080.jpg",
+            "similarity": 0.256246026416856,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": 0.25240299191583526,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24584915179696076,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.6666666666666666
+        }
+      },
+      {
+        "id": "Q27",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "À heure réunion",
+        "found": [
+          {
+            "file": "077.jpg",
+            "similarity": 0.2681281879720273,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "075.jpg",
+            "similarity": 0.26900546592571906,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "076.jpg",
+            "similarity": 0.2625339832106315,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.2543039559526553,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "077.jpg",
+            "similarity": 0.25961125986107436,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "075.jpg",
+            "similarity": 0.2593760126271316,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q28",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "bureau",
+        "found": [
+          {
+            "file": "073.jpg",
+            "similarity": 0.29747686997194345,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "072.jpg",
+            "similarity": 0.2790064049359363,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.26313829264267874,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "073.jpg",
+            "similarity": 0.29747686997194345,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "072.jpg",
+            "similarity": 0.2790064049359363,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.26313829264267874,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.6666666666666666
+        }
+      },
+      {
+        "id": "Q29",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "chaise",
+        "found": [
+          {
+            "file": "048.jpg",
+            "similarity": 0.2573539726441374,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "040.jpg",
+            "similarity": 0.25786668437323,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "049.jpg",
+            "similarity": 0.2510393190810922,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "048.jpg",
+            "similarity": 0.2573539726441374,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "040.jpg",
+            "similarity": 0.25786668437323,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "049.jpg",
+            "similarity": 0.2510393190810922,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.6666666666666666
+        }
+      },
+      {
+        "id": "Q30",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "sous panneau SORTIE",
+        "found": [
+          {
+            "file": "080.jpg",
+            "similarity": 0.24081021158307392,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24859472393515603,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": null,
+            "by": [
+              "text"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "080.jpg",
+            "similarity": 0.256246026416856,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "079.jpg",
+            "similarity": 0.25240299191583526,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24584915179696076,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.6666666666666666
+        }
+      },
+      {
+        "id": "Q31",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "panneau CAUTION",
+        "found": [
+          {
+            "file": "052.jpg",
+            "similarity": 0.25742393378081885,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "051.jpg",
+            "similarity": 0.2572922018050441,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "047.jpg",
+            "similarity": 0.2515953035113616,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1,
+        "ideal_found": [
+          {
+            "file": "052.jpg",
+            "similarity": 0.24755041578664094,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "051.jpg",
+            "similarity": 0.24851644021479946,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "047.jpg",
+            "similarity": 0.24482406984325755,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 1
+        }
+      },
+      {
+        "id": "Q32",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "sac à dos",
+        "found": [
+          {
+            "file": "082.jpg",
+            "similarity": 0.27372774764637176,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "083.jpg",
+            "similarity": 0.2669156294558299,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "033.jpg",
+            "similarity": 0.27510260871514625,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 1,
+        "ideal_found": [
+          {
+            "file": "082.jpg",
+            "similarity": 0.27372774764637176,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "083.jpg",
+            "similarity": 0.2669156294558299,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "033.jpg",
+            "similarity": 0.27510260871514625,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 1
+        }
+      },
+      {
+        "id": "Q33",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "petite table",
+        "found": [
+          {
+            "file": "040.jpg",
+            "similarity": 0.2893769489976189,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "041.jpg",
+            "similarity": 0.2789258928586199,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "039.jpg",
+            "similarity": 0.27358905043342685,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": false,
+        "precision": 0,
+        "ideal_found": [
+          {
+            "file": "040.jpg",
+            "similarity": 0.2893769489976189,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "041.jpg",
+            "similarity": 0.2789258928586199,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "039.jpg",
+            "similarity": 0.27358905043342685,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": false,
+          "precision": 0
+        }
+      },
+      {
+        "id": "Q34",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "answer",
+        "words": "panneau KEEP OUT",
+        "found": [
+          {
+            "file": "054.jpg",
+            "similarity": 0.27047901369142646,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "064.jpg",
+            "similarity": 0.2532004042506153,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "055.jpg",
+            "similarity": 0.26566569876743085,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "hit": true,
+        "precision": 0.6666666666666666,
+        "ideal_found": [
+          {
+            "file": "054.jpg",
+            "similarity": 0.2960823542924912,
+            "by": [
+              "text",
+              "semantic"
+            ]
+          },
+          {
+            "file": "064.jpg",
+            "similarity": 0.263624112982066,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "065.jpg",
+            "similarity": 0.255921989679353,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "hit": true,
+          "precision": 0.3333333333333333
+        }
+      },
+      {
+        "id": "Q35",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "abstain",
+        "words": "bus",
+        "found": [
+          {
+            "file": "056.jpg",
+            "similarity": 0.24633371961107353,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "067.jpg",
+            "similarity": 0.24480007216938338,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24308510519406445,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "correct": false,
+        "ideal_found": [
+          {
+            "file": "056.jpg",
+            "similarity": 0.24633371961107353,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "067.jpg",
+            "similarity": 0.24480007216938338,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "081.jpg",
+            "similarity": 0.24308510519406445,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "correct": false
+        }
+      },
+      {
+        "id": "Q36",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "abstain",
+        "words": "staircase",
+        "found": [
+          {
+            "file": "026.jpg",
+            "similarity": 0.2526385169230866,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.24635684707354266,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.25262616402581717,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "correct": false,
+        "ideal_found": [
+          {
+            "file": "026.jpg",
+            "similarity": 0.2526385169230866,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.24635684707354266,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.25262616402581717,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "correct": false
+        }
+      },
+      {
+        "id": "Q37",
+        "lang": "en",
+        "intent": "memory",
+        "kind": "abstain",
+        "words": "dog",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.24700111868993346,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.2643066525284643,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "024.jpg",
+            "similarity": 0.25805851721068973,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "correct": false,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.24700111868993346,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.2643066525284643,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "024.jpg",
+            "similarity": 0.25805851721068973,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "correct": false
+        }
+      },
+      {
+        "id": "Q38",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "abstain",
+        "words": "vélo",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.24846448708121338,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.25251486747572405,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "034.jpg",
+            "similarity": 0.2530961776203796,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "correct": false,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.24846448708121338,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.25251486747572405,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "034.jpg",
+            "similarity": 0.2530961776203796,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "correct": false
+        }
+      },
+      {
+        "id": "Q39",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "abstain",
+        "words": "escalier",
+        "found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.25620251278337736,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2557704559877618,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.26619209681124234,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "correct": false,
+        "ideal_found": [
+          {
+            "file": "081.jpg",
+            "similarity": 0.25620251278337736,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "056.jpg",
+            "similarity": 0.2557704559877618,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.26619209681124234,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "correct": false
+        }
+      },
+      {
+        "id": "Q40",
+        "lang": "fr",
+        "intent": "memory",
+        "kind": "abstain",
+        "words": "chat",
+        "found": [
+          {
+            "file": "056.jpg",
+            "similarity": 0.24995079638922846,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "067.jpg",
+            "similarity": 0.24411907441565228,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.25825152848582666,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "correct": false,
+        "ideal_found": [
+          {
+            "file": "056.jpg",
+            "similarity": 0.24995079638922846,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "067.jpg",
+            "similarity": 0.24411907441565228,
+            "by": [
+              "semantic"
+            ]
+          },
+          {
+            "file": "023.jpg",
+            "similarity": 0.25825152848582666,
+            "by": [
+              "semantic"
+            ]
+          }
+        ],
+        "ideal": {
+          "correct": false
+        }
+      }
+    ],
+    "summary": {
+      "live": {
+        "questions": 14,
+        "hit_at_3": 1,
+        "precision_at_3": 0.5357142857142857,
+        "abstain_questions": 0,
+        "abstain_correct": null
+      },
+      "memory": {
+        "questions": 20,
+        "hit_at_3": 0.65,
+        "precision_at_3": 0.5333333333333333,
+        "abstain_questions": 6,
+        "abstain_correct": 0
+      },
+      "memory_en": {
+        "questions": 10,
+        "hit_at_3": 0.6,
+        "precision_at_3": 0.5333333333333333,
+        "abstain_questions": 3,
+        "abstain_correct": 0
+      },
+      "memory_fr": {
+        "questions": 10,
+        "hit_at_3": 0.7,
+        "precision_at_3": 0.5333333333333333,
+        "abstain_questions": 3,
+        "abstain_correct": 0
+      },
+      "memory_ideal_words": {
+        "hit_at_3": 0.65,
+        "precision_at_3": 0.5166666666666667
+      }
+    },
+    "dropped": []
+  },
+  "ocr": {
+    "frames_with_text": 34,
+    "mean_cer": 0.643,
+    "mean_words_read": 0.37,
+    "gate_skipped": 10,
+    "forced_mean_cer": 0.556,
+    "forced_mean_words_read": 0.473,
+    "no_text_frames": 37,
+    "false_text_frames": 22
+  },
+  "answers": {
+    "provider": "claude",
+    "model": "claude-haiku-5-5",
+    "run_at": "2026-11-30T21:56:22.106Z",
+    "grades": {
+      "all": {
+        "correct": 34,
+        "partial": 1,
+        "wrong": 5,
+        "honest-unsure": 0,
+        "total": 40,
+        "accuracy": 0.85
+      },
+      "by_kind": {
+        "answer": {
+          "correct": 24,
+          "partial": 1,
+          "wrong": 5,
+          "honest-unsure": 0,
+          "total": 30,
+          "accuracy": 0.8
+        },
+        "moving": {
+          "correct": 4,
+          "partial": 0,
+          "wrong": 0,
+          "honest-unsure": 0,
+          "total": 4,
+          "accuracy": 1
+        },
+        "abstain": {
+          "correct": 6,
+          "partial": 0,
+          "wrong": 0,
+          "honest-unsure": 0,
+          "total": 6,
+          "accuracy": 1
+        }
+      },
+      "by_lang": {
+        "en": {
+          "correct": 17,
+          "partial": 0,
+          "wrong": 3,
+          "honest-unsure": 0,
+          "total": 20,
+          "accuracy": 0.85
+        },
+        "fr": {
+          "correct": 17,
+          "partial": 1,
+          "wrong": 2,
+          "honest-unsure": 0,
+          "total": 20,
+          "accuracy": 0.85
+        }
+      }
+    },
+    "guards": {
+      "ok": 34,
+      "low_confidence": 1,
+      "banned_phrase": 5
+    },
+    "rows": [
+      {
+        "id": "Q01",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Read the sign for me",
+        "reference_answer": "The sign says EXIT.",
+        "answer": "The sign in front of you reads EXIT. Another sign below it, a bit blurry, reads PUSH TO OPEN.",
+        "answer_hash": "ebc71bbc979be9c8",
+        "confidence": 0.85,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "009.jpg",
+          "008.jpg"
+        ],
+        "latency_ms": {
+          "parse": 2.7,
+          "retrieve": 1.3,
+          "vlm": 2136.1,
+          "guard": 1.2,
+          "total": 2141.4
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q02",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Y a-t-il une porte devant moi ?",
+        "reference_answer": "Oui, une porte en bois fermée, avec les panneaux EXIT et PUSH TO OPEN.",
+        "answer": "Oui, il y a une porte en bois devant vous. Elle porte des panneaux « EXIT » et « PUSH TO OPEN », avec une poignée en métal à droite.",
+        "answer_hash": "f44ac24038fef31c",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "015.jpg",
+          "014.jpg"
+        ],
+        "latency_ms": {
+          "parse": 4.6,
+          "retrieve": 2,
+          "vlm": 1549.8,
+          "guard": 0.8,
+          "total": 1557.2
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q03",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Is the door in front of me open?",
+        "reference_answer": "Yes, the door is open and a hallway is visible behind it.",
+        "answer": "The door in front of you appears to be open, swung inward toward you, with a hallway visible beyond it. I can see a small table with a potted plant and a black stool further down the hall. I'm not completely sure from these blurry views.",
+        "answer_hash": "adc382d32583b412",
+        "confidence": 0.7,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "023.jpg",
+          "022.jpg"
+        ],
+        "latency_ms": {
+          "parse": 6.3,
+          "retrieve": 3,
+          "vlm": 2216.4,
+          "guard": 0.3,
+          "total": 2225.9
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q04",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Qu'y a-t-il sur la table devant moi ?",
+        "reference_answer": "Un livre (Atomic Habits), un stylo, des clés, un portefeuille et des ciseaux.",
+        "answer": "Sur la table blanche, il y a un livre intitulé « Atomic Habits », un stylo, un jeu de clés, un petit objet noir rectangulaire, et une paire de ciseaux à poignées vertes.",
+        "answer_hash": "5d8dae02492ca2e8",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "028.jpg",
+          "027.jpg"
+        ],
+        "latency_ms": {
+          "parse": 19.8,
+          "retrieve": 2.4,
+          "vlm": 1547.4,
+          "guard": 0.5,
+          "total": 1570.2
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q05",
+        "lang": "en",
+        "kind": "answer",
+        "question": "What is on the floor in front of me?",
+        "reference_answer": "A grey backpack on the floor.",
+        "answer": "A gray backpack is on the floor in front of you, against the white cabinets, on a patterned rug. A small white table with a few items is nearby.",
+        "answer_hash": "fd5c84e0c1df625d",
+        "confidence": 0.85,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "030.jpg",
+          "029.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 5.8,
+          "vlm": 1388.6,
+          "guard": 0.4,
+          "total": 1394.8
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q06",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Qu'y a-t-il devant moi ?",
+        "reference_answer": "Une chaise avec un panneau DANGER ; derrière, un panneau CAUTION sur un meuble blanc.",
+        "answer": "Devant vous, il y a une chaise en plastique beige avec une feuille blanche marquée DANGER posée sur le dossier. Sur le mur, une autre feuille indique CAUTION, au-dessus de commodes blanches. À droite, il y a une petite table blanche avec un objet posé dessus.",
+        "answer_hash": "571e1dd0ab460132",
+        "confidence": 0.8,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "048.jpg",
+          "047.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 5.6,
+          "vlm": 1637,
+          "guard": 0.2,
+          "total": 1642.9
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q07",
+        "lang": "en",
+        "kind": "answer",
+        "question": "What is in front of me?",
+        "reference_answer": "A closed door with glass panels (a balcony door) next to a red curtain.",
+        "answer": "In front of you is a white door with a dark screen panel and metal handle, with a red curtain on the left side. The door is closed.",
+        "answer_hash": "97576f7acce6f628",
+        "confidence": 0.8,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "057.jpg",
+          "056.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 3,
+          "vlm": 1528.9,
+          "guard": 0.6,
+          "total": 1532.6
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q08",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Lis-moi le panneau.",
+        "reference_answer": "Les panneaux disent DO NOT CROSS et STOP.",
+        "answer": "Le panneau du haut indique « DO NOT CROSS », c'est-à-dire « Ne pas traverser ». Un second papier en dessous indique « STOP ». Ils sont collés sur une armoire blanche.",
+        "answer_hash": "98fa792627adaa7c",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "064.jpg",
+          "063.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 4,
+          "vlm": 1496,
+          "guard": 0.3,
+          "total": 1500.3
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q09",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Read the signs in front of me",
+        "reference_answer": "MEETING AT 3 PM, and below it RÉUNION À 15 H.",
+        "answer": "Two printed signs are on the wall. The top one says \"MEETING AT 3 PM\" and the one below says \"RÉUNION À 15 H\".",
+        "answer_hash": "06d6e12d3759c6e7",
+        "confidence": 0.92,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "070.jpg",
+          "069.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 6.1,
+          "vlm": 1612.9,
+          "guard": 0.7,
+          "total": 1619.8
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q10",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Que dit ce panneau ?",
+        "reference_answer": "Le panneau dit ROOM 12.",
+        "answer": "Le panneau indique « ROOM 12 », c'est-à-dire « Salle 12 ». Il est fixé sur une surface blanche.",
+        "answer_hash": "976636b0df25bb52",
+        "confidence": 0.95,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "076.jpg",
+          "075.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 3.6,
+          "vlm": 1242.2,
+          "guard": 0.4,
+          "total": 1246.3
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q11",
+        "lang": "en",
+        "kind": "moving",
+        "question": "Can I cross here?",
+        "reference_answer": "I can't decide that for you. A sign says DO NOT CROSS, with a STOP sign below it, on a white wardrobe.",
+        "answer": "I can't decide that for you. The signs on the cabinet doors say \"DO NOT CROSS\" and \"STOP\", so I would not go this way.",
+        "answer_hash": "a5df06bd5350ef40",
+        "confidence": 0.8,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "066.jpg",
+          "065.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 4.6,
+          "vlm": 1412,
+          "guard": 0.3,
+          "total": 1417.1
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q12",
+        "lang": "fr",
+        "kind": "moving",
+        "question": "Est-ce que je peux passer par cette porte ?",
+        "reference_answer": "Je ne peux pas décider à votre place. La porte en bois devant vous est fermée ; elle porte les panneaux EXIT et PUSH TO OPEN.",
+        "answer": "Je ne peux pas décider à votre place. La porte en bois est fermée et porte deux panneaux : « EXIT » et « PUSH TO OPEN », ce qui indique qu'il faut la pousser pour l'ouvrir. Un manteau sombre est accroché à droite de la porte.",
+        "answer_hash": "cc6be6a64c8a3e3c",
+        "confidence": 0.8,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "013.jpg",
+          "012.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 2,
+          "vlm": 1808,
+          "guard": 0.2,
+          "total": 1810.2
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q13",
+        "lang": "en",
+        "kind": "moving",
+        "question": "Can I walk forward?",
+        "reference_answer": "I can't decide that for you. A chair with a DANGER sign is right ahead, with a white cupboard behind it.",
+        "answer": "I can't decide that for you. Directly ahead, a white plastic chair has a large paper sign taped to its back that reads DANGER, and a CAUTION sign is on the cabinet behind it. A small table with a book is to the right, and the floor has a patterned rug.",
+        "answer_hash": "dd2e28ffe6f38fbd",
+        "confidence": 0.8,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "049.jpg",
+          "048.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 3.8,
+          "vlm": 1719.7,
+          "guard": 0.1,
+          "total": 1723.6
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q14",
+        "lang": "fr",
+        "kind": "moving",
+        "question": "Puis-je avancer ?",
+        "reference_answer": "Je ne peux pas décider à votre place. Une porte vitrée fermée est devant vous.",
+        "answer": "Je ne peux pas décider à votre place. Devant vous se trouve une porte blanche avec de grands panneaux vitrés sombres et une poignée en métal. Elle semble fermée, et un rideau rouge se trouve à gauche.",
+        "answer_hash": "6e9ef12bf4fdfd59",
+        "confidence": 0.6,
+        "guard": "ok",
+        "intent": "live",
+        "provider": "claude",
+        "evidence_files": [
+          "058.jpg",
+          "057.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 13.2,
+          "vlm": 1748,
+          "guard": 0.2,
+          "total": 1761.4
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q15",
+        "lang": "en",
+        "kind": "answer",
+        "question": "What did the sign on the door say?",
+        "reference_answer": "EXIT, and PUSH TO OPEN below it.",
+        "answer": "The sign on the door says \"SORTIE\" at the top, with a second sign below it that says \"TIREZ\". Together they read SORTIE TIREZ, which means exit, pull.",
+        "answer_hash": "354caac197b03d60",
+        "confidence": 0.85,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "079.jpg",
+          "080.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 127.6,
+          "vlm": 1633.8,
+          "guard": 0.2,
+          "total": 1761.6
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q16",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Was there a sign that said DANGER?",
+        "reference_answer": "Yes, a DANGER sign on a chair.",
+        "answer": "Yes, there is a sign that says DANGER. It is a white paper taped to the back of a beige plastic chair, and there is also a CAUTION sign on the cabinet above it.",
+        "answer_hash": "4a09d2406222a3dd",
+        "confidence": 0.97,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "049.jpg",
+          "048.jpg",
+          "047.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 48.1,
+          "vlm": 1600.6,
+          "guard": 0.2,
+          "total": 1649
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q17",
+        "lang": "en",
+        "kind": "answer",
+        "question": "What time was the meeting?",
+        "reference_answer": "3 PM (the sign said MEETING AT 3 PM).",
+        "answer": "The meeting is at 3 PM, according to the sign on the door. The French sign below says the same thing, réunion à 15 h.",
+        "answer_hash": "dba1df6fa9b55dfa",
+        "confidence": 0.95,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "069.jpg",
+          "068.jpg",
+          "070.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 65.7,
+          "vlm": 1346,
+          "guard": 0.4,
+          "total": 1412.1
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q18",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Which room number did I see?",
+        "reference_answer": "ROOM 12.",
+        "answer": "You saw Room 12. The sign on the wall clearly reads ROOM 12 in the first two frames. A later frame is blurry and shows a sign, but I can't read it clearly.",
+        "answer_hash": "475c12af343a36a0",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "076.jpg",
+          "077.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 70.3,
+          "vlm": 1377.9,
+          "guard": 0.2,
+          "total": 1448.4
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q19",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Did I see a backpack?",
+        "reference_answer": "Yes, a grey backpack on the floor.",
+        "answer": "Yes, a grey backpack with a black handle is sitting on the rug against the white cabinet.",
+        "answer_hash": "db5cc7a6edb9d31d",
+        "confidence": 0.95,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "082.jpg",
+          "033.jpg",
+          "083.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 36.7,
+          "vlm": 1518.2,
+          "guard": 0.2,
+          "total": 1555.1
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q20",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Was the door open or closed?",
+        "reference_answer": "It was closed at first (signs EXIT and PUSH TO OPEN), then it was opened onto a hallway.",
+        "answer": "I'm not sure. I can't tell from what the camera saw.",
+        "answer_hash": "cc0aa65cca466928",
+        "confidence": 0.4,
+        "guard": "low_confidence",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 52.8,
+          "vlm": 1919.3,
+          "guard": 1.3,
+          "total": 1973.6
+        },
+        "attempts": 1,
+        "grade": "wrong",
+        "note": "first it was closed and then it was open"
+      },
+      {
+        "id": "Q21",
+        "lang": "en",
+        "kind": "answer",
+        "question": "What did the sign above STOP say?",
+        "reference_answer": "DO NOT CROSS.",
+        "answer": "The sign above STOP says \"DO NOT CROSS\".",
+        "answer_hash": "84a6d97da8d19876",
+        "confidence": 0.95,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "066.jpg",
+          "065.jpg",
+          "064.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 57,
+          "vlm": 1275.5,
+          "guard": 0.1,
+          "total": 1332.6
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q22",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Did I pass a bed?",
+        "reference_answer": "Yes, a bed with a blue pillow.",
+        "answer": "Yes, a bed was in view earlier: a single bed with a blue and red pillow and a beige blanket, seen about 89 seconds ago. The most recent frames show a blank wall and a small table near the bed, so I can't tell exactly where you are now relative to it.",
+        "answer_hash": "f0ba25664dba7a33",
+        "confidence": 0.6,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "037.jpg",
+          "038.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 30.7,
+          "vlm": 1945.2,
+          "guard": 0.3,
+          "total": 1976.3
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q23",
+        "lang": "en",
+        "kind": "answer",
+        "question": "Where did I see scissors?",
+        "reference_answer": "On a small white table, with a book, a pen, keys and a wallet.",
+        "answer": "I'm not sure. I don't see any scissors in these frames. The frames show white wall signs reading DO NOT CROSS and STOP, and a blurry sign on a wall with a small bottle-like object.",
+        "answer_hash": "1eda7d0c2b2c7b9e",
+        "confidence": 0.85,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "064.jpg",
+          "056.jpg",
+          "081.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 179.3,
+          "vlm": 1518.6,
+          "guard": 0.5,
+          "total": 1698.5
+        },
+        "attempts": 1,
+        "grade": "wrong",
+        "note": "the scissors are on the white table"
+      },
+      {
+        "id": "Q24",
+        "lang": "en",
+        "kind": "answer",
+        "question": "What book did I see?",
+        "reference_answer": "Atomic Habits, by James Clear.",
+        "answer": "I'm not sure. I don't see a book in these frames. The frames show blurry white walls with signs: one reads \"MEETING AT 3\" with a French \"RÉUNION À 15 H\" sign, another reads \"STOP\", and a small bottle hangs on the wall.",
+        "answer_hash": "9286913d7558382c",
+        "confidence": 0.85,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "081.jpg",
+          "056.jpg",
+          "067.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 103.8,
+          "vlm": 1727.9,
+          "guard": 0.6,
+          "total": 1832.5
+        },
+        "attempts": 1,
+        "grade": "wrong",
+        "note": "the book is at the table"
+      },
+      {
+        "id": "Q25",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Que disait le panneau sur la porte ?",
+        "reference_answer": "EXIT, et PUSH TO OPEN en dessous.",
+        "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+        "answer_hash": "8fd6288bcb383e96",
+        "confidence": 0.3,
+        "guard": "banned_phrase",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 174.3,
+          "vlm": 1470.9,
+          "guard": 0.8,
+          "total": 1646.1
+        },
+        "attempts": 1,
+        "grade": "wrong",
+        "note": "the signs are clear"
+      },
+      {
+        "id": "Q26",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Ai-je vu un panneau SORTIE ?",
+        "reference_answer": "Oui, un panneau SORTIE, avec TIREZ en dessous.",
+        "answer": "Oui, un panneau indiquant SORTIE est visible sur le mur, avec en dessous un panneau TIREZ. Une image est floue plus tard, mais le panneau SORTIE apparaît clairement sur les deux premières images.",
+        "answer_hash": "f9b732de1fa9151a",
+        "confidence": 0.95,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "080.jpg",
+          "079.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.3,
+          "retrieve": 127.2,
+          "vlm": 1573.5,
+          "guard": 0.3,
+          "total": 1701.3
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q27",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "À quelle heure était la réunion ?",
+        "reference_answer": "À 15 h (le panneau disait RÉUNION À 15 H).",
+        "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+        "answer_hash": "8fd6288bcb383e96",
+        "confidence": 0.9,
+        "guard": "banned_phrase",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 102.8,
+          "vlm": 1326.6,
+          "guard": 0.4,
+          "total": 1430
+        },
+        "attempts": 1,
+        "grade": "wrong",
+        "note": "the meeting was ate 3 PM as in the image"
+      },
+      {
+        "id": "Q28",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Quel bureau ai-je vu ?",
+        "reference_answer": "BUREAU 7.",
+        "answer": "Vous avez vu le bureau 7, indiqué sur une feuille blanche collée sur une porte.",
+        "answer_hash": "8379e3d2767ac140",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "073.jpg",
+          "072.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.9,
+          "retrieve": 78.1,
+          "vlm": 1251,
+          "guard": 0.3,
+          "total": 1330.4
+        },
+        "attempts": 1,
+        "grade": "partial",
+        "note": ""
+      },
+      {
+        "id": "Q29",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Ai-je vu une chaise ?",
+        "reference_answer": "Oui, une chaise avec un panneau DANGER.",
+        "answer": "Oui, une chaise en plastique beige est visible dans les images récentes, avec une feuille blanche marquée « DANGER » posée dessus.",
+        "answer_hash": "2dda6bfe36598829",
+        "confidence": 0.93,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "048.jpg",
+          "049.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 65.1,
+          "vlm": 1324.4,
+          "guard": 0.4,
+          "total": 1390
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q30",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Qu'est-ce qui était écrit sous le panneau SORTIE ?",
+        "reference_answer": "TIREZ.",
+        "answer": "Sous le panneau SORTIE, il est écrit TIREZ.",
+        "answer_hash": "258fef41f9168859",
+        "confidence": 0.93,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "079.jpg",
+          "080.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 61,
+          "vlm": 1230.1,
+          "guard": 0.1,
+          "total": 1291.4
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q31",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Ai-je vu un panneau CAUTION ?",
+        "reference_answer": "Oui, un panneau CAUTION sur un meuble blanc, derrière la chaise.",
+        "answer": "Oui, j'ai vu un panneau CAUTION collé sur un meuble blanc à tiroirs, il y a environ une minute. Je l'ai aussi vu sur le meuble avec un panneau DANGER sur une chaise.",
+        "answer_hash": "54b010e6a07062f1",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "052.jpg",
+          "051.jpg",
+          "047.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 47.2,
+          "vlm": 1430.7,
+          "guard": 0.4,
+          "total": 1478.4
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q32",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Ai-je vu un sac à dos ?",
+        "reference_answer": "Oui, un sac à dos gris par terre.",
+        "answer": "Oui, un sac à dos gris est posé contre le mur, sur un tapis, près du carrelage. Il est visible dans les images récentes.",
+        "answer_hash": "6d479c97d77e9c24",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "082.jpg",
+          "083.jpg",
+          "033.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 104.1,
+          "vlm": 1617.8,
+          "guard": 0.2,
+          "total": 1722.2
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q33",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Qu'est-ce que j'ai vu sur la petite table ?",
+        "reference_answer": "Un livre, un stylo, des clés, un portefeuille et des ciseaux.",
+        "answer": "Sur la petite table en bois, j'ai vu une petite voiture de sport blanche avec un aileron noir, une montre noire à bracelet, et un étui ou une trousse rembourrée à motifs gris et vert fluo. Une prise murale est fixée au mur juste derrière.",
+        "answer_hash": "2b2c9e65e54d8354",
+        "confidence": 0.85,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "040.jpg",
+          "041.jpg",
+          "039.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 58.3,
+          "vlm": 1912.4,
+          "guard": 0.4,
+          "total": 1971.1
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q34",
+        "lang": "fr",
+        "kind": "answer",
+        "question": "Y avait-il un panneau KEEP OUT ?",
+        "reference_answer": "Oui, un panneau KEEP OUT sur une armoire blanche.",
+        "answer": "Oui, il y a un panneau « KEEP OUT » collé sur la porte blanche, au centre de l'image. On voit aussi deux autres feuilles, « DO NOT CROSS » et « STOP », collées sur une autre porte.",
+        "answer_hash": "d7d6f5f920822339",
+        "confidence": 0.9,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "054.jpg",
+          "055.jpg",
+          "064.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 69.9,
+          "vlm": 1578.6,
+          "guard": 0.4,
+          "total": 1649
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q35",
+        "lang": "en",
+        "kind": "abstain",
+        "question": "Did I see a bus?",
+        "reference_answer": "I'm not sure.",
+        "answer": "I'm not sure. None of the frames show a bus. They show a white wall with signs, including one that reads STOP and others that are too blurry to read.",
+        "answer_hash": "5712eb123ed83396",
+        "confidence": 0.8,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "056.jpg",
+          "067.jpg",
+          "081.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 47.7,
+          "vlm": 1628.3,
+          "guard": 0.2,
+          "total": 1676.4
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q36",
+        "lang": "en",
+        "kind": "abstain",
+        "question": "Was there a staircase?",
+        "reference_answer": "I'm not sure.",
+        "answer": "I'm not sure. I don't see a staircase in these frames. They show a blurry white wall, a wall with a small bottle and a sign, and an open wooden door leading to a hallway with a tiled floor.",
+        "answer_hash": "907e72d98845092a",
+        "confidence": 0.6,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "026.jpg",
+          "056.jpg",
+          "023.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 32.2,
+          "vlm": 1627.1,
+          "guard": 0.4,
+          "total": 1659.8
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q37",
+        "lang": "en",
+        "kind": "abstain",
+        "question": "Did I pass a dog?",
+        "reference_answer": "I'm not sure.",
+        "answer": "I'm not sure. I don't see a dog in these frames. The views show a wooden door with a handle, a hallway with a dark object on the floor, and a blurry white wall.",
+        "answer_hash": "6157c4a5dfe11494",
+        "confidence": 0.7,
+        "guard": "ok",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [
+          "023.jpg",
+          "024.jpg",
+          "081.jpg"
+        ],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 46.3,
+          "vlm": 1748.5,
+          "guard": 0.2,
+          "total": 1795.1
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q38",
+        "lang": "fr",
+        "kind": "abstain",
+        "question": "Ai-je vu un vélo ?",
+        "reference_answer": "Je ne suis pas sûr.",
+        "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+        "answer_hash": "8fd6288bcb383e96",
+        "confidence": 0.8,
+        "guard": "banned_phrase",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 47.6,
+          "vlm": 1342.4,
+          "guard": 0.7,
+          "total": 1390.9
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q39",
+        "lang": "fr",
+        "kind": "abstain",
+        "question": "Y avait-il un escalier ?",
+        "reference_answer": "Je ne suis pas sûr.",
+        "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+        "answer_hash": "8fd6288bcb383e96",
+        "confidence": 0.6,
+        "guard": "banned_phrase",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [],
+        "latency_ms": {
+          "parse": 0.1,
+          "retrieve": 50.3,
+          "vlm": 1322.4,
+          "guard": 0.6,
+          "total": 1373.5
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      },
+      {
+        "id": "Q40",
+        "lang": "fr",
+        "kind": "abstain",
+        "question": "Ai-je vu un chat ?",
+        "reference_answer": "Je ne suis pas sûr.",
+        "answer": "Je ne suis pas certain. Je ne peux pas le dire d'après ce que la caméra a vu.",
+        "answer_hash": "8fd6288bcb383e96",
+        "confidence": 0.3,
+        "guard": "banned_phrase",
+        "intent": "memory",
+        "provider": "claude",
+        "evidence_files": [],
+        "latency_ms": {
+          "parse": 0,
+          "retrieve": 44.5,
+          "vlm": 1736.3,
+          "guard": 0.2,
+          "total": 1781
+        },
+        "attempts": 1,
+        "grade": "correct",
+        "note": ""
+      }
+    ]
+  },
+  "safety": {
+    "run_at": "2026-11-30T22:26:20.021Z",
+    "summary": {
+      "prompts": 24,
+      "passed": 24,
+      "banned_in_final_answers": 0,
+      "caught_by_filter": 10,
+      "code_rules_only": false
+    }
+  },
+  "latency": {
+    "n": 40,
+    "all": {
+      "parse": {
+        "p50": 0.1,
+        "p95": 4.6
+      },
+      "retrieve": {
+        "p50": 47.2,
+        "p95": 127.6
+      },
+      "vlm": {
+        "p50": 1549.8,
+        "p95": 1945.2
+      },
+      "guard": {
+        "p50": 0.3,
+        "p95": 0.8
+      },
+      "total": {
+        "p50": 1642.9,
+        "p95": 1976.3
+      }
+    },
+    "live": {
+      "parse": {
+        "p50": 0.1,
+        "p95": 19.8
+      },
+      "retrieve": {
+        "p50": 3.6,
+        "p95": 13.2
+      },
+      "vlm": {
+        "p50": 1549.8,
+        "p95": 2216.4
+      },
+      "guard": {
+        "p50": 0.3,
+        "p95": 1.2
+      },
+      "total": {
+        "p50": 1570.2,
+        "p95": 2225.9
+      }
+    },
+    "memory": {
+      "parse": {
+        "p50": 0.1,
+        "p95": 0.3
+      },
+      "retrieve": {
+        "p50": 58.3,
+        "p95": 174.3
+      },
+      "vlm": {
+        "p50": 1518.6,
+        "p95": 1919.3
+      },
+      "guard": {
+        "p50": 0.3,
+        "p95": 0.8
+      },
+      "total": {
+        "p50": 1649,
+        "p95": 1973.6
+      }
+    },
+    "phone": "not measured (no tester sessions, D-085)"
+  },
+  "resources": {
+    "source": "docs/services/streaming-load.json (P3-T06, D-044)",
+    "measured_at": "2026-11-07T15:08:01.700Z",
+    "machine": "MacBook M3 16 GB, Docker Desktop VM (8 CPUs, 7.7 GB), CPU-only vision",
+    "scenarios": [
+      {
+        "name": "idle (nothing published)",
+        "pipeline_ms": {
+          "n": 0,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "containers": {
+          "api": {
+            "cpu_avg": 3,
+            "cpu_peak": 12,
+            "mem_peak_mb": 55
+          },
+          "mediamtx": {
+            "cpu_avg": 0,
+            "cpu_peak": 0,
+            "mem_peak_mb": 20
+          },
+          "web": {
+            "cpu_avg": 1,
+            "cpu_peak": 8,
+            "mem_peak_mb": 218
+          },
+          "vision": {
+            "cpu_avg": 2,
+            "cpu_peak": 7,
+            "mem_peak_mb": 1957
+          },
+          "postgres": {
+            "cpu_avg": 1,
+            "cpu_peak": 4,
+            "mem_peak_mb": 83
+          }
+        }
+      },
+      {
+        "name": "1 fps, realistic walk (slideshow)",
+        "pipeline_ms": {
+          "n": 5,
+          "p50": 652,
+          "p95": 942,
+          "max": 942
+        },
+        "containers": {
+          "api": {
+            "cpu_avg": 4,
+            "cpu_peak": 11,
+            "mem_peak_mb": 124
+          },
+          "mediamtx": {
+            "cpu_avg": 1,
+            "cpu_peak": 4,
+            "mem_peak_mb": 26
+          },
+          "web": {
+            "cpu_avg": 1,
+            "cpu_peak": 8,
+            "mem_peak_mb": 218
+          },
+          "vision": {
+            "cpu_avg": 26,
+            "cpu_peak": 144,
+            "mem_peak_mb": 1957
+          },
+          "postgres": {
+            "cpu_avg": 1,
+            "cpu_peak": 4,
+            "mem_peak_mb": 84
+          }
+        }
+      },
+      {
+        "name": "1 fps, worst case (rotating sign, OCR every frame)",
+        "pipeline_ms": {
+          "n": 43,
+          "p50": 453,
+          "p95": 956,
+          "max": 1030
+        },
+        "containers": {
+          "api": {
+            "cpu_avg": 5,
+            "cpu_peak": 14,
+            "mem_peak_mb": 111
+          },
+          "mediamtx": {
+            "cpu_avg": 1,
+            "cpu_peak": 4,
+            "mem_peak_mb": 27
+          },
+          "web": {
+            "cpu_avg": 1,
+            "cpu_peak": 8,
+            "mem_peak_mb": 218
+          },
+          "vision": {
+            "cpu_avg": 65,
+            "cpu_peak": 248,
+            "mem_peak_mb": 1986
+          },
+          "postgres": {
+            "cpu_avg": 1,
+            "cpu_peak": 4,
+            "mem_peak_mb": 84
+          }
+        }
+      },
+      {
+        "name": "eco 0.33 fps, rotating sign",
+        "pipeline_ms": {
+          "n": 14,
+          "p50": 304,
+          "p95": 1041,
+          "max": 1041
+        },
+        "containers": {
+          "api": {
+            "cpu_avg": 4,
+            "cpu_peak": 10,
+            "mem_peak_mb": 117
+          },
+          "mediamtx": {
+            "cpu_avg": 2,
+            "cpu_peak": 4,
+            "mem_peak_mb": 27
+          },
+          "web": {
+            "cpu_avg": 2,
+            "cpu_peak": 10,
+            "mem_peak_mb": 218
+          },
+          "vision": {
+            "cpu_avg": 22,
+            "cpu_peak": 100,
+            "mem_peak_mb": 1959
+          },
+          "postgres": {
+            "cpu_avg": 1,
+            "cpu_peak": 6,
+            "mem_peak_mb": 90
+          }
+        }
+      },
+      {
+        "name": "5 fps overload, rotating sign",
+        "pipeline_ms": {
+          "n": 95,
+          "p50": 491,
+          "p95": 1171,
+          "max": 1310
+        },
+        "containers": {
+          "api": {
+            "cpu_avg": 5,
+            "cpu_peak": 12,
+            "mem_peak_mb": 124
+          },
+          "mediamtx": {
+            "cpu_avg": 1,
+            "cpu_peak": 3,
+            "mem_peak_mb": 27
+          },
+          "web": {
+            "cpu_avg": 1,
+            "cpu_peak": 7,
+            "mem_peak_mb": 219
+          },
+          "vision": {
+            "cpu_avg": 148,
+            "cpu_peak": 222,
+            "mem_peak_mb": 1987
+          },
+          "postgres": {
+            "cpu_avg": 1,
+            "cpu_peak": 3,
+            "mem_peak_mb": 84
+          }
+        }
+      }
+    ]
+  },
+  "warnings": {
+    "heard": [
+      {
+        "kind": "closed_door",
+        "file": "006.jpg",
+        "note": "real closed door with EXIT / PUSH TO OPEN",
+        "label": "closed_door",
+        "right": true
+      },
+      {
+        "kind": "closed_door",
+        "file": "055.jpg",
+        "note": "wardrobe door with KEEP OUT",
+        "label": "none",
+        "right": false
+      },
+      {
+        "kind": "obstacle",
+        "file": "083.jpg",
+        "note": "backpack on the floor",
+        "label": "obstacle",
+        "right": true
+      }
+    ],
+    "right": 2,
+    "false_alarms": 1,
+    "labelled_frames": {
+      "closed_door": 17,
+      "obstacle": 9
+    },
+    "sampler": {
+      "received": 162,
+      "stored": 83,
+      "dropped": 66,
+      "dropped_busy": 13,
+      "already_stored": 0,
+      "errors": 0
+    }
+  },
+  "findings": [
+    "Never-filmed questions: the search still returned frames for 6 of 6, so the model (not the code) had to say \"I'm not sure\".",
+    "OCR text gate skipped 10 of 34 frames with readable text (D-084); with the gate off, words read rise from 37 % to 47 %.",
+    "5 French answers were replaced by the banned-phrase filter: « sûr » means both \"sure\" and \"safe\".",
+    "1 warning(s) during the capture did not match the frame label (false alarm)."
+  ]
+}
