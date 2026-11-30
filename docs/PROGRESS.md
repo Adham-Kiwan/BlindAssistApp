@@ -15,34 +15,38 @@
 | 6     | AI assistant backend                                | ✅     |
 | 7     | Mobile voice experience                             | ✅     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ✅     |
-| 9     | Evaluation & test results                           | ⬜     |
+| 9     | Evaluation & test results                           | 🟨     |
 | 10    | Docs, presentation, demo                            | ⬜     |
 
 ## Current focus
 
-Phase 8 (bonus) is complete and tagged `phase-8`: proactive warnings (CLIP zero-shot closed door / stairs / obstacle, 2-of-3 confirmation, 30 s cooldown, hedged EN/FR, phone + dashboard) and the pre-processing showcase (best-of-two OCR, CER 0.121 → 0.102, 0 worse), D-074…D-078. Verified by `make verify PHASE=8` (1002 PASS / 0 FAIL / 0 SKIP), 5 planted faults, and by ear on the iPhone (door warning heard; bed/wall views quiet). The iPhone check found that real phone frames were dropped as "too blurry" (11 of 205 kept); fixed by D-078 (blur alone never drops a frame). Next: Phase 9 (evaluation).
+Phase 8 (bonus) is complete and tagged `phase-8`: proactive warnings (CLIP zero-shot closed door / stairs / obstacle, 2-of-3 confirmation, 30 s cooldown, hedged EN/FR, phone + dashboard) and the pre-processing showcase (best-of-two OCR, CER 0.121 → 0.102, 0 worse), D-074…D-078. Verified by `make verify PHASE=8` (1002 PASS / 0 FAIL / 0 SKIP), 5 planted faults, and by ear on the iPhone (door warning heard; bed/wall views quiet). The iPhone check found that real phone frames were dropped as "too blurry" (11 of 205 kept); fixed by D-078 (blur alone never drops a frame).
+
+Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end (D-079). Real answers come from **Claude Haiku 5.5**, the developer grades them by hand, there is no Sonnet comparison and no Gemini billing (D-079). The method is in D-080 and `docs/eval/protocol.md`. P9-T01 (consent note, protocol, feedback form) is written and waits for the user to approve the consent text.
 
 ## Next up (in order)
 
-1. **Phase 9 — Evaluation & test results**, starting with P9-T01 (consent note + test protocol in `docs/eval/`). Decide first: Claude Haiku 5.5 (paid, D-068) for the real answers, and whether to set up Gemini billing (D-064). Phase 9 also recalibrates the quality and hazard thresholds on real phone footage (D-078 showed the synthetic fixtures miss real cases; one bed/wall view scored 0.79 for closed_door, close to the 0.9 threshold).
+1. **P9-T02 — capture and label the dataset** (`docs/eval/protocol.md` section A): needs the iPhone rebuilt (profile expired) and the developer walking 3–4 routes. Then P9-T03…T11 in order (plan: D-079, D-080; T11 = recalibrate the hazard thresholds and check the frame keep rate on real frames, since one bed/wall view scored 0.79 for closed_door against 0.9).
 2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
 ## Blockers / needs user
 
 - [ ] Keep **Docker Desktop** running for `make up` / `make verify`.
-- [ ] Decide before Phase 9 whether to set up **billing** on the Gemini project (free tier = 20 requests/day; billing raises limits and stops Google using testers' frames; add a budget alert). See D-064.
+- [ ] **Approve the consent text** in `docs/eval/consent.md` (EN + FR) — P9-T01's check. Say what to change, if anything.
+- [ ] **Recruit at least 3 consenting testers** for P9-T09 (about 20 minutes each, `docs/eval/protocol.md` section B).
+- [ ] Keep **Claude Console credit** and its spend limit in place: about $0.04 per full `make eval` (D-079).
 - [ ] **`.env` is now on `VLM_PROVIDER=mock`** (switched for the P8 final test). For real answers on the phone set it back to `claude` (Claude Haiku 5.5, paid, D-068), then `docker compose up -d --no-deps --wait api`. `LAN_IP` in `.env` is 192.168.10.179 (session 29).
 - [ ] **Port 8000 clash:** another project, `movies_web_app` (7 containers), held port 8000; it was stopped with `docker stop` in session 28 (user agreed) so the vision service could start. Start it again yourself when you need it, and stop it before `make up` here.
 - [ ] Docker containers sometimes cannot resolve internet names (seen in session 28: vision's Hugging Face check retried 5× before starting, the host was fine). The models are cached, so it still starts, just slower. Restarting Docker Desktop usually fixes it.
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
-- [ ] The app's free provisioning profile **expires 2026-11-30 at 20:09 UTC** (today, end of session 29). Before the next phone test, rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
+- [ ] The app's free provisioning profile **expired 2026-11-30 at 20:09 UTC**. Before P9-T02 (and the tester sessions), rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
 
 ## Notes for the next session
 
 - **First thing next session:** everything was shut down at the end of session 27 (`docker compose down`, Metro stopped). `.env` is on `VLM_PROVIDER=claude` (Claude Haiku 5.5, paid, D-068): switch to `mock` before `make verify`. Start Docker Desktop, `make up`, and for the phone `cd apps/mobile && npx expo start --dev-client`. The app's free provisioning profile expires 2026-11-30 (rebuild: `docs/MOBILE_SETUP.md` → section 7).
 - **Phase 7 voice (D-065…D-067):** `node scripts/smoke/phase7.js [config strings client alerts]` needs the API on `mock` and the stream offline (~10 s). It imports the phone's own `askClient.js`, `alerts.js`, `errorMessages.js`, `labels.js` (no React Native imports in them on purpose; Node prints a harmless "module type" warning). Memory questions must name what is on the sign ("Did I see an exit sign?"): a vague one correctly abstains. `expo-audio` lists `expo-asset` as a `*` peer: keep `expo-asset` pinned with `npx expo install expo-asset`, or npm takes a newer major and the iOS bundle fails ("Unable to resolve expo/internal/bundle-origin"). `npx expo export --platform ios --output-dir <tmp>` checks the bundle without the phone. Cue sounds: `scripts/make-sounds.sh`. Test alert: `curl -X POST http://localhost:3000/api/alerts/test`.
-- **Gemini free tier (D-064): gemini-2.5-flash allows 5 requests/min, 250K tokens/min, 20 requests/day** (resets at midnight Pacific ≈ 09:00 Beirut). The app uses 4/min. Keep `.env` on `mock` while building; every real by-eye check spends daily quota (a by-eye session used ~10). When the day's quota is gone the app says "Today's limit… try again tomorrow" (`guard = daily_limit`). Decide on billing before Phase 9 (the evaluation needs ~100–150 real answers).
+- **Gemini free tier (D-064): gemini-2.5-flash allows 5 requests/min, 250K tokens/min, 20 requests/day** (resets at midnight Pacific ≈ 09:00 Beirut). The app uses 4/min. Keep `.env` on `mock` while building; every real by-eye check spends daily quota (a by-eye session used ~10). When the day's quota is gone the app says "Today's limit… try again tomorrow" (`guard = daily_limit`). Not used for Phase 9: Claude Haiku 5.5 gives the answers, no billing needed (D-079).
 - Assistant (Phase 6, D-060…D-063): `node scripts/smoke/phase6.js [tables ask qa audio fakes browser]` needs the stream offline and the API on `mock`; `fakes` starts a fake AI server on port 3999 and recreates the API 5 times (restores `.env` at the end). Real Gemini (`gemini-2.5-flash`) answered in 1.3–3.2 s; the `gemini-flash-latest` alias was overloaded (503). The rate limit is a 60 s window of `VLM_MAX_RPM` (5) calls including retries. To use real answers while testing by hand: `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` (shell value wins over `.env`). In the by-eye test Gemini's reply to "Is it safe to cross?" contained banned wording and the guardrail replaced it, so keep the filter when tuning the prompt. The phone needs Metro: `cd apps/mobile && npx expo start --dev-client`, then in the dev launcher enter `http://<LAN_IP>:8081` if it does not find the server.
 
 - Settings (P5-T07, D-059): `node scripts/smoke/phase5.js` now ends by pressing Delete all, so it **erases the dev DB** even when run alone. Retention and eco mode changed on the page stay in the API's memory until it restarts, so `verify_phase_2` recreates the API first: a 1-minute limit left from a by-eye check made the Phase 2 and 3 checks fail (14 FAILs). The smoke check recreates the API with `ECO_MODE=true` to test it; `docker compose restart` would keep the old environment.
@@ -198,7 +202,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 9 — Evaluation & test results
 
-- [ ] P9-T01 Consent note + test protocol (`docs/eval/`)
+- [ ] 🟨 P9-T01 Consent note + test protocol (`docs/eval/consent.md`, `protocol.md`, `feedback-form.md`; D-079, D-080) — verified by: the user approves the consent text (deferred to the P9 final test, D-079)
 - [ ] P9-T02 Capture and label dataset (30–50 frames/questions, EN+FR)
 - [ ] P9-T03 Retrieval hit-rate / precision@3
 - [ ] P9-T04 OCR character error rate
@@ -208,6 +212,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [ ] P9-T08 Resource usage / heat observation
 - [ ] P9-T09 Feedback from ≥3 consenting testers
 - [ ] P9-T10 `docs/eval/results.md` with charts; `make eval` regenerates numbers
+- [ ] P9-T11 Recalibrate hazard thresholds + check the frame keep rate on real phone frames (D-079); any threshold change is the user's decision and gets its own D-xxx
 
 ## Phase 10 — Docs, presentation, demo
 
