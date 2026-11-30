@@ -96,7 +96,7 @@ How `/analyze` fields map to `frames` columns (full list in `apps/api/migrations
 | `embedding` (512 floats)                                  | `embedding vector(512)`                                                                   |
 | `timings_ms`                                              | `vision_timings_ms`                                                                       |
 | (computed by the API)                                     | `content_sha256`, `captured_at`, `image_path`, `thumb_path`, `width`, `height`, `bytes`   |
-| (computed by Postgres)                                    | `tsv` = `to_tsvector('simple', ocr_text)`                                                 |
+| (computed by Postgres)                                    | `tsv` = `to_tsvector('simple_unaccent', ocr_text)` (D-087)                                |
 
 Indexes, and the question each one answers fast:
 
@@ -143,41 +143,42 @@ sequenceDiagram
 
 ## File-by-file walkthrough
 
-| File                                               | Job                                                         | Key idea                                                                   |
-| -------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `apps/api/migrations/001_sessions.sql`             | `sessions` table                                            | Everything belongs to a session; deleting it cascades.                     |
-| `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                              | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.  |
-| `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                            | Stores the question _text_, never audio.                                   |
-| `apps/api/migrations/005_qa_log_assistant.sql`     | Adds `intent` and `guard` to `qa_log` (P6-T10)              | Why each answer is what it is; see `docs/services/assistant.md`.           |
-| `apps/api/migrations/006_qa_log_daily_limit.sql`   | Allows `guard = 'daily_limit'` (D-064)                      | The AI's daily quota was used up; see `docs/services/assistant.md`.        |
-| `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                            | `frame_id` becomes NULL when retention deletes the frame.                  |
-| `apps/api/src/config.js`                           | Reads and checks env variables with Zod                     | Bad config stops the API at startup with a clear message.                  |
-| `apps/api/src/db/pool.js`                          | The one `pg` connection pool                                | Reuses a few connections instead of reconnecting per query.                |
-| `apps/api/src/db/migrate.js`                       | Migration runner                                            | Runs each `.sql` file once, in order, in a transaction, under a lock.      |
-| `apps/api/src/index.js`                            | Starts the API                                              | Runs migrations **before** listening, so requests always see the schema.   |
-| `apps/api/src/storage/thumbnail.js`                | Image size/format + 320 px JPEG thumbnail (`sharp`)         | Reads only the header for the size; thumbnails keep the aspect ratio.      |
-| `apps/api/src/storage/frameFiles.js`               | Write / read / delete frame files                           | Paths come only from the session id + sha256; tmp file + rename = atomic.  |
-| `apps/api/scripts/check-storage.js`                | Storage smoke check (runs in the api container)             | Write → read back → thumbnail size → path escape refused → delete.         |
-| `packages/shared/src/vision.js`                    | Zod copy of the vision `/analyze` and `/embed-text` replies | A shape change on the Python side fails loudly at the API boundary.        |
-| `packages/shared/src/frames.js`                    | Zod: upload fields, ingest result, public frame             | Ingest result = one of `stored` / `already_stored` / `dropped`.            |
-| `packages/shared/src/sessions.js`                  | Zod: create-session body, session reply                     | `source` is `upload`, `webrtc` or `smoke`.                                 |
-| `apps/api/src/db/sessionsRepo.js`                  | SQL for `sessions`                                          | Deleting a session cascades to frames, questions, alerts.                  |
-| `apps/api/src/db/framesRepo.js`                    | SQL for `frames` (find by sha, recent hashes, insert, get)  | The vector is sent as text `'[...]'` and cast with `::vector`.             |
-| `apps/api/src/vision/visionClient.js`              | Calls `POST /analyze` and `POST /embed-text` with `fetch`   | 30 s / 10 s timeouts; vision down → 502; bad input → 400.                  |
-| `apps/api/src/ingest/ingestFrame.js`               | The ingest decision (diagram above)                         | sha first (skip vision), files before row, undo files if the insert fails. |
-| `apps/api/src/http/errors.js`                      | Turns errors into JSON replies                              | Zod → 400, too big → 413, `HttpError` → its status, else 500.              |
-| `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                   | Delete = rows first, then the folder.                                      |
-| `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)        | The public frame never includes file paths or the embedding.               |
-| `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply          | `from > to` is refused by a `refine`; query text is coerced to numbers.    |
-| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range, OCR text, vector)             | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.      |
-| `apps/api/src/search/fuseRanks.js`                 | Reciprocal-rank fusion for hybrid search (no SQL)           | Score = Σ 1/(60+rank); recency only re-orders frames already found.        |
-| `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                     | One mapping for `GET /api/frames/:id` and every search hit.                |
-| `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                           | Zod query → session exists? → repo → Zod reply.                            |
-| `packages/shared/src/retention.js`                 | Zod: retention status/run reply, delete-all reply           | `last_run` is `null` until the first run finishes.                         |
-| `apps/api/src/retention/retention.js`              | The retention job: run once, run on a timer                 | Rows first, then files; a second call while running waits for the first.   |
-| `apps/api/src/routes/retention.js`                 | `GET /api/retention`, `POST /api/retention/run`             | Status for the dashboard; "run now" for the smoke check.                   |
-| `apps/api/src/routes/data.js`                      | `DELETE /api/data` ("delete all now")                       | One transaction for the rows, then empty the frames folder.                |
-| `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                       | Expected keep/drop per fixture, written down before running.               |
+| File                                               | Job                                                         | Key idea                                                                                                                                                |
+| -------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/migrations/001_sessions.sql`             | `sessions` table                                            | Everything belongs to a session; deleting it cascades.                                                                                                  |
+| `apps/api/migrations/002_frames.sql`               | `frames` table + its 5 indexes                              | One row per kept frame; `tsv` is generated, `embedding` is `vector(512)`.                                                                               |
+| `apps/api/migrations/003_qa_log.sql`               | `qa_log` table (used in Phase 6)                            | Stores the question _text_, never audio.                                                                                                                |
+| `apps/api/migrations/005_qa_log_assistant.sql`     | Adds `intent` and `guard` to `qa_log` (P6-T10)              | Why each answer is what it is; see `docs/services/assistant.md`.                                                                                        |
+| `apps/api/migrations/006_qa_log_daily_limit.sql`   | Allows `guard = 'daily_limit'` (D-064)                      | The AI's daily quota was used up; see `docs/services/assistant.md`.                                                                                     |
+| `apps/api/migrations/007_unaccent_search.sql`      | Accent-insensitive text search (D-087)                      | `simple_unaccent` = `simple` + the `unaccent` dictionary; the `tsv` column and its GIN index are rebuilt with it, so « réunion » finds OCR's "REUNION". |
+| `apps/api/migrations/004_alerts.sql`               | `alerts` table (used in Phase 8)                            | `frame_id` becomes NULL when retention deletes the frame.                                                                                               |
+| `apps/api/src/config.js`                           | Reads and checks env variables with Zod                     | Bad config stops the API at startup with a clear message.                                                                                               |
+| `apps/api/src/db/pool.js`                          | The one `pg` connection pool                                | Reuses a few connections instead of reconnecting per query.                                                                                             |
+| `apps/api/src/db/migrate.js`                       | Migration runner                                            | Runs each `.sql` file once, in order, in a transaction, under a lock.                                                                                   |
+| `apps/api/src/index.js`                            | Starts the API                                              | Runs migrations **before** listening, so requests always see the schema.                                                                                |
+| `apps/api/src/storage/thumbnail.js`                | Image size/format + 320 px JPEG thumbnail (`sharp`)         | Reads only the header for the size; thumbnails keep the aspect ratio.                                                                                   |
+| `apps/api/src/storage/frameFiles.js`               | Write / read / delete frame files                           | Paths come only from the session id + sha256; tmp file + rename = atomic.                                                                               |
+| `apps/api/scripts/check-storage.js`                | Storage smoke check (runs in the api container)             | Write → read back → thumbnail size → path escape refused → delete.                                                                                      |
+| `packages/shared/src/vision.js`                    | Zod copy of the vision `/analyze` and `/embed-text` replies | A shape change on the Python side fails loudly at the API boundary.                                                                                     |
+| `packages/shared/src/frames.js`                    | Zod: upload fields, ingest result, public frame             | Ingest result = one of `stored` / `already_stored` / `dropped`.                                                                                         |
+| `packages/shared/src/sessions.js`                  | Zod: create-session body, session reply                     | `source` is `upload`, `webrtc` or `smoke`.                                                                                                              |
+| `apps/api/src/db/sessionsRepo.js`                  | SQL for `sessions`                                          | Deleting a session cascades to frames, questions, alerts.                                                                                               |
+| `apps/api/src/db/framesRepo.js`                    | SQL for `frames` (find by sha, recent hashes, insert, get)  | The vector is sent as text `'[...]'` and cast with `::vector`.                                                                                          |
+| `apps/api/src/vision/visionClient.js`              | Calls `POST /analyze` and `POST /embed-text` with `fetch`   | 30 s / 10 s timeouts; vision down → 502; bad input → 400.                                                                                               |
+| `apps/api/src/ingest/ingestFrame.js`               | The ingest decision (diagram above)                         | sha first (skip vision), files before row, undo files if the insert fails.                                                                              |
+| `apps/api/src/http/errors.js`                      | Turns errors into JSON replies                              | Zod → 400, too big → 413, `HttpError` → its status, else 500.                                                                                           |
+| `apps/api/src/routes/sessions.js`                  | `/api/sessions` endpoints                                   | Delete = rows first, then the folder.                                                                                                                   |
+| `apps/api/src/routes/frames.js`                    | `/api/frames` endpoints (upload, read, image, thumb)        | The public frame never includes file paths or the embedding.                                                                                            |
+| `packages/shared/src/search.js`                    | Zod: search queries + the common `{results}` reply          | `from > to` is refused by a `refine`; query text is coerced to numbers.                                                                                 |
+| `apps/api/src/db/searchRepo.js`                    | SQL for searches (time range, OCR text, vector)             | Missing bound = NULL, and `$1 IS NULL OR …` turns that condition off.                                                                                   |
+| `apps/api/src/search/fuseRanks.js`                 | Reciprocal-rank fusion for hybrid search (no SQL)           | Score = Σ 1/(60+rank); recency only re-orders frames already found.                                                                                     |
+| `apps/api/src/http/frameJson.js`                   | Row → public frame JSON                                     | One mapping for `GET /api/frames/:id` and every search hit.                                                                                             |
+| `apps/api/src/routes/search.js`                    | `/api/search/*` endpoints (D-030)                           | Zod query → session exists? → repo → Zod reply.                                                                                                         |
+| `packages/shared/src/retention.js`                 | Zod: retention status/run reply, delete-all reply           | `last_run` is `null` until the first run finishes.                                                                                                      |
+| `apps/api/src/retention/retention.js`              | The retention job: run once, run on a timer                 | Rows first, then files; a second call while running waits for the first.                                                                                |
+| `apps/api/src/routes/retention.js`                 | `GET /api/retention`, `POST /api/retention/run`             | Status for the dashboard; "run now" for the smoke check.                                                                                                |
+| `apps/api/src/routes/data.js`                      | `DELETE /api/data` ("delete all now")                       | One transaction for the rows, then empty the frames folder.                                                                                             |
+| `scripts/smoke/phase2.js` + `phase2-expected.json` | Host smoke check through the real API                       | Expected keep/drop per fixture, written down before running.                                                                                            |
 
 ## Search at a glance
 
@@ -203,7 +204,7 @@ Four ways to find a frame again. Each one uses its own index on the same `frames
 ### Generated tsvector (full-text, D-021)
 
 - A `tsvector` is the text turned into a sorted list of words (`"EXIT  Open"` → `'exit' 'open'`). `GENERATED ALWAYS AS (...) STORED` means Postgres recomputes it whenever `ocr_text` changes, so the API can never forget to update it.
-- The `simple` config only lower-cases and splits words. We do not use the English or French dictionaries because the OCR text mixes both languages and a stemmer for one language damages words of the other. Accents are kept as they are (`unaccent` is postponed: Postgres only allows IMMUTABLE functions in generated columns).
+- The `simple` config only lower-cases and splits words. We do not use the English or French dictionaries because the OCR text mixes both languages and a stemmer for one language damages words of the other. Since D-087 accents are removed too, with a text-search configuration (`simple_unaccent` = `simple` + the `unaccent` dictionary) rather than the `unaccent()` function: a generated column only accepts IMMUTABLE expressions, and `to_tsvector(config, text)` with a fixed configuration is one.
 
 ### Vector index (semantic, HNSW + cosine)
 
@@ -285,14 +286,14 @@ The SQL, line by line:
 
 ```sql
 SELECT <FRAME_COLUMNS>
-FROM frames, websearch_to_tsquery('simple', $1) AS query   -- turn the user's text into a search query, once
+FROM frames, websearch_to_tsquery('simple_unaccent', $1) AS query   -- turn the user's text into a search query, once
 WHERE tsv @@ query                                         -- "does this frame's word list match?" (GIN index)
   AND ($2::bigint IS NULL OR session_id = $2)              -- no session → every session
 ORDER BY ts_rank(tsv, query) DESC, captured_at DESC, id DESC  -- best match, then newest, then id
 LIMIT $3
 ```
 
-- **Two sides, same rules:** when a frame is stored, Postgres fills `tsv = to_tsvector('simple', ocr_text)` by itself: `"EXIT OPEN"` becomes `'exit':1 'open':2` (lower-cased words with their positions). The query goes through the same `simple` config, so `EXIT`, `Exit` and `exit` all find it (D-021).
+- **Two sides, same rules:** when a frame is stored, Postgres fills `tsv = to_tsvector('simple_unaccent', ocr_text)` by itself: `"EXIT OPEN"` becomes `'exit':1 'open':2` (lower-cased words with their positions). The query goes through the same config, so `EXIT`, `Exit` and `exit` all find it (D-021). Since D-087 the config also removes accents on both sides (`simple_unaccent`): Tesseract often drops the accent of capital letters (« RÉUNION » → "REUNION"), and the real capture showed the French question « À quelle heure était la réunion ? » never matching.
 - **`websearch_to_tsquery`** reads text the way a search engine does: `exit sortie` → `'exit' & 'sortie'` (both words), `exit or sortie` → either, `exit -open` → `'exit' & !'open'`, `"sortie de secours"` → the words next to each other. Unlike `to_tsquery` it never fails on odd input, so any text a user types is safe. Text with no word at all (`!!!`) becomes an empty query that matches nothing (Postgres logs a harmless NOTICE) → `{results: []}`.
 - **`@@` + GIN index:** `frames_tsv` is an inverted index — for each word, the list of rows containing it — like the index at the back of a book. Postgres looks the words up instead of reading every frame's text.
 - **`ts_rank`** gives a score: higher when more of the query's words appear, and more often. On equal scores (common for short signs: `exit or sortie` scores 0.0304 on both sign frames) the newest frame wins, then the id, so the order is always the same.

@@ -27,8 +27,8 @@ export async function framesInTimeRange({ from, to, sessionId, limit }) {
 /**
  * Frames whose OCR text matches the words of `q`, best match first (P2-T05, D-031).
  * websearch_to_tsquery turns free text into a tsquery ("exit sortie" → 'exit' & 'sortie') and never
- * throws on odd input; 'simple' is the same config that built the tsv column (D-021), so both sides
- * are lower-cased the same way. `tsv @@ query` is answered by the GIN index frames_tsv.
+ * throws on odd input; 'simple_unaccent' is the same config that built the tsv column (D-021,
+ * D-087), so both sides are lower-cased and lose their accents the same way (« réunion » = REUNION). `tsv @@ query` is answered by the GIN index frames_tsv.
  * ts_rank scores how well a row matches (more matching words, more often → higher).
  *
  * mode 'any' (used by hybrid search, D-033) matches frames with AT LEAST ONE of the words, so
@@ -47,7 +47,7 @@ export async function framesMatchingText({ q, mode = 'all', from, to, sessionId,
   }
   const result = await pool.query(
     `SELECT ${FRAME_COLUMNS}
-     FROM frames, websearch_to_tsquery('simple', $1) AS query
+     FROM frames, websearch_to_tsquery('simple_unaccent', $1) AS query
      WHERE tsv @@ query
        AND ($2::bigint IS NULL OR session_id = $2)
        AND ($4::timestamptz IS NULL OR captured_at >= $4)
