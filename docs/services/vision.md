@@ -50,25 +50,25 @@ sequenceDiagram
 
 ## File-by-file walkthrough
 
-| File (`services/vision/…`) | Job | Key idea |
-| --- | --- | --- |
-| `app/quality.py` | Sharpness, brightness, contrast, clipping + labels (`blurry`, `dark`, `bright`, `low_contrast`, `clipped`) | Variance of the Laplacian = how many sharp edges there are |
-| `app/dedupe.py` | 64-bit perceptual hash and "is this a new scene?" | Similar pictures → hashes that differ in only a few bits |
-| `app/enhance.py` | Repairs dark (gamma + CLAHE) and blurry (unsharp mask) frames; says if a frame is hopeless (almost black) | Don't amplify noise: below a brightness floor we give up |
-| `app/ocr.py` | Finds text lines, then reads each with Tesseract (`eng+fra`); `read_best()` reads the original and the repaired frame and keeps the more confident text (D-077) | Cheap shape test first; OCR each line separately with its own black/white split |
-| `app/detect.py` | YOLOv8 nano object detection (label, confidence, box) | Classes only. **No faces, no identification.** |
-| `app/embed.py` | CLIP image vector and multilingual text vector (512 numbers, length 1) | Image and text live in one space, so "une fleur" finds the flower photo |
-| `app/hazards.py` | P8: "maybe a closed door / stairs / obstacle?" scores from the CLIP vector + YOLO boxes | Zero-shot: compare the frame's vector with a few sentences, softmax → shares; no training, ~1 ms |
-| `app/textmetrics.py` | P8: character error rate (CER) = Levenshtein distance / length of the right text | Reused by Phase 9 for the OCR metric |
-| `app/showcase.py` | P8: spoils the two sign fixtures (dark, blur, both, noise), reads them with OCR before and after `enhance()`, writes `preprocessing-showcase.json` + before/after pictures | Same steps as the pipeline, so it measures what the user really gets |
-| `app/pipeline.py` | Runs the stages in order, stops early, times every stage | The cooling design: cheap → expensive |
-| `app/schemas.py` | Pydantic models for the JSON in/out | Validated at the boundary, like Zod on the JS side |
-| `app/main.py` | FastAPI: `/health`, `/analyze`, `/embed-text`; loads models once | Models load at start-up, not per request |
-| `app/cli.py` | `python -m app.cli analyze <img>` | Same pipeline without the web server |
-| `app/benchmark.py` | p50/p95 per stage inside Docker | Produces the latency table below |
-| `make_fixtures.py`, `fixtures/` | Synthetic test images + `expected.json` | We know the right answer for each image |
-| `fixtures/hazards/` | 13 real CC0 / public-domain photos (doors, stairs, obstacles, empty hallways) + `SOURCES.md` | CLIP needs photos; drawn doors would not test it |
-| `check_fixtures.py` | The smoke check run by `make verify PHASE=1` | Replaces unit tests (D-003) |
+| File (`services/vision/…`)      | Job                                                                                                                                                                        | Key idea                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `app/quality.py`                | Sharpness, brightness, contrast, clipping + labels (`blurry`, `dark`, `bright`, `low_contrast`, `clipped`)                                                                 | Variance of the Laplacian = how many sharp edges there are                                       |
+| `app/dedupe.py`                 | 64-bit perceptual hash and "is this a new scene?"                                                                                                                          | Similar pictures → hashes that differ in only a few bits                                         |
+| `app/enhance.py`                | Repairs dark (gamma + CLAHE) and blurry (unsharp mask) frames; says if a frame is hopeless (almost black)                                                                  | Don't amplify noise: below a brightness floor we give up                                         |
+| `app/ocr.py`                    | Finds text lines, then reads each with Tesseract (`eng+fra`); `read_best()` reads the original and the repaired frame and keeps the more confident text (D-077)            | Cheap shape test first; OCR each line separately with its own black/white split                  |
+| `app/detect.py`                 | YOLOv8 nano object detection (label, confidence, box)                                                                                                                      | Classes only. **No faces, no identification.**                                                   |
+| `app/embed.py`                  | CLIP image vector and multilingual text vector (512 numbers, length 1)                                                                                                     | Image and text live in one space, so "une fleur" finds the flower photo                          |
+| `app/hazards.py`                | P8: "maybe a closed door / stairs / obstacle?" scores from the CLIP vector + YOLO boxes                                                                                    | Zero-shot: compare the frame's vector with a few sentences, softmax → shares; no training, ~1 ms |
+| `app/textmetrics.py`            | P8: character error rate (CER) = Levenshtein distance / length of the right text                                                                                           | Reused by Phase 9 for the OCR metric                                                             |
+| `app/showcase.py`               | P8: spoils the two sign fixtures (dark, blur, both, noise), reads them with OCR before and after `enhance()`, writes `preprocessing-showcase.json` + before/after pictures | Same steps as the pipeline, so it measures what the user really gets                             |
+| `app/pipeline.py`               | Runs the stages in order, stops early, times every stage                                                                                                                   | The cooling design: cheap → expensive                                                            |
+| `app/schemas.py`                | Pydantic models for the JSON in/out                                                                                                                                        | Validated at the boundary, like Zod on the JS side                                               |
+| `app/main.py`                   | FastAPI: `/health`, `/analyze`, `/embed-text`; loads models once                                                                                                           | Models load at start-up, not per request                                                         |
+| `app/cli.py`                    | `python -m app.cli analyze <img>`                                                                                                                                          | Same pipeline without the web server                                                             |
+| `app/benchmark.py`              | p50/p95 per stage inside Docker                                                                                                                                            | Produces the latency table below                                                                 |
+| `make_fixtures.py`, `fixtures/` | Synthetic test images + `expected.json`                                                                                                                                    | We know the right answer for each image                                                          |
+| `fixtures/hazards/`             | 13 real CC0 / public-domain photos (doors, stairs, obstacles, empty hallways) + `SOURCES.md`                                                                               | CLIP needs photos; drawn doors would not test it                                                 |
+| `check_fixtures.py`             | The smoke check run by `make verify PHASE=1`                                                                                                                               | Replaces unit tests (D-003)                                                                      |
 
 ## Algorithms explained simply
 
@@ -99,15 +99,15 @@ It ignores overall brightness: the dark, blurry and sharp versions of one scene 
 
 Examples (synthetic fixtures, `fixtures/out/` regenerated by `check_fixtures.py enhance`):
 
-| Case | Before | After | Metric |
-| --- | --- | --- | --- |
-| dark (`dark.jpg`) | ![](img/dark_before.jpg) | ![](img/dark_after.jpg) | brightness 28.0 → 109.9 |
-| slight blur (`mild_blur.jpg`) | ![](img/mild_blur_before.jpg) | ![](img/mild_blur_after.jpg) | sharpness 44.3 → 85.9 |
+| Case                          | Before                        | After                        | Metric                  |
+| ----------------------------- | ----------------------------- | ---------------------------- | ----------------------- |
+| dark (`dark.jpg`)             | ![](img/dark_before.jpg)      | ![](img/dark_after.jpg)      | brightness 28.0 → 109.9 |
+| slight blur (`mild_blur.jpg`) | ![](img/mild_blur_before.jpg) | ![](img/mild_blur_after.jpg) | sharpness 44.3 → 85.9   |
 
 ### OCR with a text gate
 
-Tesseract takes hundreds of milliseconds and invents garbage on frames without text. So first a cheap test: outline everything (morphological gradient), smear it horizontally so the letters of a word fuse into one wide rectangle, and count rectangles shaped like text lines. Fewer than 2 → skip OCR.
-When there is text, **each line is cut out and read separately**: inside the crop an automatic threshold (Otsu) splits text from background, and because text is the minority colour in a crop we make it black-on-white (this handles white text on a green sign). Reading the whole frame at once failed on exactly such a sign; per-line crops fixed it. Words with Tesseract confidence below 50 are discarded; words are returned in reading order.
+Tesseract takes hundreds of milliseconds and invents garbage on frames without text. So first a cheap test: outline everything (morphological gradient), smear it horizontally so the letters of a word fuse into one wide rectangle, and count rectangles shaped like text lines (at least 1.3 times wider than tall). Fewer than 2 → skip OCR. **Shapes inside shapes count too** (P9-T11, D-086): a printed sign is text inside the outline of its sheet, and the first version looked only at the outermost shapes, so on the real phone frames it saw the sheet and never the words (EXIT, ROOM 12). Now every shape is listed with its depth and only the inner edges of holes are skipped (textures are full of holes).
+When there is text, **each line is cut out and read separately**: inside the crop an automatic threshold (Otsu) splits text from background, and because text is the minority colour in a crop we make it black-on-white (this handles white text on a green sign). Reading the whole frame at once failed on exactly such a sign; per-line crops fixed it. Words with Tesseract confidence below 70 are discarded (50 until D-086: on the real frames right words scored 78–96 and stray marks mostly 50–70); words are returned in reading order.
 
 ### Objects (YOLO nano) and meaning vectors (CLIP)
 
@@ -134,24 +134,24 @@ confidence (`read_best()` in `app/ocr.py`; recorded as `enhancement.ocr_source`)
 right answer, only Tesseract's own confidence. Result: mean CER 0.129 → **0.109**, 1 better,
 14 the same, **0 worse**. The cost is one extra OCR (~0.35–1 s), only on repaired frames.
 
-| sign | degradation | repair applied | CER before | CER repaired only | CER pipeline |
-| --- | --- | --- | --- | --- | --- |
-| EN | dark_35 | gamma+clahe | 0.00 | 0.00 | 0.00 (original) |
-| EN | dark_20 | gamma+clahe | 0.00 | 0.00 | 0.00 (original) |
-| EN | dark_12 | gamma+clahe | 0.29 | 0.00 | 0.00 (repaired) |
-| EN | blur_10 | unsharp | 0.00 | 0.00 | 0.00 (original) |
-| EN | blur_15 | unsharp | 0.00 | 0.00 | 0.00 (original) |
-| EN | dark_25_blur_10 | gamma+clahe+unsharp | 0.00 | 0.00 | 0.00 (original) |
-| EN | dark_20_noise_4 | gamma+clahe | 0.00 | 1.00 | 0.00 (original) |
-| EN | dark_30_blur_08_noise_3 | gamma+clahe | 0.12 | 1.00 | 0.12 (original) |
-| FR | dark_35 | gamma+clahe | 0.19 | 0.19 | 0.19 (repaired) |
-| FR | dark_20 | gamma+clahe | 0.19 | 0.14 | 0.19 (original) |
-| FR | dark_12 | gamma+clahe | 0.19 | 0.19 | 0.19 (repaired) |
-| FR | blur_10 | unsharp | 0.19 | 0.19 | 0.19 (repaired) |
-| FR | blur_15 | unsharp | 0.19 | 0.19 | 0.19 (original) |
-| FR | dark_25_blur_10 | gamma+clahe+unsharp | 0.19 | 0.57 | 0.19 (original) |
-| FR | dark_20_noise_4 | gamma+clahe | 0.19 | 1.00 | 0.19 (original) |
-| FR | dark_30_blur_08_noise_3 | gamma+clahe | 0.19 | 1.00 | 0.19 (original) |
+| sign | degradation             | repair applied      | CER before | CER repaired only | CER pipeline    |
+| ---- | ----------------------- | ------------------- | ---------- | ----------------- | --------------- |
+| EN   | dark_35                 | gamma+clahe         | 0.00       | 0.00              | 0.00 (original) |
+| EN   | dark_20                 | gamma+clahe         | 0.00       | 0.00              | 0.00 (original) |
+| EN   | dark_12                 | gamma+clahe         | 0.29       | 0.00              | 0.00 (repaired) |
+| EN   | blur_10                 | unsharp             | 0.00       | 0.00              | 0.00 (original) |
+| EN   | blur_15                 | unsharp             | 0.00       | 0.00              | 0.00 (original) |
+| EN   | dark_25_blur_10         | gamma+clahe+unsharp | 0.00       | 0.00              | 0.00 (original) |
+| EN   | dark_20_noise_4         | gamma+clahe         | 0.00       | 1.00              | 0.00 (original) |
+| EN   | dark_30_blur_08_noise_3 | gamma+clahe         | 0.12       | 1.00              | 0.12 (original) |
+| FR   | dark_35                 | gamma+clahe         | 0.19       | 0.19              | 0.19 (repaired) |
+| FR   | dark_20                 | gamma+clahe         | 0.19       | 0.14              | 0.19 (original) |
+| FR   | dark_12                 | gamma+clahe         | 0.19       | 0.19              | 0.19 (repaired) |
+| FR   | blur_10                 | unsharp             | 0.19       | 0.19              | 0.19 (repaired) |
+| FR   | blur_15                 | unsharp             | 0.19       | 0.19              | 0.19 (original) |
+| FR   | dark_25_blur_10         | gamma+clahe+unsharp | 0.19       | 0.57              | 0.19 (original) |
+| FR   | dark_20_noise_4         | gamma+clahe         | 0.19       | 1.00              | 0.19 (original) |
+| FR   | dark_30_blur_08_noise_3 | gamma+clahe         | 0.19       | 1.00              | 0.19 (original) |
 
 Summary (`docs/services/preprocessing-showcase.json`, re-run after D-078): 16 images, all 16
 compared (blur σ 1.5 on the English sign used to be dropped as unrecoverable; since D-078 blur alone
@@ -160,13 +160,13 @@ pipeline 0.102, 0 worse. (Before D-078: 15 compared, 0.129 / 0.365 / 0.109.) The
 sign. One honest miss: on French `dark_20` the repaired reading was slightly better (0.14) but
 Tesseract was more confident about the original, so the pipeline kept 0.19.
 
-| Case | Spoiled (before) | Repaired | What OCR kept |
-| --- | --- | --- | --- |
-| very dark, EN `dark_12` | — | — | repaired: CER 0.29 → 0.00 |
-| dark ×0.20, EN | ![](img/showcase/sharp_text_en_dark_20_before.jpg) | ![](img/showcase/sharp_text_en_dark_20_after.jpg) | original (both perfect) |
-| dark + noise, EN | ![](img/showcase/sharp_text_en_dark_20_noise_4_before.jpg) | ![](img/showcase/sharp_text_en_dark_20_noise_4_after.jpg) | original: repaired alone reads nothing (noise grain) |
-| dark + blur, FR | ![](img/showcase/sharp_text_fr_dark_25_blur_10_before.jpg) | ![](img/showcase/sharp_text_fr_dark_25_blur_10_after.jpg) | original: repaired alone 0.57 (double reading) |
-| blur σ 1.5, FR | ![](img/showcase/sharp_text_fr_blur_15_before.jpg) | ![](img/showcase/sharp_text_fr_blur_15_after.jpg) | original (same text) |
+| Case                    | Spoiled (before)                                           | Repaired                                                  | What OCR kept                                        |
+| ----------------------- | ---------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
+| very dark, EN `dark_12` | —                                                          | —                                                         | repaired: CER 0.29 → 0.00                            |
+| dark ×0.20, EN          | ![](img/showcase/sharp_text_en_dark_20_before.jpg)         | ![](img/showcase/sharp_text_en_dark_20_after.jpg)         | original (both perfect)                              |
+| dark + noise, EN        | ![](img/showcase/sharp_text_en_dark_20_noise_4_before.jpg) | ![](img/showcase/sharp_text_en_dark_20_noise_4_after.jpg) | original: repaired alone reads nothing (noise grain) |
+| dark + blur, FR         | ![](img/showcase/sharp_text_fr_dark_25_blur_10_before.jpg) | ![](img/showcase/sharp_text_fr_dark_25_blur_10_after.jpg) | original: repaired alone 0.57 (double reading)       |
+| blur σ 1.5, FR          | ![](img/showcase/sharp_text_fr_blur_15_before.jpg)         | ![](img/showcase/sharp_text_fr_blur_15_after.jpg)         | original (same text)                                 |
 
 ### Hazard scores — CLIP zero-shot (P8-T01, D-075)
 
@@ -198,21 +198,22 @@ flowchart LR
 
 ## Thresholds (calibrated on the fixtures — recheck in Phase 9 with real footage)
 
-| Constant | Value | Measured examples |
-| --- | --- | --- |
-| `BLURRY_BELOW` (sharpness) | 100 | sharp scenes 375–2054; blur σ=1 → 44; σ=7 → 1.7 |
-| `DARK_BELOW` (mean gray) | 60 | normal 111–145; dark.jpg 28; very_dark.jpg 3.9 |
-| `LOW_CONTRAST_BELOW` | 25 | normal 40–83; dark.jpg 9.3 |
-| `CLIPPED_ABOVE` | 40 % of pixels | very_dark.jpg 96 % |
-| `DUPLICATE_DISTANCE` (bits of 64) | 8 | duplicate 0; different scenes 28–38 |
-| `HOPELESS_BRIGHTNESS` | 12 | dark 28 (repairable), very_dark 3.9 (hopeless). The old `HOPELESS_SHARPNESS` (20) was removed in D-078: a sharp iPhone frame of a plain door scored 8 |
-| `MIN_TEXT_BLOBS` | 2 | EN sign 4, FR sign 3, flower 1, china 1 (a busy bus photo scores 14: the gate is cheap and errs towards running OCR) |
-| `MIN_WORD_CONFIDENCE` | 50 | |
-| YOLO `MIN_CONFIDENCE` | 0.35 | |
-| `HAZARD_THRESHOLDS["closed_door"]` (P8) | 0.9 | doors head-on 1.00; corridors with doors along the side walls 0.70–0.72 (must stay quiet); other hallways ≤ 0.06 |
-| `HAZARD_THRESHOLDS["stairs"]` (P8) | 0.5 | stairs 0.61–1.00; everything else ≤ 0.02 |
-| `HAZARD_THRESHOLDS["obstacle"]` (P8) | 0.35 | obstacles 0.39–0.83 (bicycles 0.39); hallways 0 (no object in the centre) |
-| `MIN_OBSTACLE_AREA` (P8) | 8 % of the frame | |
+| Constant                                | Value            | Measured examples                                                                                                                                                                  |
+| --------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BLURRY_BELOW` (sharpness)              | 100              | sharp scenes 375–2054; blur σ=1 → 44; σ=7 → 1.7                                                                                                                                    |
+| `DARK_BELOW` (mean gray)                | 60               | normal 111–145; dark.jpg 28; very_dark.jpg 3.9                                                                                                                                     |
+| `LOW_CONTRAST_BELOW`                    | 25               | normal 40–83; dark.jpg 9.3                                                                                                                                                         |
+| `CLIPPED_ABOVE`                         | 40 % of pixels   | very_dark.jpg 96 %                                                                                                                                                                 |
+| `DUPLICATE_DISTANCE` (bits of 64)       | 8                | duplicate 0; different scenes 28–38                                                                                                                                                |
+| `HOPELESS_BRIGHTNESS`                   | 12               | dark 28 (repairable), very_dark 3.9 (hopeless). The old `HOPELESS_SHARPNESS` (20) was removed in D-078: a sharp iPhone frame of a plain door scored 8                              |
+| `MIN_TEXT_BLOBS`                        | 2                | EN sign 4, FR sign 3, china 1 (a busy bus photo scores 14: the gate is cheap and errs towards running OCR). Since D-086 (nested shapes) flower passes the gate, but yields no text |
+| `MIN_BLOB_ASPECT`                       | 1.3              | was 1.5; "12" on a sign is about 1.4 (D-086)                                                                                                                                       |
+| `MIN_WORD_CONFIDENCE`                   | 70               | was 50; real frames: right words 78–96 (one 58), stray marks 50–95, mostly below 70 (D-086)                                                                                        |
+| YOLO `MIN_CONFIDENCE`                   | 0.35             |                                                                                                                                                                                    |
+| `HAZARD_THRESHOLDS["closed_door"]` (P8) | 0.9              | doors head-on 1.00; corridors with doors along the side walls 0.70–0.72 (must stay quiet); other hallways ≤ 0.06                                                                   |
+| `HAZARD_THRESHOLDS["stairs"]` (P8)      | 0.5              | stairs 0.61–1.00; everything else ≤ 0.02                                                                                                                                           |
+| `HAZARD_THRESHOLDS["obstacle"]` (P8)    | 0.35             | obstacles 0.39–0.83 (bicycles 0.39); hallways 0 (no object in the centre)                                                                                                          |
+| `MIN_OBSTACLE_AREA` (P8)                | 8 % of the frame |                                                                                                                                                                                    |
 
 ## Inputs, outputs, config
 
@@ -236,15 +237,15 @@ docker compose exec -T vision python -m app.benchmark --runs 20
 
 Measured with `python -m app.benchmark --runs 20` inside the vision container (4 CPUs, CPU-only torch, Docker Desktop on the M3 Mac, 2026-10-22). Each image is sent with an empty history, after one warm-up call. Cells are **p50 / p95 in milliseconds** (p50 = the typical call; p95 = 19 of 20 calls were faster than this). "-" = the stage did not run.
 
-| image | verdict | quality | enhance | dedupe | ocr | detect | embed | total |
-|---|---|---|---|---|---|---|---|---|
-| sharp_text_en.jpg | kept | 1 / 2 | - | 0 / 0 | 484 / 636 | 108 / 166 | 134 / 188 | 740 / 935 |
-| sharp_text_fr.jpg | kept | 1 / 2 | - | 0 / 0 | 348 / 415 | 106 / 170 | 136 / 193 | 613 / 676 |
-| bus.jpg | kept | 8 / 9 | - | 3 / 4 | 980 / 1167 | 102 / 157 | 130 / 153 | 1217 / 1436 |
-| flower.jpg | kept | 1 / 1 | - | 1 / 1 | 0 / 1 | 87 / 105 | 119 / 134 | 210 / 235 |
-| dark.jpg | kept | 1 / 1 | 4 / 4 | 0 / 0 | 409 / 458 | 95 / 123 | 118 / 141 | 632 / 705 |
-| blurry.jpg | dropped (unrecoverable) | 1 / 1 | - | - | - | - | - | 1 / 1 |
-| very_dark.jpg | dropped (unrecoverable) | 1 / 1 | - | - | - | - | - | 1 / 1 |
+| image             | verdict                 | quality | enhance | dedupe | ocr        | detect    | embed     | total       |
+| ----------------- | ----------------------- | ------- | ------- | ------ | ---------- | --------- | --------- | ----------- |
+| sharp_text_en.jpg | kept                    | 1 / 2   | -       | 0 / 0  | 484 / 636  | 108 / 166 | 134 / 188 | 740 / 935   |
+| sharp_text_fr.jpg | kept                    | 1 / 2   | -       | 0 / 0  | 348 / 415  | 106 / 170 | 136 / 193 | 613 / 676   |
+| bus.jpg           | kept                    | 8 / 9   | -       | 3 / 4  | 980 / 1167 | 102 / 157 | 130 / 153 | 1217 / 1436 |
+| flower.jpg        | kept                    | 1 / 1   | -       | 1 / 1  | 0 / 1      | 87 / 105  | 119 / 134 | 210 / 235   |
+| dark.jpg          | kept                    | 1 / 1   | 4 / 4   | 0 / 0  | 409 / 458  | 95 / 123  | 118 / 141 | 632 / 705   |
+| blurry.jpg        | dropped (unrecoverable) | 1 / 1   | -       | -      | -          | -         | -         | 1 / 1       |
+| very_dark.jpg     | dropped (unrecoverable) | 1 / 1   | -       | -      | -          | -         | -         | 1 / 1       |
 
 What the numbers say:
 

@@ -13,7 +13,9 @@ import pytesseract
 from app.quality import to_measure_gray
 
 LANGUAGES = "eng+fra"
-MIN_WORD_CONFIDENCE = 50  # Tesseract confidence 0-100; weaker words are usually noise
+# Tesseract confidence 0-100. 70, not 50 (P9-T11, D-086): on the real phone frames right words
+# scored 78-96 (one 58) and stray marks 50-95, mostly below 70.
+MIN_WORD_CONFIDENCE = 70
 MIN_TEXT_BLOBS = (
     2  # "letter-line" shapes needed before we try OCR (a gate should err towards running OCR)
 )
@@ -23,7 +25,8 @@ CROP_PADDING = 8  # extra pixels around each line so letters are not cut off
 # A letter-line blob: letters of a word merge into one wide, short rectangle.
 MIN_BLOB_HEIGHT = 10
 MAX_BLOB_HEIGHT = 120
-MIN_BLOB_ASPECT = 1.5  # width / height
+# width / height. 1.3, not 1.5 (P9-T11, D-086): a short word such as "12" on a sign is about 1.4.
+MIN_BLOB_ASPECT = 1.3
 
 
 @dataclass
@@ -37,6 +40,19 @@ class OcrResult:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def contour_depth(hierarchy: np.ndarray, index: int) -> int:
+    """How many shapes enclose this one (0 = outermost).
+
+    hierarchy[0][i][3] is the index of shape i's parent (-1 = none).
+    """
+    depth = 0
+    parent = hierarchy[0][index][3]
+    while parent != -1:
+        depth += 1
+        parent = hierarchy[0][parent][3]
+    return depth
 
 
 def find_text_regions(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
@@ -53,10 +69,17 @@ def find_text_regions(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
     joined = cv2.morphologyEx(
         binary, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (15, 1))
     )
-    contours, _ = cv2.findContours(joined, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # P9-T11 (D-086): a printed sign is text INSIDE the outline of its sheet. "Outermost shapes
+    # only" (RETR_EXTERNAL) returned just the sheet, so the words were never found. RETR_TREE gives
+    # every shape with its depth: even depth = the outer edge of a shape (a sheet, or a word in it),
+    # odd depth = the inner edge of a hole. Holes are skipped: textures (a wall, a flower) are full
+    # of them and would open the gate on pictures without text.
+    contours, hierarchy = cv2.findContours(joined, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
 
     boxes = []
-    for contour in contours:
+    for index, contour in enumerate(contours):
+        if contour_depth(hierarchy, index) % 2 == 1:
+            continue  # the inside edge of a hole, not a shape of its own
         x, y, w, h = cv2.boundingRect(contour)
         if MIN_BLOB_HEIGHT <= h <= MAX_BLOB_HEIGHT and w / h >= MIN_BLOB_ASPECT:
             boxes.append((x, y, w, h))

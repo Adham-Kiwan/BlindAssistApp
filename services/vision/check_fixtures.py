@@ -114,9 +114,12 @@ def section_ocr() -> None:
             result.ran and not missing,
             f"ran={result.ran} text={result.text!r}",
         )
+    # D-086 (P9-T11): on real phone frames the gate opens on most textless views anyway, and it now
+    # looks inside printed signs; what matters is that a picture without text yields no words.
     for name in EXPECTED["ocr"]["no_text"]:
         result = read_text(load(name))
-        check(f"{name} skipped by the text gate", not result.ran)
+        detail = f"ran={result.ran} text={result.text!r}"
+        check(f"{name} yields no text", not result.text.strip(), detail)
 
 
 def section_detect() -> None:
