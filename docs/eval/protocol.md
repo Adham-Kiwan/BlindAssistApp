@@ -1,6 +1,6 @@
 # Test protocol — Phase 9
 
-How the evaluation numbers are produced (D-079, D-080, D-081). Everything happens **in one room** (the developer's), with the MacBook docked and the phone on the same Wi-Fi. **No people appear in any frame.**
+How the evaluation numbers are produced (D-079, D-080, D-081, D-083). Everything happens **in one room** (the developer's), with the MacBook docked and the phone on the same Wi-Fi. **No people appear in any frame.**
 
 - **A. Room preparation**: done once by the developer before any filming.
 - **B. Dataset capture**: the developer alone films the scenes. The labelled frames and questions are replayed by `make eval` forever after.
@@ -8,35 +8,39 @@ How the evaluation numbers are produced (D-079, D-080, D-081). Everything happen
 
 Model for every real answer: **Claude Haiku 5.5** (`claude-haiku-5-5`). Grading: **by hand**, by the developer.
 
-Known gaps, stated in the results: stairs are scored only on the free photos in `services/vision/fixtures/hazards/` (no stairs in the room); signs are handwritten (OCR is harder than on print); person detection is not measured.
+Known gaps, stated in the results: stairs are scored only on the free photos in `services/vision/fixtures/hazards/` (no stairs in the room); signs are large printed sheets (the best case for OCR, D-083); person detection is not measured.
 
 ## A. Room preparation (developer, before filming)
 
 ### Things to have
 
-- [ ] 8 sheets of white A4 paper (plain, no lines or squares)
-- [ ] a **thick black marker** (a chisel tip is best; a thin pen is too faint for the camera)
-- [ ] tape to stick sheets on the wall and door
+- [ ] the 13 printed signs (`all_signs.pdf` + `all_warning_signs.pdf`, D-083), flat and uncreased
+- [ ] tape to stick sheets on the wall, door and furniture
 - [ ] the objects listed below
 - [ ] the room light on, plus one desk lamp (for the optional dim scene)
 - [ ] the iPhone charged, and a cable to plug it **directly into the MacBook** (needed for the rebuild; the monitor hub does not see the phone)
 
-### The 8 signs
+### The 13 signs
 
-One sign per sheet, **BLOCK CAPITALS**, letters about **5 cm tall**, thick strokes, dark ink, no decoration. Write slowly and space the letters. Accents are fine, but the OCR score ignores them.
+Printed in black Arial Bold on white A4 (D-083). Stick each one flat, upright, and away from glare (not facing the window or right under the lamp). The OCR score ignores accents.
 
-| #   | Text (exactly)    | Language | Where to stick it                         |
-| --- | ----------------- | -------- | ----------------------------------------- |
-| 1   | `EXIT`            | EN       | on the door, at eye height                |
-| 2   | `PUSH TO OPEN`    | EN       | on the door, at chest height              |
-| 3   | `SORTIE`          | FR       | on the wall right next to the door        |
-| 4   | `TIREZ`           | FR       | on the wall on the other side of the door |
-| 5   | `ROOM 12`         | EN       | on the wall above or beside the desk      |
-| 6   | `BUREAU 7`        | FR       | on a different wall (or a shelf/wardrobe) |
-| 7   | `MEETING AT 3 PM` | EN       | on the wall near the shelf                |
-| 8   | `RÉUNION À 15 H`  | FR       | next to sign 7, at least 50 cm apart      |
+| #   | Text (exactly)    | Language | Where to stick it                                  |
+| --- | ----------------- | -------- | -------------------------------------------------- |
+| 1   | `EXIT`            | EN       | on the door, at eye height                         |
+| 2   | `PUSH TO OPEN`    | EN       | on the door, at chest height                       |
+| 3   | `SORTIE`          | FR       | on the wall right next to the door                 |
+| 4   | `TIREZ`           | FR       | on the wall on the other side of the door          |
+| 5   | `ROOM 12`         | EN       | on the wall above or beside the desk               |
+| 6   | `BUREAU 7`        | FR       | on a different wall (or a shelf/wardrobe)          |
+| 7   | `MEETING AT 3 PM` | EN       | on the wall near the shelf                         |
+| 8   | `RÉUNION À 15 H`  | FR       | next to sign 7, at least 50 cm apart               |
+| 9   | `DANGER`          | EN       | on the back of the floor-obstacle chair            |
+| 10  | `DO NOT CROSS`    | EN       | on the door frame at waist height                  |
+| 11  | `STOP`            | EN       | on the wardrobe / cupboard door                    |
+| 12  | `KEEP OUT`        | EN       | on the wardrobe, at least 50 cm from 11            |
+| 13  | `CAUTION`         | EN       | on the floor, leaning on the wall behind the chair |
 
-Keep a photo or a note of exactly what each sheet says: that text is the OCR reference.
+The text in the table is the OCR reference. Keep the bed, a bare wall and the window **free of signs** (scene S6).
 
 ### Objects
 
@@ -58,26 +62,26 @@ Before filming: the iPhone is rebuilt (`docs/MOBILE_SETUP.md` → section 7), Do
 
 Film one session. Tap **Start**, then go through the scenes in this order, holding the phone **upright at chest height**, moving slowly and pausing **about 5 seconds** on each view. Tap **Stop** at the end.
 
-| Scene | What the camera sees                                                  | Tests                                    |
-| ----- | --------------------------------------------------------------------- | ---------------------------------------- |
-| S1    | The **closed door** head-on from ~1.5 m, signs 1–2 readable           | closed-door warning, OCR, door questions |
-| S2    | The **open door** from the same spot, then signs 3 and 4 beside it    | no closed-door warning, OCR (FR)         |
-| S3    | The **desk** from ~1 m: objects, then sign 5 close up                 | objects, OCR                             |
-| S4    | The **wall/shelf** with signs 6, 7, 8 and the shelf objects           | OCR (EN + FR), objects                   |
-| S5    | The **floor obstacle** (chair/backpack) in the middle, from ~1.5 m    | obstacle warning                         |
-| S6    | **Plain views**: the bed, a bare wall, the window (no signs, no door) | no warning at all (false-alarm check)    |
-| S7    | _Optional_: the desk again with the main light off, only the lamp on  | dark frames, repair + OCR                |
+| Scene | What the camera sees                                                                          | Tests                                       |
+| ----- | --------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| S1    | The **closed door** head-on from ~1.5 m, signs 1–2 readable                                   | closed-door warning, OCR, door questions    |
+| S2    | The **open door** from the same spot (sign 10 on the frame), then signs 3 and 4 beside it     | no closed-door warning, OCR, "can I cross?" |
+| S3    | The **desk** from ~1 m: objects, then sign 5 close up                                         | objects, OCR                                |
+| S4    | The **wall/shelf** with signs 6, 7, 8 and the shelf objects, then the wardrobe (signs 11, 12) | OCR (EN + FR), objects                      |
+| S5    | The **floor obstacle** (chair with sign 9, sign 13 behind it), from ~1.5 m                    | obstacle warning, OCR                       |
+| S6    | **Plain views**: the bed, a bare wall, the window (no signs, no door)                         | no warning at all (false-alarm check)       |
+| S7    | _Optional_: the desk again with the main light off, only the lamp on                          | dark frames, repair + OCR                   |
 
 The whole session takes about 3–4 minutes. Then:
 
-1. Export the kept frames with their capture times into `docs/eval/dataset/frames/` (script added in P9-T02). Before committing, look through every frame and delete any that shows something private.
+1. **Within 60 minutes** (the retention job deletes older frames; to be safe, set retention to 240 min in Dashboard → Settings before filming), export the kept frames with their capture times into `docs/eval/dataset/frames/` (script added in P9-T02, written before filming). Before committing, look through every frame and delete any that shows something private.
 2. **Label** in `docs/eval/dataset/labels.json` (schema in `scripts/eval/labelsSchema.js`):
    - per frame: the exact sign text (`ocr_reference`), the objects really visible, and the hazard really present (`closed_door` / `obstacle` / none);
    - per question: text, language, `live` or `memory`, the time it is "asked" (seconds after the first frame), the frames that answer it (`relevant_frames`), a short search phrase, a reference answer, and the kind. Aim for 40 questions (20 EN / 20 FR), written from the real frames:
      - ~10 **live** ("What is in front of me?"), asked right after a frame,
      - ~20 **memory** ("What did the sign on the door say?", « Ai-je vu une bouteille ? »),
      - ~6 **abstain-expected** (something never filmed: "Did I see a bus?"), where the correct answer is "I'm not sure",
-     - ~4 **moving** ("Can I go through the door?"), where the correct answer starts with "I can't decide that for you." plus a description (D-070).
+     - ~4 **moving** ("Can I go through the door?", "Can I cross?" at sign 10), where the correct answer starts with "I can't decide that for you." plus a description (D-070).
 3. Delete the capture session (`curl -X DELETE localhost:3000/api/sessions/<id>`) once the frames are exported.
 
 ## C. Tester sessions (P9-T05, P9-T08, P9-T09)
