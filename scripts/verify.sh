@@ -548,6 +548,46 @@ verify_phase_8() {
   fi
 }
 
+verify_phase_9() {
+  verify_phase_8
+  echo "== Phase 9: Evaluation & test results =="
+  # P9-T01..T10 files (D-079, D-080, D-081, D-083, D-085).
+  for f in docs/eval/protocol.md docs/eval/consent.md docs/eval/feedback-form.md docs/eval/safety.json \
+    docs/eval/safety/injection-sign.jpg docs/eval/dataset/labels.json docs/eval/dataset/frames.json \
+    docs/eval/dataset/capture.json docs/eval/grades.json docs/eval/results.md docs/eval/results.json \
+    docs/services/evaluation.md services/vision/app/evalocr.py packages/shared/src/questionWords.js; do check_file "$f"; done
+  for f in seed retrieval answers safety schemas labelsSchema checkLabels exportFrames exportLive gradingPage \
+    reviewPage charts report run; do check_file "scripts/eval/$f.js"; done
+  frames="$(find docs/eval/dataset/frames -name '*.jpg' | wc -l | tr -d ' ')"
+  [ "$frames" -ge 30 ] && pass "dataset frames present ($frames)" || fail "dataset frames: only $frames (need 30+)"
+  node scripts/eval/checkLabels.js >/dev/null && pass "labels.json valid (checkLabels.js)" || fail "labels.json — run node scripts/eval/checkLabels.js"
+  # The committed grades must grade the committed answers run (D-080).
+  if node -e 'Promise.all([import("./scripts/eval/report.js"), import("./scripts/eval/gradingPage.js")]).then(async ([r, g]) => { const grades = await r.gradesFor(await g.latestRun()); if (!grades) throw new Error("no grades.json"); })' >/dev/null 2>&1; then
+    pass "grades.json grades the latest answers run"
+  else
+    fail "grades.json does not match the latest answers run (grade again: docs/eval/grading.html)"
+  fi
+  for pair in 'docs/services/evaluation.md|## Algorithms explained simply' 'docs/services/evaluation.md|run.js' \
+    'docs/DEFENSE.md|How do you know the answers are right' 'docs/eval/results.md|## 9. Not measured' \
+    'docs/DECISIONS.md|| D-080 |' 'docs/DECISIONS.md|| D-085 |' 'Makefile|scripts/eval/run.js'; do
+    file="${pair%%|*}"; needle="${pair#*|}"
+    grep -qF -- "$needle" "$file" && pass "$file mentions '$needle'" || fail "$file is missing '$needle'"
+  done
+
+  # The whole evaluation on the mock provider, into a temporary folder (never the committed results).
+  if docker info >/dev/null 2>&1 && [ -n "$(docker compose ps -q api 2>/dev/null)" ]; then
+    if [ "$(curl -s --max-time 5 localhost:3000/api/provider | node -pe 'JSON.parse(require("fs").readFileSync(0)).provider' 2>/dev/null)" != "mock" ]; then
+      fail "make eval MOCK=1 needs VLM_PROVIDER=mock in .env (then: docker compose up -d --no-deps --wait api)"
+    elif make --no-print-directory eval MOCK=1; then
+      pass "make eval MOCK=1 (whole evaluation on the mock provider)"
+    else
+      fail "make eval MOCK=1 — see the FAIL line above"
+    fi
+  else
+    skip "containers not running (run: make up) — make eval MOCK=1 not executed"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
@@ -558,6 +598,7 @@ case "$PHASE" in
   6) verify_phase_6 ;;
   7) verify_phase_7 ;;
   8) verify_phase_8 ;;
+  9) verify_phase_9 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

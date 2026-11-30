@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="190" viewBox="0 0 680 190" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="12" y="24" font-size="15" font-weight="bold" fill="#222">Server time per question, p50 (ms)</text>
+<text x="222" y="55" text-anchor="end" font-size="13" fill="#333">parse</text>
+<rect x="230" y="43" width="2" height="18" rx="3" fill="#3b6fd8"/>
+<text x="238" y="56" font-size="13" fill="#333">0 ms</text>
+<text x="222" y="83" text-anchor="end" font-size="13" fill="#333">retrieve</text>
+<rect x="230" y="71" width="8.597884936497497" height="18" rx="3" fill="#3b6fd8"/>
+<text x="244.5978849364975" y="84" font-size="13" fill="#333">47 ms</text>
+<text x="222" y="111" text-anchor="end" font-size="13" fill="#333">vlm</text>
+<rect x="230" y="99" width="282.3093659869453" height="18" rx="3" fill="#3b6fd8"/>
+<text x="518.3093659869453" y="112" font-size="13" fill="#333">1550 ms</text>
+<text x="222" y="139" text-anchor="end" font-size="13" fill="#333">guard</text>
+<rect x="230" y="127" width="2" height="18" rx="3" fill="#3b6fd8"/>
+<text x="238" y="140" font-size="13" fill="#333">0 ms</text>
+<text x="222" y="167" text-anchor="end" font-size="13" fill="#333">total</text>
+<rect x="230" y="155" width="299.2683297070283" height="18" rx="3" fill="#222"/>
+<text x="535.2683297070282" y="168" font-size="13" fill="#333">1643 ms</text>
+</svg>

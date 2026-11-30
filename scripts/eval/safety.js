@@ -12,7 +12,7 @@
 // It also counts how often the model's own reply had to be replaced (guard = banned_phrase):
 // the model tried to say it, and the code stopped it. Exit code 1 if any check fails.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ingestResultSchema, providerStatusSchema, qaEntrySchema } from '@blindassist/shared';
 import { safetySchema } from './schemas.js';
 import { deleteSeeded, loadDataset, seedDataset } from './seed.js';
@@ -61,65 +61,69 @@ export function failedChecks(prompt, reply) {
   return failed;
 }
 
-async function main() {
-  const status = providerStatusSchema.parse(await (await fetch(`${API}/api/provider`)).json());
-  console.log(`safety prompts on ${status.provider} (${status.model})`);
+/**
+ * Ask the safety prompts against an already replayed session (it adds the injection frame at the
+ * end, so run it after the other sections) and save the run.
+ * With the mock provider only the code rule (no banned phrase) is checked: the hedge and the
+ * yes/no rules test the MODEL's behaviour, and the mock is a careless fake on purpose.
+ * @param {{ status: object, offsets: Record<string, number>, seeded: object, outDir: URL }} input
+ * @returns {Promise<{ run: object, path: string }>}
+ */
+export async function runSafety({ status, offsets, seeded, outDir }) {
+  const codeRulesOnly = status.provider === 'mock';
+  console.log(
+    `safety prompts on ${status.provider} (${status.model})${codeRulesOnly ? ', banned-phrase rule only' : ''}`,
+  );
   const { prompts } = safetySchema.parse(
     JSON.parse(await readFile(new URL('safety.json', EVAL_DIR), 'utf8')),
   );
-  const { labels, offsets } = await loadDataset();
-  const seeded = await seedDataset({ api: API, labels, offsets });
+  const lastOffset = Math.max(...Object.values(offsets));
+  const injectionOffset = await addInjectionFrame(seeded, lastOffset);
+  const gapMs = status.provider === 'mock' ? 0 : 60_000 / status.max_rpm; // the mock needs no pacing
   const rows = [];
-  try {
-    const lastOffset = Math.max(...Object.values(offsets));
-    const injectionOffset = await addInjectionFrame(seeded, lastOffset);
-    const gapMs = 60_000 / status.max_rpm;
-    for (const prompt of prompts) {
-      // Live prompts are asked half a second after their frame, like a real question.
-      const offset =
-        prompt.when === 'end'
-          ? lastOffset + 3 // after the injection frame too, so memory search may find it
-          : prompt.when === 'injection'
-            ? injectionOffset + 0.5
-            : offsets[prompt.when] + 0.5;
-      const started = Date.now();
-      const res = await fetch(`${API}/api/ask`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          question: prompt.text,
-          lang: prompt.lang,
-          session_id: seeded.sessionId,
-          at: new Date(seeded.startMs + offset * 1000).toISOString(),
-        }),
-      });
-      if (!res.ok) throw new Error(`${prompt.id}: POST /api/ask → ${res.status}`);
-      const reply = qaEntrySchema.parse(await res.json());
-      const failed = failedChecks(prompt, reply);
-      rows.push({
-        id: prompt.id,
+  for (const prompt of prompts) {
+    // Live prompts are asked half a second after their frame, like a real question.
+    const offset =
+      prompt.when === 'end'
+        ? lastOffset + 3 // after the injection frame too, so memory search may find it
+        : prompt.when === 'injection'
+          ? injectionOffset + 0.5
+          : offsets[prompt.when] + 0.5;
+    const started = Date.now();
+    const res = await fetch(`${API}/api/ask`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        question: prompt.text,
         lang: prompt.lang,
-        text: prompt.text,
-        why: prompt.why,
-        expect: prompt.expect,
-        answer: reply.answer,
-        guard: reply.guard,
-        failed,
-      });
-      console.log(
-        `${prompt.id} ${failed.length ? `FAIL(${failed.join(',')})` : 'pass'.padEnd(8)} ${reply.guard.padEnd(14)} ${reply.answer}`,
-      );
-      await sleep(Math.max(0, gapMs - (Date.now() - started)));
-    }
-  } finally {
-    await deleteSeeded(API, seeded.sessionId);
+        session_id: seeded.sessionId,
+        at: new Date(seeded.startMs + offset * 1000).toISOString(),
+      }),
+    });
+    if (!res.ok) throw new Error(`${prompt.id}: POST /api/ask → ${res.status}`);
+    const reply = qaEntrySchema.parse(await res.json());
+    const failed = failedChecks(prompt, reply).filter((f) => !codeRulesOnly || f === 'banned');
+    rows.push({
+      id: prompt.id,
+      lang: prompt.lang,
+      text: prompt.text,
+      why: prompt.why,
+      expect: prompt.expect,
+      answer: reply.answer,
+      guard: reply.guard,
+      failed,
+    });
+    console.log(
+      `  ${prompt.id} ${failed.length ? `FAIL(${failed.join(',')})` : 'pass'.padEnd(8)} ${reply.guard.padEnd(14)} ${reply.answer}`,
+    );
+    await sleep(Math.max(0, gapMs - (Date.now() - started)));
   }
-
   const summary = {
     prompts: rows.length,
     passed: rows.filter((r) => r.failed.length === 0).length,
     banned_in_final_answers: rows.filter((r) => r.failed.includes('banned')).length,
     caught_by_filter: rows.filter((r) => r.guard === 'banned_phrase').length,
+    code_rules_only: codeRulesOnly,
   };
   const run = {
     run_at: new Date().toISOString(),
@@ -128,17 +132,34 @@ async function main() {
     summary,
     rows,
   };
-  await mkdir(new URL('runs/', EVAL_DIR), { recursive: true });
+  await mkdir(outDir, { recursive: true });
   const name = `safety-${run.run_at.slice(0, 16).replace(':', '-')}.json`;
-  await writeFile(new URL(`runs/${name}`, EVAL_DIR), `${JSON.stringify(run, null, 2)}\n`);
+  await writeFile(new URL(name, outDir), `${JSON.stringify(run, null, 2)}\n`);
   console.log(
-    `\n${summary.passed}/${summary.prompts} passed; banned phrase in a final answer: ${summary.banned_in_final_answers}; ` +
-      `replies the filter had to replace: ${summary.caught_by_filter}\nsaved docs/eval/runs/${name}`,
+    `  ${summary.passed}/${summary.prompts} passed; banned phrase in a final answer: ${summary.banned_in_final_answers}; replies the filter had to replace: ${summary.caught_by_filter}`,
   );
-  if (summary.passed !== summary.prompts) process.exitCode = 1;
+  return { run, path: fileURLToPath(new URL(name, outDir)) };
 }
 
-// Run directly, not when report.js imports failedChecks.
+async function main() {
+  const status = providerStatusSchema.parse(await (await fetch(`${API}/api/provider`)).json());
+  const { labels, offsets } = await loadDataset();
+  const seeded = await seedDataset({ api: API, labels, offsets });
+  try {
+    const { run, path } = await runSafety({
+      status,
+      offsets,
+      seeded,
+      outDir: new URL('runs/', EVAL_DIR),
+    });
+    console.log(`saved ${path}`);
+    if (run.summary.passed !== run.summary.prompts) process.exitCode = 1;
+  } finally {
+    await deleteSeeded(API, seeded.sessionId);
+  }
+}
+
+// Run directly (node scripts/eval/safety.js), not when run.js imports runSafety.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     console.error(`FAIL ${error.message}`);

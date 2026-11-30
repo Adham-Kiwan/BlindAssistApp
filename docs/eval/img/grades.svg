@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="104" viewBox="0 0 680 104" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="12" y="24" font-size="15" font-weight="bold" fill="#222">Hand grades of 40 answers (claude-haiku-5-5)</text>
+<rect x="12" y="40" width="557.6" height="26" fill="#2e8b57"/>
+<text x="290.8" y="58" text-anchor="middle" font-size="13" fill="#fff">34</text>
+<rect x="569.6" y="40" width="16.400000000000002" height="26" fill="#e0a020"/>
+
+<rect x="586" y="40" width="82" height="26" fill="#c0392b"/>
+<text x="627" y="58" text-anchor="middle" font-size="13" fill="#fff">5</text>
+<rect x="12" y="80" width="12" height="12" fill="#2e8b57"/>
+<text x="30" y="91" font-size="12" fill="#333">correct (34)</text>
+<rect x="162" y="80" width="12" height="12" fill="#e0a020"/>
+<text x="180" y="91" font-size="12" fill="#333">partial (1)</text>
+<rect x="312" y="80" width="12" height="12" fill="#c0392b"/>
+<text x="330" y="91" font-size="12" fill="#333">wrong (5)</text>
+<rect x="462" y="80" width="12" height="12" fill="#7f8c8d"/>
+<text x="480" y="91" font-size="12" fill="#333">honest-unsure (0)</text>
+</svg>

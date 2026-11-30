@@ -6,3 +6,7 @@ apps/mobile/ios
 apps/mobile/android
 apps/mobile/.expo
 docs/site
+# Written by make eval (scripts/eval/report.js): regenerated, not hand-formatted
+docs/eval/results.md
+docs/eval/results.json
+docs/eval/runs

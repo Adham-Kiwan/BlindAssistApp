@@ -24,5 +24,7 @@ lint:
 verify:
 	./scripts/verify.sh $(PHASE)
 
+# Phase 9 (D-080): regenerate docs/eval/results.md. ASK=1 re-asks the 40 questions (then grade them);
+# MOCK=1 runs everything on the mock provider into a temporary folder (used by make verify PHASE=9).
 eval:
-	@echo "Evaluation scripts are added in Phase 9."
+	node scripts/eval/run.js $(if $(ASK),--ask) $(if $(MOCK),--mock)
