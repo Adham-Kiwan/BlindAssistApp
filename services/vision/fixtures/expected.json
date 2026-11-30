@@ -32,7 +32,8 @@
       "improves": "sharpness"
     },
     "blurry.jpg": {
-      "recoverable": false
+      "recoverable": true,
+      "improves": "sharpness"
     },
     "very_dark.jpg": {
       "recoverable": false

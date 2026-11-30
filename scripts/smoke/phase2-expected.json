@@ -61,7 +61,7 @@
             "file": "blurry.jpg",
             "offset_s": 125,
             "expect": "dropped",
-            "drop_reason": "unrecoverable"
+            "drop_reason": "duplicate"
           },
           {
             "file": "very_dark.jpg",

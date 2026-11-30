@@ -36,9 +36,13 @@ class QualityReport:
 
 
 def to_measure_gray(image_bgr: np.ndarray) -> np.ndarray:
-    """Grayscale copy at MEASURE_WIDTH, so every measurement is resolution-independent."""
+    """Grayscale copy, shrunk to MEASURE_WIDTH when wider, so big photos measure like small ones.
+
+    Never enlarged (D-078): enlarging adds no detail, it only softens the edges, so a sharp 480-px
+    phone frame would score as blurry (the iPhone's door frame: 18.4 native, 7.8 enlarged).
+    """
     height, width = image_bgr.shape[:2]
-    if width != MEASURE_WIDTH:
+    if width > MEASURE_WIDTH:
         scale = MEASURE_WIDTH / width
         image_bgr = cv2.resize(
             image_bgr, (MEASURE_WIDTH, max(1, round(height * scale))), interpolation=cv2.INTER_AREA

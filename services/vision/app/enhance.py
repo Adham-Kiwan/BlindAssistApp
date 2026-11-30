@@ -1,4 +1,4 @@
-"""P1-T03: repair dark or slightly blurry frames, and decide whether a frame is worth repairing.
+"""P1-T03: repair dark or blurry frames, and decide whether a frame is worth repairing.
 
 Also the pre-processing bonus (Phase 8 compares OCR before/after this step).
 """
@@ -10,8 +10,9 @@ import numpy as np
 
 from app.quality import QualityReport, assess_quality
 
-# Below these, the information is simply not in the picture; amplifying it would only make noise.
-HOPELESS_SHARPNESS = 20.0  # variance of Laplacian
+# Below this the frame is almost black: the information is simply not in the picture, and
+# amplifying it would only make noise. Blur alone never drops a frame (D-078): a plain door on a
+# white wall has few edges even in focus, and CLIP / YOLO / the assistant still work on soft frames.
 HOPELESS_BRIGHTNESS = 12.0  # mean gray level
 
 TARGET_BRIGHTNESS = 110.0  # where gamma tries to bring a dark frame
@@ -60,7 +61,7 @@ def sharpen(image_bgr: np.ndarray) -> np.ndarray:
 
 
 def enhance(image_bgr: np.ndarray, quality: QualityReport) -> EnhanceResult:
-    if quality.brightness < HOPELESS_BRIGHTNESS or quality.sharpness < HOPELESS_SHARPNESS:
+    if quality.brightness < HOPELESS_BRIGHTNESS:
         return EnhanceResult(recoverable=False, image=image_bgr, before=quality.to_dict())
 
     result = image_bgr

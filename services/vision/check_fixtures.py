@@ -274,7 +274,12 @@ def section_api() -> None:
     )
 
     status, blurry = post_image("blurry.jpg")
-    check("hopeless blur is dropped as unrecoverable", blurry.get("drop_reason") == "unrecoverable")
+    check("blur alone is kept, labelled blurry (D-078)", blurry.get("keep") is True)
+    status, black = post_image("very_dark.jpg")
+    check(
+        "an almost black frame is dropped as unrecoverable",
+        black.get("drop_reason") == "unrecoverable",
+    )
 
     status, _ = post_image("sharp_text_en.jpg", '["not-a-hash"]')
     check("malformed recent_hashes is rejected (422)", status == 422)
