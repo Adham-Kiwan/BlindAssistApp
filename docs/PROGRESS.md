@@ -26,7 +26,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 
 ## Next up (in order)
 
-1. **P9-T02 — capture and label the dataset** in the developer's room (D-081): first prepare the room (`docs/eval/protocol.md` section A: 8 handwritten signs, objects, private things away), then rebuild the iPhone (profile expired; plug it directly into the MacBook), then film scenes S1–S7 (section B). Then P9-T03…T11 in order (plan: D-079, D-080; T11 = recalibrate the hazard thresholds and check the frame keep rate on real frames, since one bed/wall view scored 0.79 for closed_door against 0.9).
+1. **P9-T02 — capture and label the dataset** in the developer's room (D-081): first prepare the room (`docs/eval/protocol.md` section A: 13 printed signs (D-083), objects, private things away), switch `.env` to Claude Haiku, then film scenes S1–S7 (section B). Then P9-T03…T11 in order (plan: D-079, D-080; T11 = recalibrate the hazard thresholds and check the frame keep rate on real frames, since one bed/wall view scored 0.79 for closed_door against 0.9).
 2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
@@ -40,7 +40,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 - Port clash fixed (D-082): BlindAssist now uses host ports **8100** (vision) and **5190** (dashboard), so `movies_web_app` (8000, 5173) can keep running beside it.
 - [ ] Docker containers sometimes cannot resolve internet names (seen in session 28: vision's Hugging Face check retried 5× before starting, the host was fine). The models are cached, so it still starts, just slower. Restarting Docker Desktop usually fixes it.
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
-- [ ] The app's free provisioning profile **expired 2026-11-30 at 20:09 UTC**. Before P9-T02 (and the tester sessions), rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.
+- [x] iPhone rebuilt 2026-11-30 (expired profile seen for real; renewal with `docs/MOBILE_SETUP.md` → section 7 worked; app installed per `devicectl`). The new profile **expires 2026-12-07 at 21:00 UTC**: rebuild again before any capture, tester session or class demo after that.
 
 ## Notes for the next session
 
