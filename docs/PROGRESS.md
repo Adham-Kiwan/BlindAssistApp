@@ -27,9 +27,8 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 ## Next up (in order)
 
 1. **P9-T03 — retrieval hit@3 / precision@3** (`scripts/eval/retrieval.js`, replaying `docs/eval/dataset/` per D-080). Then P9-T04…T11 in order (T04 OCR CER gives the "before" number for the OCR gate gap, D-084; T11 fixes the gate and recalibrates the hazard thresholds: real capture had a closed_door false alarm on the wardrobe (055) and no warning at the balcony glass door (057–061) or the DANGER chair).
-2. **User: check `docs/eval/dataset/labels.json`** (83 frame labels, 40 questions) — edit any reference answer you disagree with; `node scripts/eval/checkLabels.js` must still PASS.
-3. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
-4. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
+2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
+3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
 ## Blockers / needs user
 
@@ -204,7 +203,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 ## Phase 9 — Evaluation & test results
 
 - [ ] 🟨 P9-T01 Consent note + test protocol (`docs/eval/consent.md`, `protocol.md`, `feedback-form.md`; D-079, D-080) — verified by: the user approves the consent text (deferred to the P9 final test, D-079)
-- [ ] 🟨 P9-T02 Capture and label dataset — session 1451 filmed in the room (162 received, 83 kept, `capture.json`), exported by `scripts/eval/exportFrames.js`, all 83 frames reviewed and kept (no faces), `labels.json` with 83 frame labels + 40 questions (20 EN / 20 FR; 10 live, 4 moving, 20 memory, 6 abstain) — verified by: `node scripts/eval/checkLabels.js` PASS (schema, files on disk, every intent matches `intent.js`); 5 planted faults each FAIL (missing frame, wrong intent ×2, abstain with a frame, deleted file). Final check with the user's label review deferred to the P9 final test (D-079)
+- [ ] 🟨 P9-T02 Capture and label dataset — session 1451 filmed in the room (162 received, 83 kept, `capture.json`), exported by `scripts/eval/exportFrames.js`, all 83 frames reviewed and kept (no faces), `labels.json` with 83 frame labels + 40 questions (20 EN / 20 FR; 10 live, 4 moving, 20 memory, 6 abstain) — verified by: `node scripts/eval/checkLabels.js` PASS (schema, files on disk, every intent matches `intent.js`); 5 planted faults each FAIL (missing frame, wrong intent ×2, abstain with a frame, deleted file). User reviewed all 40 questions and reference answers on `review.html` (2026-11-30): all correct. Re-run of `checkLabels.js` in the P9 final test (D-079)
 - [ ] P9-T03 Retrieval hit-rate / precision@3
 - [ ] P9-T04 OCR character error rate
 - [ ] P9-T05 End-to-end latency p50/p95 with per-stage breakdown
