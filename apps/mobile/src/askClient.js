@@ -120,6 +120,23 @@ export function createAskClient(address) {
       }
     },
 
+    /**
+     * Send the phone's own timings for one answered question (POST /api/qa/:id/timing, P9-T05).
+     * Only for the evaluation: any problem is ignored, the user never hears about it.
+     * @param {number} id  the reply's id  @param {{ to_reply_ms: number, to_speech_ms: number }} timing
+     */
+    async postTiming(id, timing) {
+      try {
+        await fetch(`${base}/api/qa/${id}/timing`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(timing),
+        });
+      } catch {
+        // the Mac went away: the timing is simply missing from the results
+      }
+    },
+
     /** Address of a frame's small picture (GET /api/frames/:id/thumb), for the evidence image. */
     thumbUrl(frameId) {
       return `${base}/api/frames/${frameId}/thumb`;

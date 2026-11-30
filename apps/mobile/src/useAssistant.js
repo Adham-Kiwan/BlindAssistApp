@@ -120,8 +120,11 @@ export function useAssistant({ settings, lang, streaming }) {
     }
   }
 
-  /** Send one question and speak the answer (or the reason there is none). */
-  async function ask(session, question) {
+  /**
+   * Send one question and speak the answer (or the reason there is none).
+   * @param {number} heardAt  Date.now() when the recognizer gave the final text (P9-T05 timing)
+   */
+  async function ask(session, question, heardAt) {
     const client = createAskClient(settings.address);
     enter('thinking');
     cue('sent');
@@ -152,7 +155,14 @@ export function useAssistant({ settings, lang, streaming }) {
       isError: false,
     });
     enter('speaking');
-    await speak(reply.answer, langRef.current);
+    // Phone timing for the evaluation (P9-T05, D-080): final transcript → reply → voice starts.
+    const repliedAt = Date.now();
+    await speak(reply.answer, langRef.current, () => {
+      client.postTiming(reply.id, {
+        to_reply_ms: repliedAt - heardAt,
+        to_speech_ms: Date.now() - heardAt,
+      });
+    });
   }
 
   /** The session loop: listen → (wake word?) → ask → speak → listen … until Stop. */
@@ -183,6 +193,7 @@ export function useAssistant({ settings, lang, streaming }) {
           langRef.current,
           wakeWordOnly ? () => cue('listen') : undefined,
         );
+        const heardAt = Date.now(); // the recognizer has just given its final text (P9-T05)
         if (!current()) break;
 
         // A round that ends almost at once did not really listen (P7 by-ear test: after a sentence
@@ -229,7 +240,7 @@ export function useAssistant({ settings, lang, streaming }) {
           }
           question = match.question;
         }
-        await ask(session, question);
+        await ask(session, question, heardAt);
       } catch (error) {
         console.warn(`session round failed: ${error.message}`);
         failures += 1;

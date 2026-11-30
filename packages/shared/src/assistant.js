@@ -66,6 +66,10 @@ export const askLatencySchema = z.object({
   vlm: z.number(),
   guard: z.number(),
   total: z.number(),
+  // Measured on the phone and added afterwards with POST /api/qa/:id/timing (P9-T05, D-080):
+  // from the recognizer's final transcript to the reply arriving, and to the voice starting.
+  phone_to_reply: z.number().optional(),
+  phone_to_speech: z.number().optional(),
 });
 
 /** Reply of POST /api/ask; also one row of the Q&A history. */
@@ -96,6 +100,12 @@ export const qaListSchema = z.object({ results: z.array(qaEntrySchema) });
 /** Body of POST /api/qa/:id/feedback: thumbs up, thumbs down, or null to clear. */
 export const qaFeedbackSchema = z.strictObject({
   value: z.union([z.literal(1), z.literal(-1), z.null()]),
+});
+
+/** Body of POST /api/qa/:id/timing: the phone's own timings for one question, in ms (P9-T05). */
+export const qaTimingSchema = z.strictObject({
+  to_reply_ms: z.number().int().min(0).max(120000),
+  to_speech_ms: z.number().int().min(0).max(120000),
 });
 
 /** @typedef {z.infer<typeof vlmAnswerSchema>} VlmAnswer */

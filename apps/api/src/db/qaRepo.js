@@ -60,6 +60,24 @@ export async function setFeedback(id, value) {
 }
 
 /**
+ * Add the phone's timings to a question's latency_ms (P9-T05). `||` merges two jsonb objects, so
+ * the server's own stages stay as they are. Returns the updated row, or null if the id is unknown.
+ * @param {number} id
+ * @param {{ to_reply_ms: number, to_speech_ms: number }} timing
+ */
+export async function addPhoneTiming(id, timing) {
+  const result = await pool.query(
+    `UPDATE qa_log
+        SET latency_ms = latency_ms || jsonb_build_object('phone_to_reply', $2::int,
+                                                          'phone_to_speech', $3::int)
+      WHERE id = $1
+  RETURNING ${QA_COLUMNS}`,
+    [id, timing.to_reply_ms, timing.to_speech_ms],
+  );
+  return result.rows[0] ? toQaEntry(result.rows[0]) : null;
+}
+
+/**
  * A qa_log row as the API returns it (qaEntrySchema). pg returns bigint values as strings, so ids
  * are turned into numbers; the column is called `language`, the API field `lang`.
  */

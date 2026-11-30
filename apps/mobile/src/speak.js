@@ -12,9 +12,10 @@ const MAX_SENTENCE_MS = 60000; // never more than this, whatever the length
  * Say a sentence. Resolves when it is finished, stopped or failed, so the caller can go on; it
  * never rejects (a voice problem must not leave the screen stuck on "Speaking").
  * @param {string} text  @param {'en' | 'fr'} lang
+ * @param {() => void} [onStart]  called when the voice really starts (P9-T05 phone timing)
  * @returns {Promise<void>}
  */
-export async function speak(text, lang) {
+export async function speak(text, lang, onStart) {
   await Speech.stop();
   return new Promise((resolve) => {
     let finished = false;
@@ -31,6 +32,7 @@ export async function speak(text, lang) {
       // Speech gets its own iOS audio session instead of sharing the app's with the microphone.
       // Sharing it, iOS often never reported the end of an answer (P7 by-ear test).
       useApplicationAudioSession: false,
+      onStart,
       onDone: finish,
       onStopped: finish,
       onError: finish,
