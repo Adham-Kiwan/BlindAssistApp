@@ -2,9 +2,9 @@
 <rect width="100%" height="100%" fill="#fff"/>
 <text x="12" y="24" font-size="15" font-weight="bold" fill="#222">Sign words read correctly</text>
 <text x="222" y="55" text-anchor="end" font-size="13" fill="#333">as the app reads (with gate)</text>
-<rect x="230" y="43" width="133.2" height="18" rx="3" fill="#3b6fd8"/>
-<text x="369.2" y="56" font-size="13" fill="#333">37 %</text>
+<rect x="230" y="43" width="199.44000000000003" height="18" rx="3" fill="#3b6fd8"/>
+<text x="435.44000000000005" y="56" font-size="13" fill="#333">55 %</text>
 <text x="222" y="83" text-anchor="end" font-size="13" fill="#333">text gate switched off</text>
-<rect x="230" y="71" width="170.28" height="18" rx="3" fill="#8e7cc3"/>
-<text x="406.28" y="84" font-size="13" fill="#333">47 %</text>
+<rect x="230" y="71" width="220.32" height="18" rx="3" fill="#8e7cc3"/>
+<text x="456.32" y="84" font-size="13" fill="#333">61 %</text>
 </svg>

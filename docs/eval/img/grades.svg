@@ -3,16 +3,18 @@
 <text x="12" y="24" font-size="15" font-weight="bold" fill="#222">Hand grades of 40 answers (claude-haiku-5-5)</text>
 <rect x="12" y="40" width="557.6" height="26" fill="#2e8b57"/>
 <text x="290.8" y="58" text-anchor="middle" font-size="13" fill="#fff">34</text>
-<rect x="569.6" y="40" width="16.400000000000002" height="26" fill="#e0a020"/>
+<rect x="569.6" y="40" width="32.800000000000004" height="26" fill="#e0a020"/>
+<text x="586" y="58" text-anchor="middle" font-size="13" fill="#fff">2</text>
+<rect x="602.4" y="40" width="49.199999999999996" height="26" fill="#c0392b"/>
+<text x="627" y="58" text-anchor="middle" font-size="13" fill="#fff">3</text>
+<rect x="651.6" y="40" width="16.400000000000002" height="26" fill="#7f8c8d"/>
 
-<rect x="586" y="40" width="82" height="26" fill="#c0392b"/>
-<text x="627" y="58" text-anchor="middle" font-size="13" fill="#fff">5</text>
 <rect x="12" y="80" width="12" height="12" fill="#2e8b57"/>
 <text x="30" y="91" font-size="12" fill="#333">correct (34)</text>
 <rect x="162" y="80" width="12" height="12" fill="#e0a020"/>
-<text x="180" y="91" font-size="12" fill="#333">partial (1)</text>
+<text x="180" y="91" font-size="12" fill="#333">partial (2)</text>
 <rect x="312" y="80" width="12" height="12" fill="#c0392b"/>
-<text x="330" y="91" font-size="12" fill="#333">wrong (5)</text>
+<text x="330" y="91" font-size="12" fill="#333">wrong (3)</text>
 <rect x="462" y="80" width="12" height="12" fill="#7f8c8d"/>
-<text x="480" y="91" font-size="12" fill="#333">honest-unsure (0)</text>
+<text x="480" y="91" font-size="12" fill="#333">honest-unsure (1)</text>
 </svg>
