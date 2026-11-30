@@ -83,6 +83,9 @@ async function main() {
   );
 
   const { labels, offsets } = await loadOrExplain();
+  // Check the saved grades first (D-080), so stale grades stop the run before anything is paid for.
+  const savedRun = ask || mock ? null : await latestRun();
+  const savedGrades = savedRun ? await gradesFor(savedRun) : null;
   console.log('1/4 OCR and hazard scores on the labelled frames (vision container)…');
   const ocr = await inVision('app.evalocr');
   const hazards = await inVision('app.evalhazards');
@@ -111,8 +114,8 @@ async function main() {
     );
     return;
   }
-  const answerRun = answers ? answers.run : await latestRun();
-  const grades = mock ? null : await gradesFor(answerRun); // throws on stale grades (D-080)
+  const answerRun = answers ? answers.run : savedRun;
+  const grades = savedGrades; // null for a mock run: mock answers are not graded
   const results = await writeReport({
     outDir,
     labels,
