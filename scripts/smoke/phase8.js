@@ -33,7 +33,7 @@ import {
 } from './streamHelpers.js';
 
 const run = promisify(execFile);
-const WEB = process.env.WEB_URL ?? 'http://localhost:5173';
+const WEB = process.env.WEB_URL ?? 'http://localhost:5190';
 
 // guardrails.js reads config.js, which needs DATABASE_URL to exist (it is never used here).
 process.env.DATABASE_URL ??= 'postgres://unused';

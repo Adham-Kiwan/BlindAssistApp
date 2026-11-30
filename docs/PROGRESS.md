@@ -37,7 +37,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 - [ ] **Recruit at least 3 consenting testers** for P9-T09 (about 20 minutes each, `docs/eval/protocol.md` section B).
 - [ ] Keep **Claude Console credit** and its spend limit in place: about $0.04 per full `make eval` (D-079).
 - [ ] **`.env` is now on `VLM_PROVIDER=mock`** (switched for the P8 final test). For real answers on the phone set it back to `claude` (Claude Haiku 5.5, paid, D-068), then `docker compose up -d --no-deps --wait api`. `LAN_IP` in `.env` is 192.168.10.179 (session 29).
-- [ ] **Port 8000 clash:** another project, `movies_web_app` (7 containers), held port 8000; it was stopped with `docker stop` in session 28 (user agreed) so the vision service could start. Start it again yourself when you need it, and stop it before `make up` here.
+- Port clash fixed (D-082): BlindAssist now uses host ports **8100** (vision) and **5190** (dashboard), so `movies_web_app` (8000, 5173) can keep running beside it.
 - [ ] Docker containers sometimes cannot resolve internet names (seen in session 28: vision's Hugging Face check retried 5× before starting, the host was fine). The models are cached, so it still starts, just slower. Restarting Docker Desktop usually fixes it.
 - [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
 - [ ] The app's free provisioning profile **expired 2026-11-30 at 20:09 UTC**. Before P9-T02 (and the tester sessions), rebuild with `docs/MOBILE_SETUP.md` → section 7. This needs the iPhone plugged in and unlocked.

@@ -24,9 +24,9 @@ For live streaming, put the Mac's Wi-Fi address in `.env` (`LAN_IP=$(scripts/lan
 
 | Service       | URL                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------- |
-| Web dashboard | http://localhost:5173                                                                                 |
+| Web dashboard | http://localhost:5190                                                                                 |
 | API health    | http://localhost:3000/health                                                                          |
-| Vision health | http://localhost:8000/health                                                                          |
+| Vision health | http://localhost:8100/health                                                                          |
 | MediaMTX      | http://localhost:8889/live/ (built-in player for the `live` stream; see `docs/services/streaming.md`) |
 
 ## Mobile app (iPhone)

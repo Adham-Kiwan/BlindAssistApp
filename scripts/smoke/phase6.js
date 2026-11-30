@@ -21,7 +21,7 @@ import { findBrowser, openPage } from './browser.js';
 import { openEvents, waitMessage } from './streamHelpers.js';
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
-const WEB = process.env.WEB_URL ?? 'http://localhost:5173';
+const WEB = process.env.WEB_URL ?? 'http://localhost:5190';
 const FIXTURES = new URL('../../services/vision/fixtures/', import.meta.url);
 const FAKE_PORT = 3999;
 const FAKE_URL = `http://host.docker.internal:${FAKE_PORT}`; // the Mac, seen from inside a container

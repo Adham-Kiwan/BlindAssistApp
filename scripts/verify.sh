@@ -45,8 +45,8 @@ verify_phase_0() {
     docker compose config -q && pass "docker compose config valid" || fail "docker compose config invalid"
     if [ -n "$(docker compose ps -q 2>/dev/null)" ]; then
       check_health "api" http://localhost:3000/health
-      check_health "vision" http://localhost:8000/health
-      check_health "web" http://localhost:5173/
+      check_health "vision" http://localhost:8100/health
+      check_health "web" http://localhost:5190/
       # MediaMTX's control API (9997) only answers localhost, so probe the WebRTC HTTP port instead.
       check_http_up "mediamtx" http://localhost:8889/
       docker compose exec -T postgres pg_isready >/dev/null 2>&1 && pass "postgres ready" || fail "postgres not ready"

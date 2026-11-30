@@ -29,7 +29,7 @@ import {
   waitStatus,
 } from './streamHelpers.js';
 
-const WEB = process.env.WEB_URL ?? 'http://localhost:5173';
+const WEB = process.env.WEB_URL ?? 'http://localhost:5190';
 const SCREENSHOT = process.env.SMOKE_SCREENSHOT; // optional path: save a picture of the page
 const run = promisify(execFile);
 

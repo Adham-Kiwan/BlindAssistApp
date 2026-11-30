@@ -26,7 +26,7 @@ Every fixed value in the page, and the file to open to change it.
 
 | What                                 | Value                                                        | Where                                                                    |
 | ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Page address                         | Port 5173                                                    | `apps/web/vite.config.js`                                                |
+| Page address                         | Port 5190 on the Mac (5173 inside the container, D-082)      | `docker-compose.yml`, `apps/web/vite.config.js`                          |
 | Paths forwarded by Vite              | `/api`, `/ws`, `/live/whep`                                  | `apps/web/vite.config.js`                                                |
 | Waits between socket or video tries  | 2, 4, 8, then 10 s; back to 2 s after a success              | `apps/web/src/api/useLiveEvents.js`, `apps/web/src/api/useWhepPlayer.js` |
 | Wait for ICE addresses               | At most 3 s                                                  | `apps/web/src/api/whep.js`                                               |
@@ -281,7 +281,7 @@ sequenceDiagram
 
 ## How to run and check it
 
-- With `make up`, open http://localhost:5173, or `http://<Mac LAN IP>:5173` from another device on the same Wi-Fi (not tested yet, see Known limits).
+- With `make up`, open http://localhost:5190, or `http://<Mac LAN IP>:5190` from another device on the same Wi-Fi (not tested yet, see Known limits).
 - The container holds a copy of the code. After an edit, run `docker compose build web && docker compose up -d --no-deps web`.
 - For fast editing, run `npm run dev -w apps/web` on the Mac. Vite takes the next free port (5174) and reloads the page by itself.
 - `node scripts/smoke/phase5.js` checks the proxy, then drives a real headless Brave or Chrome through `scripts/smoke/browser.js`: tabs, API client errors, the status panel's numbers, timeline rows for uploaded fixtures (arrival, content, order, deletion), the search tab (`scripts/smoke/phase5-search.js`: each mode, both filters, messages, a failed search, a slow older reply, tab changes), the settings tab (`scripts/smoke/phase5-settings.js`: retention, eco mode, delete all), the video playing a test stream and surviving tab changes and an API restart, a test stream turning the page live and offline, and an API restart that holds the page offline while a frame is stored. It restarts the API container twice and recreates it twice. The stream must be offline when it starts, and a run stopped halfway can leave a session whose fixtures then come back as `already_stored`: delete that session and run it again.

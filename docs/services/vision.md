@@ -216,7 +216,7 @@ flowchart LR
 
 ## Inputs, outputs, config
 
-- `POST /analyze` — multipart form: `image` (JPEG/PNG, ≤ 10 MB), optional `recent_hashes` (JSON list of ≤ 20 hex hashes of recently kept frames). Returns `AnalyzeResponse` (see `app/schemas.py`; interactive docs at `http://localhost:8000/docs`): `keep`, `drop_reason` (`unrecoverable` | `duplicate` | null), `phash`, `nearest_distance`, `quality`, `enhancement`, `ocr`, `objects`, `embedding` (512 floats), `timings_ms`.
+- `POST /analyze` — multipart form: `image` (JPEG/PNG, ≤ 10 MB), optional `recent_hashes` (JSON list of ≤ 20 hex hashes of recently kept frames). Returns `AnalyzeResponse` (see `app/schemas.py`; interactive docs at `http://localhost:8100/docs`): `keep`, `drop_reason` (`unrecoverable` | `duplicate` | null), `phash`, `nearest_distance`, `quality`, `enhancement`, `ocr`, `objects`, `embedding` (512 floats), `timings_ms`.
 - `POST /embed-text` — JSON `{ "text": "une fleur" }` → `{ "embedding": [512 floats] }`.
 - `GET /health` — answers once the models are loaded.
 - Model weights are cached in the Docker volume `models` (`/root/.cache`): YOLO ~6 MB, CLIP ~0.9 GB total. The first start downloads them.

@@ -47,7 +47,7 @@ services:
   vision:
     build: ./services/vision
     ports:
-      - '8000:8000'
+      - '8100:8000' # host 8100 (D-082): 8000 is often taken by another project
     volumes:
       - models:/root/.cache # downloaded model weights survive rebuilds
     # Keeps the Mac cool: the heavy ML container cannot take over the machine.
@@ -137,7 +137,7 @@ services:
       API_PROXY_TARGET: http://api:3000 # Vite forwards /api and /ws here (D-054)
       MEDIAMTX_PROXY_TARGET: http://mediamtx:8889 # Vite forwards /live/whep here (D-055)
     ports:
-      - '5173:5173'
+      - '5190:5173' # host 5190 (D-082): 5173 is often taken by another project
     depends_on:
       api:
         condition: service_healthy

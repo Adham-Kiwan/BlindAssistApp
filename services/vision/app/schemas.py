@@ -1,7 +1,7 @@
 """P1-T07: the exact shape of what the vision service returns and accepts.
 
 Pydantic validates data at the boundary (like Zod does on the JS side), and FastAPI turns these
-classes into the API documentation at http://localhost:8000/docs.
+classes into the API documentation at http://localhost:8100/docs.
 """
 
 from pydantic import BaseModel, Field
