@@ -1,0 +1,619 @@
+{
+  "session_id": 1451,
+  "started_at": "2026-11-30T21:21:27.864Z",
+  "frames": [
+    {
+      "file": "001.jpg",
+      "captured_at": "2026-11-30T21:21:27.863Z",
+      "offset_s": 0,
+      "seen_ocr_text": "KT",
+      "seen_objects": []
+    },
+    {
+      "file": "002.jpg",
+      "captured_at": "2026-11-30T21:21:30.105Z",
+      "offset_s": 2.2,
+      "seen_ocr_text": "Ne VES aM an,",
+      "seen_objects": []
+    },
+    {
+      "file": "003.jpg",
+      "captured_at": "2026-11-30T21:21:34.113Z",
+      "offset_s": 6.3,
+      "seen_ocr_text": "ws Cy",
+      "seen_objects": []
+    },
+    {
+      "file": "004.jpg",
+      "captured_at": "2026-11-30T21:21:35.111Z",
+      "offset_s": 7.2,
+      "seen_ocr_text": "+",
+      "seen_objects": []
+    },
+    {
+      "file": "005.jpg",
+      "captured_at": "2026-11-30T21:21:36.109Z",
+      "offset_s": 8.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "006.jpg",
+      "captured_at": "2026-11-30T21:21:37.108Z",
+      "offset_s": 9.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "007.jpg",
+      "captured_at": "2026-11-30T21:21:38.115Z",
+      "offset_s": 10.3,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "008.jpg",
+      "captured_at": "2026-11-30T21:21:45.102Z",
+      "offset_s": 17.2,
+      "seen_ocr_text": "",
+      "seen_objects": [
+        "tv",
+        "refrigerator"
+      ]
+    },
+    {
+      "file": "009.jpg",
+      "captured_at": "2026-11-30T21:21:46.113Z",
+      "offset_s": 18.3,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "010.jpg",
+      "captured_at": "2026-11-30T21:21:51.116Z",
+      "offset_s": 23.3,
+      "seen_ocr_text": "LE",
+      "seen_objects": []
+    },
+    {
+      "file": "011.jpg",
+      "captured_at": "2026-11-30T21:21:52.109Z",
+      "offset_s": 24.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "012.jpg",
+      "captured_at": "2026-11-30T21:21:53.142Z",
+      "offset_s": 25.3,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "013.jpg",
+      "captured_at": "2026-11-30T21:21:55.106Z",
+      "offset_s": 27.2,
+      "seen_ocr_text": "_",
+      "seen_objects": []
+    },
+    {
+      "file": "014.jpg",
+      "captured_at": "2026-11-30T21:21:58.118Z",
+      "offset_s": 30.3,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "015.jpg",
+      "captured_at": "2026-11-30T21:21:59.113Z",
+      "offset_s": 31.3,
+      "seen_ocr_text": "~ —",
+      "seen_objects": []
+    },
+    {
+      "file": "016.jpg",
+      "captured_at": "2026-11-30T21:22:00.104Z",
+      "offset_s": 32.2,
+      "seen_ocr_text": "we",
+      "seen_objects": []
+    },
+    {
+      "file": "017.jpg",
+      "captured_at": "2026-11-30T21:22:01.107Z",
+      "offset_s": 33.2,
+      "seen_ocr_text": "~",
+      "seen_objects": []
+    },
+    {
+      "file": "018.jpg",
+      "captured_at": "2026-11-30T21:22:02.109Z",
+      "offset_s": 34.2,
+      "seen_ocr_text": "~",
+      "seen_objects": [
+        "person"
+      ]
+    },
+    {
+      "file": "019.jpg",
+      "captured_at": "2026-11-30T21:22:03.103Z",
+      "offset_s": 35.2,
+      "seen_ocr_text": "™",
+      "seen_objects": []
+    },
+    {
+      "file": "020.jpg",
+      "captured_at": "2026-11-30T21:22:04.116Z",
+      "offset_s": 36.3,
+      "seen_ocr_text": "",
+      "seen_objects": [
+        "toilet",
+        "bird"
+      ]
+    },
+    {
+      "file": "021.jpg",
+      "captured_at": "2026-11-30T21:22:05.113Z",
+      "offset_s": 37.3,
+      "seen_ocr_text": "-",
+      "seen_objects": []
+    },
+    {
+      "file": "022.jpg",
+      "captured_at": "2026-11-30T21:22:06.111Z",
+      "offset_s": 38.2,
+      "seen_ocr_text": "» 2",
+      "seen_objects": []
+    },
+    {
+      "file": "023.jpg",
+      "captured_at": "2026-11-30T21:22:13.113Z",
+      "offset_s": 45.3,
+      "seen_ocr_text": "À",
+      "seen_objects": []
+    },
+    {
+      "file": "024.jpg",
+      "captured_at": "2026-11-30T21:22:14.109Z",
+      "offset_s": 46.2,
+      "seen_ocr_text": "",
+      "seen_objects": [
+        "person"
+      ]
+    },
+    {
+      "file": "025.jpg",
+      "captured_at": "2026-11-30T21:22:15.108Z",
+      "offset_s": 47.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "026.jpg",
+      "captured_at": "2026-11-30T21:22:16.106Z",
+      "offset_s": 48.2,
+      "seen_ocr_text": "Za @",
+      "seen_objects": []
+    },
+    {
+      "file": "027.jpg",
+      "captured_at": "2026-11-30T21:22:17.107Z",
+      "offset_s": 49.2,
+      "seen_ocr_text": "= i y",
+      "seen_objects": []
+    },
+    {
+      "file": "028.jpg",
+      "captured_at": "2026-11-30T21:22:19.108Z",
+      "offset_s": 51.2,
+      "seen_ocr_text": "de — Ve",
+      "seen_objects": [
+        "scissors"
+      ]
+    },
+    {
+      "file": "029.jpg",
+      "captured_at": "2026-11-30T21:22:25.106Z",
+      "offset_s": 57.2,
+      "seen_ocr_text": "—",
+      "seen_objects": [
+        "suitcase"
+      ]
+    },
+    {
+      "file": "030.jpg",
+      "captured_at": "2026-11-30T21:22:26.108Z",
+      "offset_s": 58.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "031.jpg",
+      "captured_at": "2026-11-30T21:22:27.114Z",
+      "offset_s": 59.3,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "032.jpg",
+      "captured_at": "2026-11-30T21:22:28.132Z",
+      "offset_s": 60.3,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "033.jpg",
+      "captured_at": "2026-11-30T21:22:32.100Z",
+      "offset_s": 64.2,
+      "seen_ocr_text": "",
+      "seen_objects": [
+        "suitcase"
+      ]
+    },
+    {
+      "file": "034.jpg",
+      "captured_at": "2026-11-30T21:22:33.112Z",
+      "offset_s": 65.2,
+      "seen_ocr_text": "> >",
+      "seen_objects": []
+    },
+    {
+      "file": "035.jpg",
+      "captured_at": "2026-11-30T21:22:35.103Z",
+      "offset_s": 67.2,
+      "seen_ocr_text": "Æ ~",
+      "seen_objects": [
+        "bed"
+      ]
+    },
+    {
+      "file": "036.jpg",
+      "captured_at": "2026-11-30T21:22:37.103Z",
+      "offset_s": 69.2,
+      "seen_ocr_text": "_",
+      "seen_objects": [
+        "bed"
+      ]
+    },
+    {
+      "file": "037.jpg",
+      "captured_at": "2026-11-30T21:22:39.112Z",
+      "offset_s": 71.2,
+      "seen_ocr_text": "a TA",
+      "seen_objects": [
+        "bed"
+      ]
+    },
+    {
+      "file": "038.jpg",
+      "captured_at": "2026-11-30T21:22:42.110Z",
+      "offset_s": 74.2,
+      "seen_ocr_text": "€ - L 2 4",
+      "seen_objects": []
+    },
+    {
+      "file": "039.jpg",
+      "captured_at": "2026-11-30T21:22:43.105Z",
+      "offset_s": 75.2,
+      "seen_ocr_text": "| BARS nid",
+      "seen_objects": []
+    },
+    {
+      "file": "040.jpg",
+      "captured_at": "2026-11-30T21:22:45.105Z",
+      "offset_s": 77.2,
+      "seen_ocr_text": "Racer",
+      "seen_objects": [
+        "bed"
+      ]
+    },
+    {
+      "file": "041.jpg",
+      "captured_at": "2026-11-30T21:22:54.105Z",
+      "offset_s": 86.2,
+      "seen_ocr_text": "+",
+      "seen_objects": []
+    },
+    {
+      "file": "042.jpg",
+      "captured_at": "2026-11-30T21:22:55.102Z",
+      "offset_s": 87.2,
+      "seen_ocr_text": "Ren a,",
+      "seen_objects": [
+        "car"
+      ]
+    },
+    {
+      "file": "043.jpg",
+      "captured_at": "2026-11-30T21:22:56.108Z",
+      "offset_s": 88.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "044.jpg",
+      "captured_at": "2026-11-30T21:22:58.103Z",
+      "offset_s": 90.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "045.jpg",
+      "captured_at": "2026-11-30T21:23:03.102Z",
+      "offset_s": 95.2,
+      "seen_ocr_text": "—",
+      "seen_objects": []
+    },
+    {
+      "file": "046.jpg",
+      "captured_at": "2026-11-30T21:23:04.103Z",
+      "offset_s": 96.2,
+      "seen_ocr_text": "— =",
+      "seen_objects": []
+    },
+    {
+      "file": "047.jpg",
+      "captured_at": "2026-11-30T21:23:06.102Z",
+      "offset_s": 98.2,
+      "seen_ocr_text": "CAUTION — r DANGER",
+      "seen_objects": [
+        "microwave"
+      ]
+    },
+    {
+      "file": "048.jpg",
+      "captured_at": "2026-11-30T21:23:08.101Z",
+      "offset_s": 100.2,
+      "seen_ocr_text": "DANGER",
+      "seen_objects": []
+    },
+    {
+      "file": "049.jpg",
+      "captured_at": "2026-11-30T21:23:12.101Z",
+      "offset_s": 104.2,
+      "seen_ocr_text": "DANGER",
+      "seen_objects": []
+    },
+    {
+      "file": "050.jpg",
+      "captured_at": "2026-11-30T21:23:13.108Z",
+      "offset_s": 105.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "051.jpg",
+      "captured_at": "2026-11-30T21:23:14.096Z",
+      "offset_s": 106.2,
+      "seen_ocr_text": "à CAUTION",
+      "seen_objects": []
+    },
+    {
+      "file": "052.jpg",
+      "captured_at": "2026-11-30T21:23:15.105Z",
+      "offset_s": 107.2,
+      "seen_ocr_text": "CAUTION",
+      "seen_objects": []
+    },
+    {
+      "file": "053.jpg",
+      "captured_at": "2026-11-30T21:23:18.105Z",
+      "offset_s": 110.2,
+      "seen_ocr_text": "=",
+      "seen_objects": []
+    },
+    {
+      "file": "054.jpg",
+      "captured_at": "2026-11-30T21:23:19.101Z",
+      "offset_s": 111.2,
+      "seen_ocr_text": "OUT",
+      "seen_objects": []
+    },
+    {
+      "file": "055.jpg",
+      "captured_at": "2026-11-30T21:23:20.103Z",
+      "offset_s": 112.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "056.jpg",
+      "captured_at": "2026-11-30T21:23:24.102Z",
+      "offset_s": 116.2,
+      "seen_ocr_text": "—",
+      "seen_objects": []
+    },
+    {
+      "file": "057.jpg",
+      "captured_at": "2026-11-30T21:23:25.102Z",
+      "offset_s": 117.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "058.jpg",
+      "captured_at": "2026-11-30T21:23:26.098Z",
+      "offset_s": 118.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "059.jpg",
+      "captured_at": "2026-11-30T21:23:27.106Z",
+      "offset_s": 119.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "060.jpg",
+      "captured_at": "2026-11-30T21:23:28.097Z",
+      "offset_s": 120.2,
+      "seen_ocr_text": "wa",
+      "seen_objects": []
+    },
+    {
+      "file": "061.jpg",
+      "captured_at": "2026-11-30T21:23:31.108Z",
+      "offset_s": 123.2,
+      "seen_ocr_text": "",
+      "seen_objects": [
+        "oven"
+      ]
+    },
+    {
+      "file": "062.jpg",
+      "captured_at": "2026-11-30T21:23:32.099Z",
+      "offset_s": 124.2,
+      "seen_ocr_text": "—",
+      "seen_objects": []
+    },
+    {
+      "file": "063.jpg",
+      "captured_at": "2026-11-30T21:23:33.098Z",
+      "offset_s": 125.2,
+      "seen_ocr_text": "CROSS STOP",
+      "seen_objects": []
+    },
+    {
+      "file": "064.jpg",
+      "captured_at": "2026-11-30T21:23:34.099Z",
+      "offset_s": 126.2,
+      "seen_ocr_text": "DO NOT CROSS STOP",
+      "seen_objects": []
+    },
+    {
+      "file": "065.jpg",
+      "captured_at": "2026-11-30T21:23:37.100Z",
+      "offset_s": 129.2,
+      "seen_ocr_text": "CROSS STOP",
+      "seen_objects": []
+    },
+    {
+      "file": "066.jpg",
+      "captured_at": "2026-11-30T21:23:38.096Z",
+      "offset_s": 130.2,
+      "seen_ocr_text": "CROSS STOP",
+      "seen_objects": []
+    },
+    {
+      "file": "067.jpg",
+      "captured_at": "2026-11-30T21:23:39.101Z",
+      "offset_s": 131.2,
+      "seen_ocr_text": "ix 21 2 ata",
+      "seen_objects": []
+    },
+    {
+      "file": "068.jpg",
+      "captured_at": "2026-11-30T21:23:41.100Z",
+      "offset_s": 133.2,
+      "seen_ocr_text": "MEETING PM",
+      "seen_objects": []
+    },
+    {
+      "file": "069.jpg",
+      "captured_at": "2026-11-30T21:23:43.106Z",
+      "offset_s": 135.2,
+      "seen_ocr_text": "MEETING PM AT Lt REUNION",
+      "seen_objects": []
+    },
+    {
+      "file": "070.jpg",
+      "captured_at": "2026-11-30T21:23:44.100Z",
+      "offset_s": 136.2,
+      "seen_ocr_text": "MEETING AT 3 PM REUNION 15H",
+      "seen_objects": []
+    },
+    {
+      "file": "071.jpg",
+      "captured_at": "2026-11-30T21:23:45.096Z",
+      "offset_s": 137.2,
+      "seen_ocr_text": "+ REUNION a",
+      "seen_objects": []
+    },
+    {
+      "file": "072.jpg",
+      "captured_at": "2026-11-30T21:23:49.103Z",
+      "offset_s": 141.2,
+      "seen_ocr_text": "= ION BUREAU 7",
+      "seen_objects": []
+    },
+    {
+      "file": "073.jpg",
+      "captured_at": "2026-11-30T21:23:50.090Z",
+      "offset_s": 142.2,
+      "seen_ocr_text": "| BUREAU",
+      "seen_objects": []
+    },
+    {
+      "file": "074.jpg",
+      "captured_at": "2026-11-30T21:23:53.103Z",
+      "offset_s": 145.2,
+      "seen_ocr_text": "HUREAU",
+      "seen_objects": []
+    },
+    {
+      "file": "075.jpg",
+      "captured_at": "2026-11-30T21:23:54.097Z",
+      "offset_s": 146.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "076.jpg",
+      "captured_at": "2026-11-30T21:23:55.092Z",
+      "offset_s": 147.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "077.jpg",
+      "captured_at": "2026-11-30T21:23:57.104Z",
+      "offset_s": 149.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "078.jpg",
+      "captured_at": "2026-11-30T21:23:58.101Z",
+      "offset_s": 150.2,
+      "seen_ocr_text": "a",
+      "seen_objects": []
+    },
+    {
+      "file": "079.jpg",
+      "captured_at": "2026-11-30T21:24:00.094Z",
+      "offset_s": 152.2,
+      "seen_ocr_text": "SORTIE TIREZ",
+      "seen_objects": []
+    },
+    {
+      "file": "080.jpg",
+      "captured_at": "2026-11-30T21:24:02.101Z",
+      "offset_s": 154.2,
+      "seen_ocr_text": "SORTIE TIREZ",
+      "seen_objects": []
+    },
+    {
+      "file": "081.jpg",
+      "captured_at": "2026-11-30T21:24:03.101Z",
+      "offset_s": 155.2,
+      "seen_ocr_text": ".",
+      "seen_objects": []
+    },
+    {
+      "file": "082.jpg",
+      "captured_at": "2026-11-30T21:24:04.103Z",
+      "offset_s": 156.2,
+      "seen_ocr_text": "",
+      "seen_objects": []
+    },
+    {
+      "file": "083.jpg",
+      "captured_at": "2026-11-30T21:24:05.107Z",
+      "offset_s": 157.2,
+      "seen_ocr_text": "",
+      "seen_objects": [
+        "suitcase"
+      ]
+    }
+  ]
+}

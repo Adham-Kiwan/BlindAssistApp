@@ -1,0 +1,27 @@
+{
+  "session_id": 1451,
+  "filmed": "2026-11-30, developer's room, iPhone 11, Wi-Fi, 1 fps, eco off (D-081, D-083)",
+  "duration_s": 160,
+  "sampler_counts": {
+    "received": 162,
+    "stored": 83,
+    "dropped": 66,
+    "dropped_busy": 13,
+    "already_stored": 0,
+    "errors": 0
+  },
+  "warnings_heard": [
+    {
+      "kind": "closed_door",
+      "file": "006.jpg",
+      "note": "real closed door with EXIT / PUSH TO OPEN"
+    },
+    { "kind": "closed_door", "file": "055.jpg", "note": "wardrobe door with KEEP OUT" },
+    { "kind": "obstacle", "file": "083.jpg", "note": "backpack on the floor" }
+  ],
+  "notes": [
+    "Order filmed: floor, closed door (signs 1-2), door opened onto the hallway, desk, backpack, bed, side table, bare wall, DANGER chair + CAUTION, KEEP OUT, balcony glass door, wardrobe signs (DO NOT CROSS, STOP, MEETING, RÉUNION, BUREAU 7, ROOM 12, SORTIE, TIREZ), backpack.",
+    "Signs were placed on the wardrobe rather than next to the door; DO NOT CROSS is on the wardrobe, not the door frame.",
+    "OCR gate (services/vision/app/ocr.py, MIN_TEXT_BLOBS = 2, blobs at most 120 px tall) skipped OCR on EXIT (009: 0 blobs, letters too big to merge) and ROOM 12 (075-077: 1 blob). Forced OCR reads EXIT 96 and ROOM 96 on those frames. Input for P9-T04 / P9-T11."
+  ]
+}
