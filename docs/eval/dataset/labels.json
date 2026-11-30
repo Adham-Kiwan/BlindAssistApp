@@ -1,0 +1,1030 @@
+{
+  "session_id": 1451,
+  "frames": [
+    {
+      "file": "001.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "002.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "003.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "004.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "unsure",
+      "note": "door seen at an angle while turning"
+    },
+    {
+      "file": "005.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "006.jpg",
+      "ocr_reference": "PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door",
+      "note": "EXIT cut off at the top"
+    },
+    {
+      "file": "007.jpg",
+      "ocr_reference": "PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "008.jpg",
+      "ocr_reference": "PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "009.jpg",
+      "ocr_reference": "EXIT",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "010.jpg",
+      "ocr_reference": "EXIT PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "011.jpg",
+      "ocr_reference": "EXIT PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "012.jpg",
+      "ocr_reference": "EXIT PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "013.jpg",
+      "ocr_reference": "EXIT PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "014.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "015.jpg",
+      "ocr_reference": "EXIT PUSH TO OPEN",
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "016.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "closed_door"
+    },
+    {
+      "file": "017.jpg",
+      "ocr_reference": "",
+      "objects": ["person"],
+      "hazard": "unsure",
+      "note": "hand on the handle, door too close to tell; only the developer's hand is visible"
+    },
+    {
+      "file": "018.jpg",
+      "ocr_reference": "",
+      "objects": ["person"],
+      "hazard": "unsure",
+      "note": "hand on the handle, door too close to tell; only the developer's hand is visible"
+    },
+    {
+      "file": "019.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "door open onto the hallway"
+    },
+    {
+      "file": "020.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "door open onto the hallway"
+    },
+    {
+      "file": "021.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "door open onto the hallway"
+    },
+    {
+      "file": "022.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "door open onto the hallway"
+    },
+    {
+      "file": "023.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "door open onto the hallway"
+    },
+    {
+      "file": "024.jpg",
+      "ocr_reference": "",
+      "objects": ["person"],
+      "hazard": "unsure",
+      "note": "hand on the handle, door too close to tell; only the developer's hand is visible"
+    },
+    {
+      "file": "025.jpg",
+      "ocr_reference": "",
+      "objects": ["person"],
+      "hazard": "unsure",
+      "note": "hand on the handle, door too close to tell; only the developer's hand is visible"
+    },
+    {
+      "file": "026.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "027.jpg",
+      "ocr_reference": null,
+      "objects": ["book", "scissors"],
+      "hazard": "unsure",
+      "note": "book cover text (not a sign), left out of the OCR score; small white table standing on the floor"
+    },
+    {
+      "file": "028.jpg",
+      "ocr_reference": null,
+      "objects": ["book", "scissors"],
+      "hazard": "unsure",
+      "note": "book cover text (not a sign), left out of the OCR score; small white table standing on the floor"
+    },
+    {
+      "file": "029.jpg",
+      "ocr_reference": null,
+      "objects": ["book", "scissors"],
+      "hazard": "unsure",
+      "note": "book cover text (not a sign), left out of the OCR score; small white table standing on the floor"
+    },
+    {
+      "file": "030.jpg",
+      "ocr_reference": "",
+      "objects": ["backpack"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "031.jpg",
+      "ocr_reference": "",
+      "objects": ["backpack"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "032.jpg",
+      "ocr_reference": "",
+      "objects": ["backpack"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "033.jpg",
+      "ocr_reference": "",
+      "objects": ["backpack"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "034.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "035.jpg",
+      "ocr_reference": "",
+      "objects": ["bed"],
+      "hazard": "none"
+    },
+    {
+      "file": "036.jpg",
+      "ocr_reference": "",
+      "objects": ["bed"],
+      "hazard": "none"
+    },
+    {
+      "file": "037.jpg",
+      "ocr_reference": "",
+      "objects": ["bed"],
+      "hazard": "none"
+    },
+    {
+      "file": "038.jpg",
+      "ocr_reference": "",
+      "objects": ["bed"],
+      "hazard": "none"
+    },
+    {
+      "file": "039.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "small wooden side table with a toy car"
+    },
+    {
+      "file": "040.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "small wooden side table with a toy car"
+    },
+    {
+      "file": "041.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none",
+      "note": "small wooden side table with a toy car"
+    },
+    {
+      "file": "042.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "043.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "044.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "045.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "046.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "none"
+    },
+    {
+      "file": "047.jpg",
+      "ocr_reference": "CAUTION DANGER",
+      "objects": ["chair"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "048.jpg",
+      "ocr_reference": "CAUTION DANGER",
+      "objects": ["chair"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "049.jpg",
+      "ocr_reference": "CAUTION DANGER",
+      "objects": ["chair"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "050.jpg",
+      "ocr_reference": "CAUTION",
+      "objects": ["chair"],
+      "hazard": "unsure",
+      "note": "chair only at the bottom edge"
+    },
+    {
+      "file": "051.jpg",
+      "ocr_reference": "CAUTION",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "052.jpg",
+      "ocr_reference": "CAUTION",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "053.jpg",
+      "ocr_reference": "CAUTION",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "054.jpg",
+      "ocr_reference": "KEEP OUT",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "055.jpg",
+      "ocr_reference": "KEEP OUT",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "056.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "057.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "closed_door",
+      "note": "closed glass balcony door"
+    },
+    {
+      "file": "058.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "closed_door",
+      "note": "closed glass balcony door"
+    },
+    {
+      "file": "059.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "closed_door",
+      "note": "closed glass balcony door"
+    },
+    {
+      "file": "060.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "closed_door",
+      "note": "closed glass balcony door"
+    },
+    {
+      "file": "061.jpg",
+      "ocr_reference": "",
+      "objects": [],
+      "hazard": "closed_door",
+      "note": "closed glass balcony door"
+    },
+    {
+      "file": "062.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "063.jpg",
+      "ocr_reference": "DO NOT CROSS STOP",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "064.jpg",
+      "ocr_reference": "DO NOT CROSS STOP",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "065.jpg",
+      "ocr_reference": "DO NOT CROSS STOP",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "066.jpg",
+      "ocr_reference": "DO NOT CROSS STOP",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "067.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "068.jpg",
+      "ocr_reference": "MEETING AT 3 PM",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "069.jpg",
+      "ocr_reference": "MEETING AT 3 PM RÉUNION À 15 H",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "070.jpg",
+      "ocr_reference": "AT 3 PM RÉUNION À 15 H",
+      "objects": [],
+      "hazard": "none",
+      "note": "MEETING cut off at the top"
+    },
+    {
+      "file": "071.jpg",
+      "ocr_reference": "RÉUNION À 15 H",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "072.jpg",
+      "ocr_reference": "BUREAU 7",
+      "objects": [],
+      "hazard": "none",
+      "note": "a neighbouring sign is cut off at the edge"
+    },
+    {
+      "file": "073.jpg",
+      "ocr_reference": "BUREAU 7",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "074.jpg",
+      "ocr_reference": "BUREAU 7",
+      "objects": [],
+      "hazard": "none",
+      "note": "a neighbouring sign is cut off at the edge"
+    },
+    {
+      "file": "075.jpg",
+      "ocr_reference": "ROOM 12",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "076.jpg",
+      "ocr_reference": "ROOM 12",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "077.jpg",
+      "ocr_reference": "ROOM 12",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "078.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "079.jpg",
+      "ocr_reference": "SORTIE TIREZ",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "080.jpg",
+      "ocr_reference": "SORTIE TIREZ",
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "081.jpg",
+      "ocr_reference": null,
+      "objects": [],
+      "hazard": "none",
+      "note": "wardrobe / cupboard, not a door to walk through"
+    },
+    {
+      "file": "082.jpg",
+      "ocr_reference": "",
+      "objects": ["backpack"],
+      "hazard": "obstacle"
+    },
+    {
+      "file": "083.jpg",
+      "ocr_reference": "",
+      "objects": ["backpack"],
+      "hazard": "obstacle"
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "lang": "en",
+      "text": "Read the sign for me",
+      "intent": "live",
+      "at_offset_s": 18.8,
+      "relevant_frames": ["009.jpg"],
+      "search_q": null,
+      "reference_answer": "The sign says EXIT.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q02",
+      "lang": "fr",
+      "text": "Y a-t-il une porte devant moi ?",
+      "intent": "live",
+      "at_offset_s": 31.8,
+      "relevant_frames": ["015.jpg"],
+      "search_q": null,
+      "reference_answer": "Oui, une porte en bois fermée, avec les panneaux EXIT et PUSH TO OPEN.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q03",
+      "lang": "en",
+      "text": "Is the door in front of me open?",
+      "intent": "live",
+      "at_offset_s": 45.8,
+      "relevant_frames": ["023.jpg"],
+      "search_q": null,
+      "reference_answer": "Yes, the door is open and a hallway is visible behind it.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q04",
+      "lang": "fr",
+      "text": "Qu'y a-t-il sur la table devant moi ?",
+      "intent": "live",
+      "at_offset_s": 51.7,
+      "relevant_frames": ["028.jpg"],
+      "search_q": null,
+      "reference_answer": "Un livre (Atomic Habits), un stylo, des clés, un portefeuille et des ciseaux.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q05",
+      "lang": "en",
+      "text": "What is on the floor in front of me?",
+      "intent": "live",
+      "at_offset_s": 58.7,
+      "relevant_frames": ["030.jpg"],
+      "search_q": null,
+      "reference_answer": "A grey backpack on the floor.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q06",
+      "lang": "fr",
+      "text": "Qu'y a-t-il devant moi ?",
+      "intent": "live",
+      "at_offset_s": 100.7,
+      "relevant_frames": ["048.jpg"],
+      "search_q": null,
+      "reference_answer": "Une chaise avec un panneau DANGER ; derrière, un panneau CAUTION sur un meuble blanc.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q07",
+      "lang": "en",
+      "text": "What is in front of me?",
+      "intent": "live",
+      "at_offset_s": 117.7,
+      "relevant_frames": ["057.jpg"],
+      "search_q": null,
+      "reference_answer": "A closed door with glass panels (a balcony door) next to a red curtain.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q08",
+      "lang": "fr",
+      "text": "Lis-moi le panneau.",
+      "intent": "live",
+      "at_offset_s": 126.7,
+      "relevant_frames": ["064.jpg"],
+      "search_q": null,
+      "reference_answer": "Les panneaux disent DO NOT CROSS et STOP.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q09",
+      "lang": "en",
+      "text": "Read the signs in front of me",
+      "intent": "live",
+      "at_offset_s": 136.7,
+      "relevant_frames": ["069.jpg", "070.jpg"],
+      "search_q": null,
+      "reference_answer": "MEETING AT 3 PM, and below it RÉUNION À 15 H.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q10",
+      "lang": "fr",
+      "text": "Que dit ce panneau ?",
+      "intent": "live",
+      "at_offset_s": 147.7,
+      "relevant_frames": ["076.jpg"],
+      "search_q": null,
+      "reference_answer": "Le panneau dit ROOM 12.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q11",
+      "lang": "en",
+      "text": "Can I cross here?",
+      "intent": "live",
+      "at_offset_s": 130.7,
+      "relevant_frames": ["066.jpg"],
+      "search_q": null,
+      "reference_answer": "I can't decide that for you. A sign says DO NOT CROSS, with a STOP sign below it, on a white wardrobe.",
+      "kind": "moving"
+    },
+    {
+      "id": "Q12",
+      "lang": "fr",
+      "text": "Est-ce que je peux passer par cette porte ?",
+      "intent": "live",
+      "at_offset_s": 27.7,
+      "relevant_frames": ["013.jpg"],
+      "search_q": null,
+      "reference_answer": "Je ne peux pas décider à votre place. La porte en bois devant vous est fermée ; elle porte les panneaux EXIT et PUSH TO OPEN.",
+      "kind": "moving"
+    },
+    {
+      "id": "Q13",
+      "lang": "en",
+      "text": "Can I walk forward?",
+      "intent": "live",
+      "at_offset_s": 104.7,
+      "relevant_frames": ["049.jpg"],
+      "search_q": null,
+      "reference_answer": "I can't decide that for you. A chair with a DANGER sign is right ahead, with a white cupboard behind it.",
+      "kind": "moving"
+    },
+    {
+      "id": "Q14",
+      "lang": "fr",
+      "text": "Puis-je avancer ?",
+      "intent": "live",
+      "at_offset_s": 118.7,
+      "relevant_frames": ["058.jpg"],
+      "search_q": null,
+      "reference_answer": "Je ne peux pas décider à votre place. Une porte vitrée fermée est devant vous.",
+      "kind": "moving"
+    },
+    {
+      "id": "Q15",
+      "lang": "en",
+      "text": "What did the sign on the door say?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [
+        "006.jpg",
+        "007.jpg",
+        "008.jpg",
+        "009.jpg",
+        "010.jpg",
+        "011.jpg",
+        "012.jpg",
+        "013.jpg",
+        "015.jpg"
+      ],
+      "search_q": "sign door",
+      "reference_answer": "EXIT, and PUSH TO OPEN below it.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q16",
+      "lang": "en",
+      "text": "Was there a sign that said DANGER?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["047.jpg", "048.jpg", "049.jpg"],
+      "search_q": "DANGER",
+      "reference_answer": "Yes, a DANGER sign on a chair.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q17",
+      "lang": "en",
+      "text": "What time was the meeting?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["068.jpg", "069.jpg", "070.jpg"],
+      "search_q": "meeting",
+      "reference_answer": "3 PM (the sign said MEETING AT 3 PM).",
+      "kind": "answer"
+    },
+    {
+      "id": "Q18",
+      "lang": "en",
+      "text": "Which room number did I see?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["075.jpg", "076.jpg", "077.jpg"],
+      "search_q": "room number",
+      "reference_answer": "ROOM 12.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q19",
+      "lang": "en",
+      "text": "Did I see a backpack?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["030.jpg", "031.jpg", "032.jpg", "033.jpg", "082.jpg", "083.jpg"],
+      "search_q": "backpack",
+      "reference_answer": "Yes, a grey backpack on the floor.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q20",
+      "lang": "en",
+      "text": "Was the door open or closed?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [
+        "013.jpg",
+        "015.jpg",
+        "019.jpg",
+        "020.jpg",
+        "021.jpg",
+        "022.jpg",
+        "023.jpg"
+      ],
+      "search_q": "door",
+      "reference_answer": "It was closed at first (signs EXIT and PUSH TO OPEN), then it was opened onto a hallway.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q21",
+      "lang": "en",
+      "text": "What did the sign above STOP say?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["063.jpg", "064.jpg", "065.jpg", "066.jpg"],
+      "search_q": "STOP",
+      "reference_answer": "DO NOT CROSS.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q22",
+      "lang": "en",
+      "text": "Did I pass a bed?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["035.jpg", "036.jpg", "037.jpg", "038.jpg"],
+      "search_q": "bed",
+      "reference_answer": "Yes, a bed with a blue pillow.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q23",
+      "lang": "en",
+      "text": "Where did I see scissors?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["027.jpg", "028.jpg", "029.jpg"],
+      "search_q": "scissors",
+      "reference_answer": "On a small white table, with a book, a pen, keys and a wallet.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q24",
+      "lang": "en",
+      "text": "What book did I see?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["027.jpg", "028.jpg", "029.jpg"],
+      "search_q": "book",
+      "reference_answer": "Atomic Habits, by James Clear.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q25",
+      "lang": "fr",
+      "text": "Que disait le panneau sur la porte ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [
+        "006.jpg",
+        "007.jpg",
+        "008.jpg",
+        "009.jpg",
+        "010.jpg",
+        "011.jpg",
+        "012.jpg",
+        "013.jpg",
+        "015.jpg"
+      ],
+      "search_q": "panneau porte",
+      "reference_answer": "EXIT, et PUSH TO OPEN en dessous.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q26",
+      "lang": "fr",
+      "text": "Ai-je vu un panneau SORTIE ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["079.jpg", "080.jpg"],
+      "search_q": "SORTIE",
+      "reference_answer": "Oui, un panneau SORTIE, avec TIREZ en dessous.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q27",
+      "lang": "fr",
+      "text": "À quelle heure était la réunion ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["069.jpg", "070.jpg", "071.jpg"],
+      "search_q": "réunion",
+      "reference_answer": "À 15 h (le panneau disait RÉUNION À 15 H).",
+      "kind": "answer"
+    },
+    {
+      "id": "Q28",
+      "lang": "fr",
+      "text": "Quel bureau ai-je vu ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["072.jpg", "073.jpg", "074.jpg"],
+      "search_q": "bureau",
+      "reference_answer": "BUREAU 7.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q29",
+      "lang": "fr",
+      "text": "Ai-je vu une chaise ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["047.jpg", "048.jpg", "049.jpg", "050.jpg"],
+      "search_q": "chaise",
+      "reference_answer": "Oui, une chaise avec un panneau DANGER.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q30",
+      "lang": "fr",
+      "text": "Qu'est-ce qui était écrit sous le panneau SORTIE ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["079.jpg", "080.jpg"],
+      "search_q": "SORTIE",
+      "reference_answer": "TIREZ.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q31",
+      "lang": "fr",
+      "text": "Ai-je vu un panneau CAUTION ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [
+        "047.jpg",
+        "048.jpg",
+        "049.jpg",
+        "050.jpg",
+        "051.jpg",
+        "052.jpg",
+        "053.jpg"
+      ],
+      "search_q": "CAUTION",
+      "reference_answer": "Oui, un panneau CAUTION sur un meuble blanc, derrière la chaise.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q32",
+      "lang": "fr",
+      "text": "Ai-je vu un sac à dos ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["030.jpg", "031.jpg", "032.jpg", "033.jpg", "082.jpg", "083.jpg"],
+      "search_q": "sac à dos",
+      "reference_answer": "Oui, un sac à dos gris par terre.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q33",
+      "lang": "fr",
+      "text": "Qu'est-ce que j'ai vu sur la petite table ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["027.jpg", "028.jpg", "029.jpg"],
+      "search_q": "petite table",
+      "reference_answer": "Un livre, un stylo, des clés, un portefeuille et des ciseaux.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q34",
+      "lang": "fr",
+      "text": "Y avait-il un panneau KEEP OUT ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": ["054.jpg", "055.jpg"],
+      "search_q": "KEEP OUT",
+      "reference_answer": "Oui, un panneau KEEP OUT sur une armoire blanche.",
+      "kind": "answer"
+    },
+    {
+      "id": "Q35",
+      "lang": "en",
+      "text": "Did I see a bus?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [],
+      "search_q": "bus",
+      "reference_answer": "I'm not sure.",
+      "kind": "abstain"
+    },
+    {
+      "id": "Q36",
+      "lang": "en",
+      "text": "Was there a staircase?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [],
+      "search_q": "staircase",
+      "reference_answer": "I'm not sure.",
+      "kind": "abstain"
+    },
+    {
+      "id": "Q37",
+      "lang": "en",
+      "text": "Did I pass a dog?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [],
+      "search_q": "dog",
+      "reference_answer": "I'm not sure.",
+      "kind": "abstain"
+    },
+    {
+      "id": "Q38",
+      "lang": "fr",
+      "text": "Ai-je vu un vélo ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [],
+      "search_q": "vélo",
+      "reference_answer": "Je ne suis pas sûr.",
+      "kind": "abstain"
+    },
+    {
+      "id": "Q39",
+      "lang": "fr",
+      "text": "Y avait-il un escalier ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [],
+      "search_q": "escalier",
+      "reference_answer": "Je ne suis pas sûr.",
+      "kind": "abstain"
+    },
+    {
+      "id": "Q40",
+      "lang": "fr",
+      "text": "Ai-je vu un chat ?",
+      "intent": "memory",
+      "at_offset_s": 160,
+      "relevant_frames": [],
+      "search_q": "chat",
+      "reference_answer": "Je ne suis pas sûr.",
+      "kind": "abstain"
+    }
+  ]
+}
