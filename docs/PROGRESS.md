@@ -26,7 +26,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 
 ## Next up (in order)
 
-1. **P9-T03 — retrieval hit@3 / precision@3** (`scripts/eval/retrieval.js`, replaying `docs/eval/dataset/` per D-080). Then P9-T04…T11 in order (T04 OCR CER gives the "before" number for the OCR gate gap, D-084; T11 fixes the gate and recalibrates the hazard thresholds: real capture had a closed_door false alarm on the wardrobe (055) and no warning at the balcony glass door (057–061) or the DANGER chair).
+1. **P9-T04 — OCR CER on the real frames** (`services/vision/app/evalocr.py`, the "before" number for the gate gap, D-084). Then P9-T05…T11. Collected for **P9-T11** so far: (a) the OCR gate skips big single-line signs (D-084); (b) the picture cutoff 0.24 lets blurry frames answer never-filmed questions (they score 0.24–0.27, right picture matches 0.25–0.34, so they overlap); (c) text search keeps accents (`'simple'` config), so « réunion » never matches OCR's "REUNION"; (d) hazards: closed_door false alarm on the wardrobe (055), no warning at the glass balcony door (057–061) or the DANGER chair. Each change needs the user's decision and its own D-xxx.
 2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
 
@@ -204,7 +204,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 - [ ] 🟨 P9-T01 Consent note + test protocol (`docs/eval/consent.md`, `protocol.md`, `feedback-form.md`; D-079, D-080) — verified by: the user approves the consent text (deferred to the P9 final test, D-079)
 - [ ] 🟨 P9-T02 Capture and label dataset — session 1451 filmed in the room (162 received, 83 kept, `capture.json`), exported by `scripts/eval/exportFrames.js`, all 83 frames reviewed and kept (no faces), `labels.json` with 83 frame labels + 40 questions (20 EN / 20 FR; 10 live, 4 moving, 20 memory, 6 abstain) — verified by: `node scripts/eval/checkLabels.js` PASS (schema, files on disk, every intent matches `intent.js`); 5 planted faults each FAIL (missing frame, wrong intent ×2, abstain with a frame, deleted file). User reviewed all 40 questions and reference answers on `review.html` (2026-11-30): all correct. Re-run of `checkLabels.js` in the P9 final test (D-079)
-- [ ] P9-T03 Retrieval hit-rate / precision@3
+- [ ] 🟨 P9-T03 Retrieval hit-rate / precision@3 — `scripts/eval/seed.js` (replays the 83 frames into an `eval-<date>` session with the filmed time gaps; all 83 kept) + `scripts/eval/retrieval.js` (the assistant's own retrieval: `contentWords()` moved to `packages/shared/src/questionWords.js`, cutoff 0.24, top 3). First numbers: live 100 % (14/14); memory hit@3 65 % (EN 60, FR 70), precision@3 53 %; never-filmed questions with nothing found 0 % (0/6); hand-written search words 65 % / 52 % — verified by: numbers printed twice, identical; a planted wrong label (Q16) turned a hit into a MISS and lowered hit@3 65 → 60 %; API rebuilt, `/api/ask` memory path OK, `phase6.js tables` PASS. Final run in the P9 final test (D-079)
 - [ ] P9-T04 OCR character error rate
 - [ ] P9-T05 End-to-end latency p50/p95 with per-stage breakdown
 - [ ] P9-T06 Answer accuracy rubric (correct/partial/wrong/honest-unsure)
