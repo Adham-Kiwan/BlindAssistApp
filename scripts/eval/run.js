@@ -6,7 +6,7 @@
 //                        must be graded (docs/eval/grading.html) before `make eval` reports them
 //   make eval MOCK=1     everything on the mock provider into a temporary folder (free); used by
 //                        `make verify PHASE=9`, never touches the committed results
-// Steps: check the API and the provider → OCR (vision container) → replay the frames once →
+// Steps: check the API and the provider → OCR + hazard scores (vision container) → replay the frames once →
 // search → (answers) → safety → delete the replay → report.
 import { execFile } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
@@ -25,8 +25,11 @@ const API = process.env.API_URL ?? 'http://localhost:3000';
 const EVAL_DIR = new URL('../../docs/eval/', import.meta.url);
 const run = promisify(execFile);
 
-/** OCR scores from the vision container, with the current code and the dataset mounted read-only. */
-async function measureOcr() {
+/**
+ * Run one evaluation module in a throwaway vision container, with the current code and the dataset
+ * mounted read-only, and read its JSON (app.evalocr: OCR scores; app.evalhazards: hazard scores).
+ */
+async function inVision(module) {
   const { stdout } = await run(
     'docker',
     [
@@ -41,7 +44,7 @@ async function measureOcr() {
       'vision',
       'python',
       '-m',
-      'app.evalocr',
+      module,
       '/eval',
       '--json',
     ],
@@ -80,8 +83,9 @@ async function main() {
   );
 
   const { labels, offsets } = await loadOrExplain();
-  console.log('1/4 OCR on the labelled frames (vision container)…');
-  const ocr = await measureOcr();
+  console.log('1/4 OCR and hazard scores on the labelled frames (vision container)…');
+  const ocr = await inVision('app.evalocr');
+  const hazards = await inVision('app.evalhazards');
 
   console.log('2/4 replaying the 83 frames into a fresh session…');
   const seeded = await seedDataset({ api: API, labels, offsets });
@@ -116,6 +120,7 @@ async function main() {
     grades,
     retrieval,
     ocr,
+    hazards,
     safety,
     mock,
   });

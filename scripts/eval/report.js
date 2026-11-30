@@ -133,6 +133,11 @@ function findings(results) {
       `${frBanned} French answers were replaced by the banned-phrase filter: « sûr » means both "sure" and "safe".`,
     );
   }
+  const door = results.hazards.current.closed_door;
+  const obstacle = results.hazards.current.obstacle;
+  list.push(
+    `Hazards per frame at the current thresholds: closed door ${door.hits}/${door.hazard_frames} hits, ${door.false_alarms} false alarms (CLIP rates closed wardrobe doors like doors, D-090); obstacle ${obstacle.hits}/${obstacle.hazard_frames} hits, ${obstacle.false_alarms} false alarms (YOLO nano misses the chair under a paper sheet and the backpack in some frames).`,
+  );
   if (results.warnings.false_alarms > 0) {
     list.push(
       `${results.warnings.false_alarms} warning(s) during the capture did not match the frame label (false alarm).`,
@@ -262,7 +267,24 @@ function markdown(results) {
     );
   }
   lines.push('');
-  lines.push('## 7. Proactive warnings during the capture');
+  lines.push('## 7. Proactive warnings');
+  lines.push('');
+  lines.push(
+    `Per frame, on the ${results.hazards.frames} frames with a clear label (before the API's 2-of-3 confirmation and cooldown):`,
+  );
+  lines.push('');
+  lines.push('| kind | threshold | hits | false alarms |');
+  lines.push('|---|---|---|---|');
+  for (const [kind, steps] of Object.entries(results.hazards.sweep)) {
+    for (const c of steps) {
+      const now = c.threshold === results.hazards.current[kind].threshold ? ' (current)' : '';
+      lines.push(
+        `| ${kind} | ${c.threshold}${now} | ${c.hits}/${c.hazard_frames} | ${c.false_alarms}/${c.other_frames} |`,
+      );
+    }
+  }
+  lines.push('');
+  lines.push('Heard during the capture:');
   lines.push('');
   for (const w of warnings.heard)
     lines.push(
@@ -300,7 +322,17 @@ function markdown(results) {
  * @param {{ outDir: URL, labels: object, run: object, grades: Map | null, retrieval: object,
  *           ocr: object, safety: object, mock: boolean }} input
  */
-export async function writeReport({ outDir, labels, run, grades, retrieval, ocr, safety, mock }) {
+export async function writeReport({
+  outDir,
+  labels,
+  run,
+  grades,
+  retrieval,
+  ocr,
+  hazards,
+  safety,
+  mock,
+}) {
   const rows = run.answers.map((a) => ({
     ...a,
     grade: grades?.get(a.id)?.grade ?? null,
@@ -326,6 +358,7 @@ export async function writeReport({ outDir, labels, run, grades, retrieval, ocr,
     latency: latencySummary(run),
     resources: await resourceSummary(),
     warnings: await warningSummary(labels),
+    hazards: { current: hazards.current, sweep: hazards.sweep, frames: hazards.frames },
   };
   results.findings = findings(results);
 

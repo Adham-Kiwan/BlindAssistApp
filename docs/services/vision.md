@@ -181,6 +181,12 @@ kind's score is the sum of its sentences' shares. It is **"likely"** when the sc
 picture and covers ≥ 8 % of it. The API decides whether to speak (confirmation, cooldown), see
 `docs/services/streaming.md`.
 
+**Measured on the real capture (P9-T11, D-090, `app/evalhazards.py`).** Closed door at 0.9: 16 of
+17 door frames, and 6 false alarms out of 57, all on white wardrobe doors (0.91–0.97, as high as
+real doors): no threshold separates them, and extra "wardrobe" sentences broke the glass balcony
+door and a stairs photo, so the thresholds stay. Obstacle at 0.35: 3 of 9 frames, 0 false alarms;
+the misses are YOLO nano not finding the chair under a paper sheet or the backpack.
+
 ```mermaid
 flowchart LR
   F[kept frame] --> E[CLIP image vector<br/>already computed]
