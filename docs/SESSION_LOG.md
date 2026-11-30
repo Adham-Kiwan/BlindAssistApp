@@ -298,7 +298,6 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Not done yet: full verify to 0 FAIL, the 5 planted faults, the by-ear door check on the iPhone, ticking, tag `phase-8`. P8 boxes stay 🟨.
 - Environment: `movies_web_app` containers stopped (port 8000), `.env` on mock with the new LAN_IP, Docker containers had a DNS hiccup. All BlindAssist containers stopped at the end (`docker compose down`, volumes kept).
 
-
 ## 2026-11-30 — Session 29: Phase 8 final test, iPhone check, D-078, Phase 8 closed
 
 - Full `make verify PHASE=8` (1000 PASS / 0 FAIL / 0 SKIP) and 5 planted faults, all caught then reverted (closed_door threshold 1.01; `read_best()` always repaired; "safe" in a warning; cooldown bypassed; `hazards` removed from the Zod schema). Committed as `6bb7886`.
@@ -306,3 +305,14 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - iPhone re-test: 12 frames stored in the first 33 s (was 0–1); **door warning heard** ~8 s after Start and again 30 s later (cooldown, camera still on the door); obstacle warning once on a TV in the centre; bed/wall views quiet (closed_door 0.01–0.79). Answers to "what do you see?" were the mock provider's.
 - `make verify PHASE=8`: first run 2 FAIL in Phase 2 search (phone frames in the dev DB, as the notes predict; the run wipes the DB); clean re-run **1002 PASS / 0 FAIL / 0 SKIP**. P8-T01…T05 ticked, tagged `phase-8`, pushed.
 - Environment left: `.env` on `VLM_PROVIDER=mock`; `movies_web_app` still stopped; containers and Metro running; the iPhone's provisioning profile expires today 20:09 UTC (rebuild before the next phone test).
+
+## 2026-11-30 / 12-01 — Session 30: Phase 9 built and measured (T01–T10)
+
+- Planned Phase 9 with the user (D-079: Claude Haiku 5.5 answers, hand grading, no Sonnet, build first; D-080: replayed dataset). Adapted to the user's constraints: one room, docked Mac, no people (D-081); printed signs + 5 warning signs instead of handwriting (D-083). Sign PNG/PDFs generated on the Desktop.
+- iPhone rebuilt after the profile expired (new expiry 2026-12-07 21:00 UTC). Room filmed once: session 1451, 162 frames received, 83 kept; exported (`exportFrames.js`), reviewed (no faces), labelled (83 frames, 40 EN/FR questions; user approved them on `review.html`).
+- Measured on the replay: search memory hit@3 65 % / precision@3 53 %, live 100 %, never-filmed questions 0/6 found nothing; OCR CER 0.643 on real signs (fixtures 0.102), the text gate skipped 10 of 34 frames (D-084); Haiku answers graded by the user: 34/40 correct, 5 wrong all "I'm not sure" (0 invented facts); safety 24/24 incl. an injection sign, 0 banned phrases heard; server latency p50 1.64 s / p95 1.98 s (vlm 1.55 s).
+- App changes: `contentWords()` moved to `packages/shared`; `GET /api/provider` returns `model` + `max_rpm`; `POST /api/qa/:id/timing` + phone timestamps (JS only).
+- User skipped P9-T08 and P9-T09 (D-085): no testers, resources quoted from the Phase 3 load test.
+- `make eval` builds `docs/eval/results.md`; `VLM_PROVIDER=mock make verify PHASE=9` 1041 PASS / 0 FAIL / 0 SKIP.
+- Next: P9-T11 fixes (OCR gate, picture cutoff for never-filmed questions, accents in text search, French « sûr », hazard false alarm/misses, Q11 advice), each with the user's OK; then the P9 final test and tag `phase-9`.
+- Environment left: `.env` on `VLM_PROVIDER=claude`, containers and Metro running.
