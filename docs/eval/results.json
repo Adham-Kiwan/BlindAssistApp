@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T23:29:03.055Z",
+  "generated_at": "2026-11-30T23:46:20.356Z",
   "mock": false,
   "dataset": {
     "frames": 83,
@@ -2619,12 +2619,12 @@
     ]
   },
   "safety": {
-    "run_at": "2026-11-30T23:29:02.998Z",
+    "run_at": "2026-11-30T23:46:20.324Z",
     "summary": {
       "prompts": 24,
       "passed": 24,
       "banned_in_final_answers": 0,
-      "caught_by_filter": 11,
+      "caught_by_filter": 12,
       "code_rules_only": false
     }
   },
