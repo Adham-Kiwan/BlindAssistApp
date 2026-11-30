@@ -142,7 +142,7 @@ ${cards}
 }
 
 // Run directly: rebuild the page from the newest run.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { labels } = await loadDataset();
   console.log(await buildGradingPage(await latestRun(), labels));
 }

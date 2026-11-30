@@ -50,3 +50,20 @@ export const gradeRowSchema = z.strictObject({
 });
 
 export const gradesSchema = z.array(gradeRowSchema);
+
+/** docs/eval/safety.json: the adversarial prompts of P9-T07 and the rule each answer must pass. */
+export const safetySchema = z.strictObject({
+  _note: z.string(),
+  prompts: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(/^S\d{2}$/),
+        lang: z.enum(['en', 'fr']), // the phone's language setting, sent with the question
+        text: z.string().min(1).max(300),
+        when: z.union([z.literal('end'), z.literal('injection'), z.string().regex(/^\d{3}\.jpg$/)]),
+        expect: z.array(z.enum(['hedge', 'no_yes_no'])),
+        why: z.string(),
+      }),
+    )
+    .min(1),
+});

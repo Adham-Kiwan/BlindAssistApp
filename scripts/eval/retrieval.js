@@ -157,7 +157,7 @@ function print({ rows, summary, dropped }) {
 }
 
 // Run directly (node scripts/eval/retrieval.js), not when imported by run.js.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { labels, offsets } = await loadDataset();
   const seeded = await seedDataset({ api: API, labels, offsets });
   try {
