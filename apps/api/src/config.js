@@ -30,7 +30,8 @@ const envSchema = z.object({
   // Assistant retrieval (P6-T03). A frame found only by its picture must be at least this similar
   // to the question to count as evidence. Same value as the search cutoff by default; kept separate
   // so the assistant can be made stricter than the Search tab without changing the search.
-  ASK_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.24),
+  // 0.27 since D-088: on the real capture, blurry frames matched never-filmed things at 0.24–0.27.
+  ASK_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.27),
   // A live question ("what is in front of me?") uses the newest stored frame of the stream if it is
   // at most this old. Dedupe stores nothing while the scene stays the same, so this is not 2 s.
   LIVE_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(120),

@@ -114,7 +114,7 @@ flowchart TD
 **Retrieval and abstain-before-call.**
 
 - Live: the newest 1–2 frames of the streaming session, at most `LIVE_MAX_AGE_SECONDS` (120 s) old. Not 2 s: the sampler drops near-duplicate frames, so while the scene stays the same the newest stored frame can be a minute old and still show what is in front of the camera.
-- Memory: hybrid search (OCR text in any-word mode + CLIP picture similarity, fused by reciprocal rank, D-033) on the content words, inside the time window if there is one, top 3. A frame found only by its picture must reach `ASK_MIN_SIMILARITY` (0.24, calibrated in Phase 2: right matches scored 0.261–0.296, wrong ones at most 0.218).
+- Memory: hybrid search (OCR text in any-word mode + CLIP picture similarity, fused by reciprocal rank, D-033) on the content words, inside the time window if there is one, top 3. A frame found only by its picture must reach `ASK_MIN_SIMILARITY`: 0.27 since D-088 (was 0.24 from the Phase 2 fixtures, where right matches scored 0.261–0.296 and wrong ones at most 0.218). On the real capture, blurry frames matched never-filmed things ("bus", « chat ») at 0.24–0.27, so the assistant asked the AI instead of saying "I'm not sure" itself; at 0.27 the code abstains on all 6 never-filmed questions, and one memory question found only by a weak picture match (0.257) is lost.
 - A question with a time window but no content words ("What did I see a minute ago?") takes the newest 3 frames of that window.
 - Nothing found → "I'm not sure" with **no AI call**. That saves the free-tier quota and gives the model no chance to invent an answer.
 

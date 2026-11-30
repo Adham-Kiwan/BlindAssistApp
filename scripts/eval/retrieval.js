@@ -19,7 +19,7 @@ import { deleteSeeded, loadDataset, seedDataset } from './seed.js';
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
 // The same values as the API's defaults (apps/api/src/config.js, .env.example).
-const ASK_MIN_SIMILARITY = Number(process.env.ASK_MIN_SIMILARITY ?? 0.24);
+const ASK_MIN_SIMILARITY = Number(process.env.ASK_MIN_SIMILARITY ?? 0.27);
 const LIVE_MAX_AGE_SECONDS = Number(process.env.LIVE_MAX_AGE_SECONDS ?? 120);
 const MEMORY_FRAMES = 3;
 const LIVE_FRAMES = 2;
@@ -34,7 +34,7 @@ async function getJson(path) {
  * The frames the assistant would pick for this question, best first, as
  * { file, similarity (picture match, null when found by text only or for live), by (text / semantic) }.
  */
-async function retrieve(question, words, seeded) {
+async function retrieve(question, words, seeded, minSimilarity) {
   const at = new Date(seeded.startMs + question.at_offset_s * 1000);
   const toFound = (results) =>
     results.map((frame) => ({
@@ -58,7 +58,7 @@ async function retrieve(question, words, seeded) {
     session_id: String(seeded.sessionId),
     to: at.toISOString(),
     limit: String(MEMORY_FRAMES),
-    min_similarity: String(ASK_MIN_SIMILARITY),
+    min_similarity: String(minSimilarity),
   });
   return toFound(
     hybridSearchResultSchema.parse(await getJson(`/api/search/hybrid?${query}`)).results,
@@ -76,16 +76,17 @@ function score(question, details) {
 /**
  * @param {Awaited<ReturnType<typeof seedDataset>>} seeded
  * @param {Awaited<ReturnType<typeof loadDataset>>['labels']} labels
+ * @param {number} [minSimilarity]  the picture cutoff; the API's default unless a sweep tries others
  */
-export async function measureRetrieval(seeded, labels) {
+export async function measureRetrieval(seeded, labels, minSimilarity = ASK_MIN_SIMILARITY) {
   const rows = [];
   for (const q of labels.questions) {
     const words = q.intent === 'memory' ? contentWords(q.text).join(' ') : null;
-    const found = await retrieve(q, words, seeded);
+    const found = await retrieve(q, words, seeded, minSimilarity);
     const row = { id: q.id, lang: q.lang, intent: q.intent, kind: q.kind, words, found };
     Object.assign(row, score(q, found));
     if (q.intent === 'memory') {
-      row.ideal_found = await retrieve(q, q.search_q, seeded);
+      row.ideal_found = await retrieve(q, q.search_q, seeded, minSimilarity);
       row.ideal = score(q, row.ideal_found);
     }
     rows.push(row);
