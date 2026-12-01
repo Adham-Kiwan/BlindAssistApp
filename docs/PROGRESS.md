@@ -28,9 +28,9 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 
 ## Next up (in order)
 
-1. **Phase 10 — docs, presentation, demo** (see `docs/PLAN.md`). Phase 9 is closed: `docs/eval/results.md` is the evaluation chapter (D-079…D-091).
-2. Later (not in P8, user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
-3. Before the demo (Phase 10): a French session and a VoiceOver pass on the iPhone (D-072, D-073).
+1. **P10 final test (D-092):** `VLM_PROVIDER=mock make verify PHASE=10` to 0 FAIL / 0 SKIP (iPhone plugged in); P10-T07 clean-clone rehearsal (`git clone` into a scratch folder named like the repo, `make up`, `scripts/demo/preflight.sh --no-phone`, `node scripts/demo/slideshow.js`, the `docs/DEMO.md` questions typed on the dashboard, `make down`); 5 planted faults; open `docs/site/index.html` offline and check the diagrams draw. Then tick P10, tag `phase-10`, push.
+2. Before the demo: a French session and a VoiceOver pass on the iPhone (D-072, D-073), and download the slides as PDF into `docs/presentation/`.
+3. Later (user decision, not in P10): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 
 ## Blockers / needs user
 
@@ -216,11 +216,11 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 10 — Docs, presentation, demo
 
-- [ ] P10-T01 README final
-- [ ] P10-T02 Offline HTML explainers in `docs/site/`
-- [ ] P10-T03 DEFENSE.md complete
-- [ ] P10-T04 Team-Responsibilities page
-- [ ] P10-T05 Presentation
-- [ ] P10-T06 Demo script + fallback plan
-- [ ] P10-T07 Clean-clone `make up` rehearsal
-- [ ] P10-T08 Final cleanup
+- [ ] 🟨 P10-T01 README final — built, commit e445902; verify: P10 final test
+- [ ] 🟨 P10-T02 Offline HTML explainers in `docs/site/` — built (`make site`, D-093); verify: P10 final test
+- [ ] 🟨 P10-T03 DEFENSE.md complete — built; verify: P10 final test
+- [ ] 🟨 P10-T04 Team-Responsibilities page — `docs/TEAM.md`; verify: P10 final test
+- [ ] 🟨 P10-T05 Presentation — claude.ai Slides, 16 slides (link in `docs/DEMO.md`); verify: P10 final test
+- [ ] 🟨 P10-T06 Demo script + fallback plan — `docs/DEMO.md`, `scripts/demo/`; verify: P10 final test
+- [ ] P10-T07 Clean-clone `make up` rehearsal — part of the P10 final test
+- [ ] 🟨 P10-T08 Final cleanup — sweep done, code was clean; verify: P10 final test
