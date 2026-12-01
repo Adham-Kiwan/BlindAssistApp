@@ -119,8 +119,9 @@ export const FIXTURES_DIR = new URL('../../services/vision/fixtures/', import.me
  * (concat). The grey lead-in gives the sampler time to connect (its retry wait can be 10 s, D-042);
  * vision rejects grey frames (no contrast), so they never become stored frames.
  * @param {string[]} fixtures  fixture names without `.jpg`
+ * @param {string} dir  folder of the pictures (the demo slideshow uses the evaluation frames, P10-T06)
  */
-export function slideshowInput(fixtures) {
+export function slideshowInput(fixtures, dir = FIXTURES_DIR) {
   const input = ['-re', '-f', 'lavfi', '-t', '12', '-i', 'color=c=gray:s=640x480:r=15'];
   const filters = ['[0:v]setsar=1[v0]'];
   fixtures.forEach((name, i) => {
@@ -133,7 +134,7 @@ export function slideshowInput(fixtures) {
       '-t',
       '5',
       '-i',
-      `${FIXTURES_DIR}${name}.jpg`,
+      `${dir}${name}.jpg`,
     );
     filters.push(
       `[${i + 1}:v]scale=640:480:force_original_aspect_ratio=decrease,` +
