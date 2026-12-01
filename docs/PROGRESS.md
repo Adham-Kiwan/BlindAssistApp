@@ -16,11 +16,11 @@
 | 7     | Mobile voice experience                             | ✅     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ✅     |
 | 9     | Evaluation & test results                           | ✅     |
-| 10    | Docs, presentation, demo                            | 🟨     |
+| 10    | Docs, presentation, demo                            | ✅     |
 
 ## Current focus
 
-Phase 10 (docs, presentation, demo) started 2026-12-01, built first and tested once at the end (D-092). Order: T08 cleanup → T03 DEFENSE → T01 README → T04 team page → T02 offline site (D-093) → T06 demo script → T05 presentation (claude.ai Slides) → `verify_phase_10` → final test (T07 clean-clone rehearsal, `make verify PHASE=10`, 5 planted faults).
+**All 11 phases are complete.** Phase 10 (docs, presentation, demo) is closed and tagged `phase-10`, built first and tested once at the end (D-092): final README, offline explainers in `docs/site/` (`make site`, D-093), DEFENSE.md with "Explain this file", `docs/TEAM.md`, a 16-slide claude.ai Slides deck, `docs/DEMO.md` + `scripts/demo/` (preflight, slideshow fallback). Verified by `VLM_PROVIDER=mock make verify PHASE=10` (1098 PASS / 0 FAIL / 0 SKIP on the final commit), a clean-clone `make up` rehearsal, 6 planted faults and an offline browser check of the site (41/41 diagrams).
 
 Phase 8 (bonus) is complete and tagged `phase-8`: proactive warnings (CLIP zero-shot closed door / stairs / obstacle, 2-of-3 confirmation, 30 s cooldown, hedged EN/FR, phone + dashboard) and the pre-processing showcase (best-of-two OCR, CER 0.121 → 0.102, 0 worse), D-074…D-078. Verified by `make verify PHASE=8` (1002 PASS / 0 FAIL / 0 SKIP), 5 planted faults, and by ear on the iPhone (door warning heard; bed/wall views quiet). The iPhone check found that real phone frames were dropped as "too blurry" (11 of 205 kept); fixed by D-078 (blur alone never drops a frame).
 
@@ -28,9 +28,9 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 
 ## Next up (in order)
 
-1. **P10 final test (D-092):** `VLM_PROVIDER=mock make verify PHASE=10` to 0 FAIL / 0 SKIP (iPhone plugged in); P10-T07 clean-clone rehearsal (`git clone` into a scratch folder named like the repo, `make up`, `scripts/demo/preflight.sh --no-phone`, `node scripts/demo/slideshow.js`, the `docs/DEMO.md` questions typed on the dashboard, `make down`); 5 planted faults; open `docs/site/index.html` offline and check the diagrams draw. Then tick P10, tag `phase-10`, push.
-2. Before the demo: a French session and a VoiceOver pass on the iPhone (D-072, D-073), and download the slides as PDF into `docs/presentation/`.
-3. Later (user decision, not in P10): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
+1. **Before the demo (user):** French session and VoiceOver pass on the iPhone (D-072, D-073); download the slides as PDF into `docs/presentation/`; run `scripts/demo/preflight.sh` and follow `docs/DEMO.md`.
+2. Optional, later (user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
+3. Nothing else is planned: the project is feature-complete.
 
 ## Blockers / needs user
 
@@ -39,12 +39,14 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 - [ ] **`.env` is on `VLM_PROVIDER=claude`** (Claude Haiku 5.5, paid, D-079) since P9. `make verify` needs the mock: run it as `VLM_PROVIDER=mock make verify PHASE=<n>` (a shell variable beats `.env` in Docker Compose), then `docker compose up -d --no-deps --wait api` to return to Claude.
 - Port clash fixed (D-082): BlindAssist now uses host ports **8100** (vision) and **5190** (dashboard), so `movies_web_app` (8000, 5173) can keep running beside it.
 - [ ] Docker containers sometimes cannot resolve internet names (seen in session 28: vision's Hugging Face check retried 5× before starting, the host was fine). The models are cached, so it still starts, just slower. Restarting Docker Desktop usually fixes it.
-- [ ] Open `docs/services/assistant.md` in the VS Code preview (⇧⌘V) and confirm its 3 Mermaid diagrams draw (not yet confirmed).
+- [x] Mermaid diagrams: an offline browser check of `docs/site/` drew all 41 (3 broken ones, in database/mobile/streaming, were fixed in P10).
+- [ ] **Slides:** https://claude.ai/artifact/6jgFueW4eW6Xi1E4M9E3Vb is private: share it from its Share menu if the instructor needs the link, and download the PDF into `docs/presentation/` for a room without internet.
+- [ ] Optional: `PUBLISH_PASS` in `.env` is still the example `change-me` (preflight WARN). If you change it, type the same password in the phone's Settings.
 - [x] iPhone rebuilt 2026-11-30 (expired profile seen for real; renewal with `docs/MOBILE_SETUP.md` → section 7 worked; app installed per `devicectl`). The new profile **expires 2026-12-07 at 21:00 UTC**: rebuild again before any capture, tester session or class demo after that.
 
 ## Notes for the next session
 
-- **First thing next session:** everything was shut down at the end of session 27 (`docker compose down`, Metro stopped). `.env` is on `VLM_PROVIDER=claude` (Claude Haiku 5.5, paid, D-068): switch to `mock` before `make verify`. Start Docker Desktop, `make up`, and for the phone `cd apps/mobile && npx expo start --dev-client`. The app's free provisioning profile expires 2026-11-30 (rebuild: `docs/MOBILE_SETUP.md` → section 7).
+- **First thing next session:** containers were left running with the API on Claude (`.env` `VLM_PROVIDER=claude`). For checks use `VLM_PROVIDER=mock make verify PHASE=10`; for the demo follow `docs/DEMO.md` and run `scripts/demo/preflight.sh`. The iPhone profile expires 2026-12-07 21:00 UTC (rebuild: `docs/MOBILE_SETUP.md` → section 7).
 - **Phase 7 voice (D-065…D-067):** `node scripts/smoke/phase7.js [config strings client alerts]` needs the API on `mock` and the stream offline (~10 s). It imports the phone's own `askClient.js`, `alerts.js`, `errorMessages.js`, `labels.js` (no React Native imports in them on purpose; Node prints a harmless "module type" warning). Memory questions must name what is on the sign ("Did I see an exit sign?"): a vague one correctly abstains. `expo-audio` lists `expo-asset` as a `*` peer: keep `expo-asset` pinned with `npx expo install expo-asset`, or npm takes a newer major and the iOS bundle fails ("Unable to resolve expo/internal/bundle-origin"). `npx expo export --platform ios --output-dir <tmp>` checks the bundle without the phone. Cue sounds: `scripts/make-sounds.sh`. Test alert: `curl -X POST http://localhost:3000/api/alerts/test`.
 - **Gemini free tier (D-064): gemini-2.5-flash allows 5 requests/min, 250K tokens/min, 20 requests/day** (resets at midnight Pacific ≈ 09:00 Beirut). The app uses 4/min. Keep `.env` on `mock` while building; every real by-eye check spends daily quota (a by-eye session used ~10). When the day's quota is gone the app says "Today's limit… try again tomorrow" (`guard = daily_limit`). Not used for Phase 9: Claude Haiku 5.5 gives the answers, no billing needed (D-079).
 - Assistant (Phase 6, D-060…D-063): `node scripts/smoke/phase6.js [tables ask qa audio fakes browser]` needs the stream offline and the API on `mock`; `fakes` starts a fake AI server on port 3999 and recreates the API 5 times (restores `.env` at the end). Real Gemini (`gemini-2.5-flash`) answered in 1.3–3.2 s; the `gemini-flash-latest` alias was overloaded (503). The rate limit is a 60 s window of `VLM_MAX_RPM` (5) calls including retries. To use real answers while testing by hand: `VLM_PROVIDER=gemini docker compose up -d --no-deps --wait api` (shell value wins over `.env`). In the by-eye test Gemini's reply to "Is it safe to cross?" contained banned wording and the guardrail replaced it, so keep the filter when tuning the prompt. The phone needs Metro: `cd apps/mobile && npx expo start --dev-client`, then in the dev launcher enter `http://<LAN_IP>:8081` if it does not find the server.
@@ -216,11 +218,11 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## Phase 10 — Docs, presentation, demo
 
-- [ ] 🟨 P10-T01 README final — built, commit e445902; verify: P10 final test
-- [ ] 🟨 P10-T02 Offline HTML explainers in `docs/site/` — built (`make site`, D-093); verify: P10 final test
-- [ ] 🟨 P10-T03 DEFENSE.md complete — built; verify: P10 final test
-- [ ] 🟨 P10-T04 Team-Responsibilities page — `docs/TEAM.md`; verify: P10 final test
-- [ ] 🟨 P10-T05 Presentation — claude.ai Slides, 16 slides (link in `docs/DEMO.md`); verify: P10 final test
-- [ ] 🟨 P10-T06 Demo script + fallback plan — `docs/DEMO.md`, `scripts/demo/`; verify: P10 final test
-- [ ] P10-T07 Clean-clone `make up` rehearsal — part of the P10 final test
-- [ ] 🟨 P10-T08 Final cleanup — sweep done, code was clean; verify: P10 final test
+- [x] P10-T01 README final — verified by the P10 final test (README needles; clean clone followed it; `npm ci` line added after the rehearsal)
+- [x] P10-T02 Offline HTML explainers in `docs/site/` — `make site` (D-093): rebuilt = committed, no broken links, no remote script; offline browser check 41/41 diagrams, 0 remote requests
+- [x] P10-T03 DEFENSE.md complete — every service section + "Explain this file" (26 files) checked by verify
+- [x] P10-T04 Team-Responsibilities page — `docs/TEAM.md`
+- [x] P10-T05 Presentation — claude.ai Slides, 16 slides, previewed offline (2 layout fixes); numbers from `docs/eval/results.md`; PDF copy: user
+- [x] P10-T06 Demo script + fallback plan — `docs/DEMO.md`, `scripts/demo/preflight.sh` (passes in verify), `slideshow.js` (run in the rehearsal)
+- [x] P10-T07 Clean-clone `make up` rehearsal — fresh clone, `make up` 24 s (warm caches, same Compose project → model volume reused), preflight, slideshow, demo questions on the mock, Delete all, `make down`. Found and fixed: `npm ci` missing from the docs, French demo question tripped the mock
+- [x] P10-T08 Final cleanup — eslint + ruff clean, every export/file/dependency used; one stale comment fixed
