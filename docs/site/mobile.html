@@ -218,7 +218,7 @@
   participant A as API
   participant V as speak.js (iPhone voice)
   H-&gt;&gt;S: tap Start
-  S-&gt;&gt;A: camera streams; GET /api/stream until a first frame is stored
+  S-&gt;&gt;A: camera streams, then GET /api/stream until a first frame is stored
   S-&gt;&gt;V: &quot;Ready. Say Assistant, then your question.&quot;
   loop until the helper long-presses Stop
     S-&gt;&gt;R: listenOnce(lang) (iOS ends a round after a pause)

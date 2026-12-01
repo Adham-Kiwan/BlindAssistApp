@@ -274,7 +274,7 @@ sequenceDiagram
   participant Z as Zod (textSearchQuerySchema)
   participant DB as searchRepo.js → PostgreSQL
   C->>R: GET /api/search/text?q&session_id&limit
-  R->>Z: parse query (q trimmed, 1–200 chars; 1 ≤ limit ≤ 100)
+  R->>Z: parse query (q trimmed, 1–200 chars, 1 ≤ limit ≤ 100)
   Z-->>R: ok, or ZodError → 400
   R->>DB: session exists? (only if session_id given) → else 404
   R->>DB: framesMatchingText(q, sessionId, limit)

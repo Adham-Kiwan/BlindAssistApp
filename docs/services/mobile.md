@@ -89,7 +89,7 @@ sequenceDiagram
   participant A as API
   participant V as speak.js (iPhone voice)
   H->>S: tap Start
-  S->>A: camera streams; GET /api/stream until a first frame is stored
+  S->>A: camera streams, then GET /api/stream until a first frame is stored
   S->>V: "Ready. Say Assistant, then your question."
   loop until the helper long-presses Stop
     S->>R: listenOnce(lang) (iOS ends a round after a pause)

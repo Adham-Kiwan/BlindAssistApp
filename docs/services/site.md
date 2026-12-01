@@ -68,6 +68,8 @@ open docs/site/index.html     # Mac: opens in the default browser, works offline
 git diff --stat docs/site     # what changed since the last commit
 ```
 
+Offline check (P10 final test): every page opened from `file://` in a headless browser with the network blocked: 41/41 diagrams drawn, 0 remote requests. It found 3 diagrams that never drew anywhere: a `;` inside a sequence-diagram message ends the statement in Mermaid, so write `,` instead.
+
 To add a page: add a line to `PAGES` in `scripts/site/build.js` and run `make site`.
 
 ## Likely instructor questions

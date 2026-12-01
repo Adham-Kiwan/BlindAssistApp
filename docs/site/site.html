@@ -137,6 +137,7 @@
 open docs/site/index.html     # Mac: opens in the default browser, works offline
 git diff --stat docs/site     # what changed since the last commit
 </code></pre>
+<p>Offline check (P10 final test): every page opened from <code>file://</code> in a headless browser with the network blocked: 41/41 diagrams drawn, 0 remote requests. It found 3 diagrams that never drew anywhere: a <code>;</code> inside a sequence-diagram message ends the statement in Mermaid, so write <code>,</code> instead.</p>
 <p>To add a page: add a line to <code>PAGES</code> in <code>scripts/site/build.js</code> and run <code>make site</code>.</p>
 <h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
 <ul>

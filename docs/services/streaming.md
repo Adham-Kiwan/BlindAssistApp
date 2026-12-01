@@ -199,7 +199,7 @@ sequenceDiagram
   I->>H: noteKeptFrame (or noteRepeatedFrame for a duplicate)
   H->>H: window of 3, 2 needed? cooldown? 8 s gap?
   H->>R: sendAlert({kind, message_en, message_fr, frame_id})
-  R-->>P: socket `alert` (phone: cue + vibration + speech; dashboard: Alerts panel)
+  R-->>P: socket `alert` (phone: cue + vibration + speech, dashboard: Alerts panel)
 ```
 
 | File                                             | Job                                                                                                                       | Key idea                                                                                                                                                                                                                                 |
