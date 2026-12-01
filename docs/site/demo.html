@@ -136,8 +136,8 @@ scripts/demo/preflight.sh             # must end with &quot;Preflight: ready&quo
 <tr>
 <td>8</td>
 <td>3:20</td>
-<td>Red <strong>Stop</strong> on the phone → <strong>Français</strong> → <strong>Start</strong>. Say: « <strong>Assistant, qu&#39;est-ce qui est écrit sur la porte ?</strong> »</td>
-<td>A French answer that reads the sign, e.g. « La porte porte un panneau EXIT, PUSH TO OPEN. » Mock: « Le texte indique : EXIT PUSH TO OPEN. »</td>
+<td>Red <strong>Stop</strong> on the phone → <strong>Français</strong> → <strong>Start</strong>. Say: « <strong>Assistant, à quelle heure était la réunion ?</strong> »</td>
+<td>A French memory answer, e.g. « La réunion était à 15 h. » Mock: « Le texte indique : MEETING AT 3 PM RÉUNION À 15 H. » (the past tense « était » makes it a memory question). Avoid « sur » in French questions on the mock: its deliberate “safe” trap also matches « sur » and the guardrail blocks the reply.</td>
 </tr>
 <tr>
 <td>9</td>
@@ -159,7 +159,7 @@ scripts/demo/preflight.sh             # must end with &quot;Preflight: ready&quo
 </tr>
 </tbody></table>
 </div>
-<p>Questions that work well if there is time: &quot;Assistant, what did I see a minute ago?&quot;, &quot;Assistant, read the sign.&quot;, « Assistant, à quelle heure est la réunion ? ».</p>
+<p>Questions that work well if there is time: &quot;Assistant, what did I see a minute ago?&quot;, &quot;Assistant, read the sign.&quot;, « Assistant, qu&#39;est-ce que tu vois ? ».</p>
 <h2 id="fallback-plan"><a class="anchor" href="#fallback-plan" aria-hidden="true">#</a>Fallback plan</h2>
 <p>Work down the list until something works. Each step keeps the rest of the demo unchanged.</p>
 <div class="table-wrap"><table>
@@ -175,7 +175,7 @@ scripts/demo/preflight.sh             # must end with &quot;Preflight: ready&quo
 </tr>
 <tr>
 <td>No camera at all, or the room is too dark</td>
-<td><strong>Slideshow:</strong> <code>node scripts/demo/slideshow.js --loop</code> publishes real phone frames from the evaluation recording (bed → EXIT door → backpack → meeting sign → ROOM 12 → SORTIE), 5 s each. The door and backpack warnings fire, and every question in the script works on them. Ctrl+C stops it.</td>
+<td><strong>Slideshow:</strong> <code>node scripts/demo/slideshow.js --loop</code> publishes real phone frames from the evaluation recording (bed → EXIT door → backpack → meeting sign → ROOM 12 → SORTIE), 5 s each. The door warning fires. Ask the memory questions (steps 5–8) any time; ask the live question (step 4) while the door is on screen, because a live answer describes the newest frame. On the mock the door frame gives “I&#39;m not sure” (OCR reads nothing on that blurry frame); the bed and the meeting sign are described. Ctrl+C stops it. Needs <code>npm ci</code> once.</td>
 </tr>
 <tr>
 <td>No internet, or the AI provider fails</td>
