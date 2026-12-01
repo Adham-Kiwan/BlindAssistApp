@@ -1,4 +1,4 @@
-.PHONY: up down logs ps verify lint eval env
+.PHONY: up down logs ps verify lint eval env site
 
 PHASE ?= 0
 
@@ -28,3 +28,7 @@ verify:
 # MOCK=1 runs everything on the mock provider into a temporary folder (used by make verify PHASE=9).
 eval:
 	node scripts/eval/run.js $(if $(ASK),--ask) $(if $(MOCK),--mock)
+
+# Phase 10 (D-093): rebuild the offline HTML explainers in docs/site/ from the Markdown docs.
+site:
+	node scripts/site/build.js

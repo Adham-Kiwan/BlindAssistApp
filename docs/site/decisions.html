@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions log · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/DECISIONS.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html" aria-current="page">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="decisions-log"><a class="anchor" href="#decisions-log" aria-hidden="true">#</a>Decisions log</h1>
+<p>Do not re-debate these. To change one: add a new entry that supersedes it (keep the old one, mark it &quot;superseded by D-xxx&quot;) and tell the user.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Date</th>
+<th>Decision</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>D-001</td>
+<td>2026-10-22</td>
+<td>Live video uses <strong>WebRTC only</strong>: phone → WHIP → <strong>MediaMTX</strong> (Docker); dashboard plays via WHEP; API samples frames from MediaMTX RTSP with ffmpeg. No WebSocket-frame path.</td>
+<td>User requirement; brief lists WebRTC; MediaMTX gives WebRTC ingest/playback with no custom signaling.</td>
+</tr>
+<tr>
+<td>D-002</td>
+<td>2026-10-22</td>
+<td><strong>JavaScript (ES modules), no TypeScript</strong> for API, web, mobile, shared. JSDoc for types, Zod for runtime validation.</td>
+<td>User requirement.</td>
+</tr>
+<tr>
+<td>D-003</td>
+<td>2026-10-22</td>
+<td><strong>No unit-test suites.</strong> Verification = <code>make verify</code> scripted smoke checks + fixtures with expected results + manual end-to-end loop + Phase 9 evaluation.</td>
+<td>User requirement.</td>
+</tr>
+<tr>
+<td>D-004</td>
+<td>2026-10-22</td>
+<td>Mobile = <strong>Expo dev build</strong> (not Expo Go) + React Native (JS) with <code>react-native-webrtc</code>, built locally with Xcode from the terminal; iPhone 11, free Apple ID (7-day certificate). Mobile is outside Docker and outside root npm workspaces.</td>
+<td>Expo Go cannot run WebRTC; EAS device builds need a paid Apple account.</td>
+</tr>
+<tr>
+<td>D-005</td>
+<td>2026-10-22</td>
+<td>Backend = <strong>Express</strong>; heavy vision work in a separate <strong>Python FastAPI</strong> service (OpenCV, Tesseract eng+fra, YOLO nano, multilingual CLIP).</td>
+<td>ML ecosystem is Python; Express stays the main backend. User OK&#39;d Python.</td>
+</tr>
+<tr>
+<td>D-006</td>
+<td>2026-10-22</td>
+<td>Database = <strong>PostgreSQL + pgvector</strong>, plain SQL migrations + <code>pg</code>. Frame files on a Docker volume.</td>
+<td>One DB handles time, full-text and vector search; explainable without an ORM.</td>
+</tr>
+<tr>
+<td>D-007</td>
+<td>2026-10-22</td>
+<td>Languages: <strong>English + French only.</strong></td>
+<td>User decision.</td>
+</tr>
+<tr>
+<td>D-008</td>
+<td>2026-10-22</td>
+<td>STT <strong>on-device on iPhone</strong> (<code>expo-speech-recognition</code>, en-US/fr-FR), fallback = Gemini audio transcription. <strong>No local Whisper by default.</strong> TTS = <code>expo-speech</code>.</td>
+<td>Keeps the 16 GB M3 Mac cool; free.</td>
+</tr>
+<tr>
+<td>D-009</td>
+<td>2026-10-22</td>
+<td>AI answers via a <strong><code>VlmProvider</code> interface</strong>; default <strong>Gemini Flash free tier</strong>; also Claude Haiku 5.5 (<code>claude-haiku-5-5</code>), OpenAI-compatible endpoint (Ollama/vLLM), and a deterministic <strong>mock</strong>. Selected by <code>.env</code>. This Claude chat cannot be the runtime brain (separate API key needed).</td>
+<td>Free by default, swappable, testable.</td>
+</tr>
+<tr>
+<td>D-010</td>
+<td>2026-10-22</td>
+<td>Retrieval = multilingual CLIP text encoder + Postgres full-text on OCR + recency, merged by reciprocal-rank fusion; rule-based EN/FR time parser; <strong>one VLM call per question</strong>.</td>
+<td>No extra LLM call for French queries; fewer free-tier requests.</td>
+</tr>
+<tr>
+<td>D-011</td>
+<td>2026-10-22</td>
+<td>Voice UX = one huge <strong>tap-to-talk</strong> button, spoken+haptic cues, EN/FR toggle, VoiceOver labels.</td>
+<td>Accessibility.</td>
+</tr>
+<tr>
+<td>D-012</td>
+<td>2026-10-22</td>
+<td>Demo runs on laptop (Docker) + iPhone on the same Wi-Fi/hotspot.</td>
+<td>Simple, free, controlled.</td>
+</tr>
+<tr>
+<td>D-013</td>
+<td>2026-10-22</td>
+<td>Git: private GitHub repo; commit per task, tag <code>phase-N</code> per phase.</td>
+<td>Brief requires a Git repo.</td>
+</tr>
+<tr>
+<td>D-014</td>
+<td>2026-10-22</td>
+<td>Pin <strong>Node 22 LTS</strong> (<code>.nvmrc</code>, <code>node:22</code> images); host has Node 23 (non-LTS).</td>
+<td>RN/Expo tooling prefers LTS.</td>
+</tr>
+<tr>
+<td>D-015</td>
+<td>2026-10-22</td>
+<td>Bonus features (proactive warnings, pre-processing showcase) are built only after the core works (Phase 8).</td>
+<td>Risk control.</td>
+</tr>
+<tr>
+<td>D-016</td>
+<td>2026-10-22</td>
+<td>Heat/load policy: ~1 fps sampling, cheap checks before ML, OCR only on text-like frames, Docker CPU/memory caps on the vision container, eco mode.</td>
+<td>16 GB M3 Mac must not run hot.</td>
+</tr>
+<tr>
+<td>D-017</td>
+<td>2026-10-22</td>
+<td><code>docker-compose</code> uses repo root as build context for api/web (npm workspaces); MediaMTX image tag to be pinned in Phase 3 (currently v1.21.2).</td>
+<td>Shared package access.</td>
+</tr>
+<tr>
+<td>D-018</td>
+<td>2026-10-22</td>
+<td>Vision CLI is <code>python -m app.cli analyze &lt;img&gt;</code>; the Python package stays <code>app</code> (PLAN&#39;s <code>vision.cli</code> was a naming slip).</td>
+<td>Matches Dockerfile and <code>uvicorn app.main:app</code>; no rename churn.</td>
+</tr>
+<tr>
+<td>D-019</td>
+<td>2026-10-22</td>
+<td>Vision models: <code>ultralytics</code> YOLOv8n (AGPL-3.0, acceptable for a university project), <code>sentence-transformers</code> <code>clip-ViT-B-32</code> (image) + <code>clip-ViT-B-32-multilingual-v1</code> (EN/FR text), both 512-d. CPU-only torch. Weights cached in a Docker volume <code>models</code>.</td>
+<td>Small, CPU-friendly, French queries without an extra LLM call.</td>
+</tr>
+<tr>
+<td>D-020</td>
+<td>2026-10-22</td>
+<td>Vision service is <strong>stateless</strong>: the caller passes <code>recent_hashes</code> for dedupe; the service returns <code>phash</code> and <code>is_new</code>.</td>
+<td>Phase 2 ingest keeps history in the DB; the service stays simple and restart-safe.</td>
+</tr>
+<tr>
+<td>D-021</td>
+<td>2026-11-07</td>
+<td>Full-text search on OCR text uses the <strong><code>simple</code></strong> tsvector config (lower-cases, no stemming, no stop words) for mixed English/French text. Accents are kept; <code>unaccent</code> is postponed (not IMMUTABLE, so it cannot feed a generated column).</td>
+<td>One config works for both languages; English stemming would mangle French words and vice versa.</td>
+</tr>
+<tr>
+<td>D-022</td>
+<td>2026-11-07</td>
+<td>Thumbnails are made in the API with <strong><code>sharp</code></strong>: 320 px wide JPEG, quality 70, created once at ingest.</td>
+<td>Fast (libvips), one function call, avoids a vision-image rebuild; dashboard loads small files.</td>
+</tr>
+<tr>
+<td>D-023</td>
+<td>2026-11-07</td>
+<td>Hybrid search = <strong>reciprocal-rank fusion</strong>: <code>score = Σ 1/(60 + rank)</code> over the full-text, vector and recency lists.</td>
+<td>Merges lists whose scores are not comparable using only ranks; k=60 is the standard value.</td>
+</tr>
+<tr>
+<td>D-024</td>
+<td>2026-11-07</td>
+<td>Retention deletes frames by <strong><code>captured_at</code> age</strong> (<code>RETENTION_MINUTES</code>), removing DB rows <strong>and</strong> files. No audio is ever stored.</td>
+<td>Brief: keep only what is needed; captured time is what the user means by &quot;old&quot;.</td>
+</tr>
+<tr>
+<td>D-026</td>
+<td>2026-11-07</td>
+<td>Ingest stores <strong>only kept frames</strong>; dropped frames are only reported in the reply. Idempotency = <code>content_sha256 UNIQUE</code>, checked <strong>before</strong> calling vision. Dedupe history = last <strong>20</strong> kept <code>phash</code> values of the <strong>same session</strong>, newest first, passed to the stateless vision service.</td>
+<td>Privacy + disk; re-uploading the same bytes is free and safe; sessions do not suppress each other.</td>
+</tr>
+<tr>
+<td>D-027</td>
+<td>2026-11-07</td>
+<td>Migrations = numbered <code>.sql</code> files in <code>apps/api/migrations</code> + a <code>schema_migrations</code> table; run at <strong>API startup</strong> (and <code>npm run migrate -w apps/api</code>), each file in its own transaction, under <code>pg_advisory_lock</code>. Forward-only (no down-migrations).</td>
+<td>Plain SQL is explainable line by line; startup run means <code>make up</code> always yields the right schema.</td>
+</tr>
+<tr>
+<td>D-028</td>
+<td>2026-11-07</td>
+<td>Multipart uploads parsed with <strong><code>multer</code></strong> (memory storage, 10 MB cap = vision&#39;s cap). DB access with plain <strong><code>pg</code></strong> and SQL strings, no ORM. Vectors are sent as the text literal <code>&#39;[…]&#39;</code> cast to <code>vector</code> (no pgvector npm package).</td>
+<td>Standard, small libraries; every query is visible SQL.</td>
+</tr>
+<tr>
+<td>D-025</td>
+<td>2026-11-07</td>
+<td><strong>Commit is always the last step of every task</strong> (verify → docs → PROGRESS → commit), even mid-session. Every session ends with a final commit; every phase ends with commit → tag <code>phase-N</code> → push <code>main</code> + tag. Refines D-013.</td>
+<td>User decision: work must never be left uncommitted between batch sessions.</td>
+</tr>
+<tr>
+<td>D-029</td>
+<td>2026-11-07</td>
+<td>Vision base image pinned <strong>by digest</strong> (<code>python:3.12-slim@sha256:4840d5…</code>). Rebuild only the service you changed: <code>docker compose build api &amp;&amp; docker compose up -d --no-deps api</code> (<code>up --build api</code> also rebuilds dependencies).</td>
+<td>The upstream tag moved, forcing a surprise ~25 min vision rebuild on a slow network.</td>
+</tr>
+<tr>
+<td>D-030</td>
+<td>2026-11-07</td>
+<td>Search API lives under <strong><code>/api/search/*</code></strong> (<code>time</code> now; <code>text</code>, <code>semantic</code>, <code>hybrid</code> next), all replying <code>{ results: Frame[] }</code>. Time search: <code>from</code>/<code>to</code> optional and <strong>inclusive</strong>, <code>session_id</code> optional (all sessions), <code>limit</code> 1–100 (default 20), order <code>captured_at DESC, id DESC</code>; <code>from &gt; to</code> → 400, unknown session → 404.</td>
+<td>One place and one reply shape for every search; newest first is what &quot;what did I just see?&quot; needs; the id tie-breaker makes the order deterministic.</td>
+</tr>
+<tr>
+<td>D-031</td>
+<td>2026-11-07</td>
+<td>Text search = <strong><code>GET /api/search/text?q=&amp;session_id=&amp;limit=</code></strong> → <code>{ results: Frame[] }</code>. <code>q</code> required, trimmed, 1–200 chars, parsed with <strong><code>websearch_to_tsquery(&#39;simple&#39;, q)</code></strong> (words ANDed; <code>&quot;phrase&quot;</code>, <code>or</code>, <code>-word</code> supported). Order <strong><code>ts_rank DESC, captured_at DESC, id DESC</code></strong>. No match, or a <code>q</code> with no searchable word → <code>[]</code>. Case-insensitive, accents still matter (D-021).</td>
+<td><code>websearch_to_tsquery</code> never throws on user text (unlike <code>to_tsquery</code>); best match first, ties go to the newest frame; same reply shape as every search (D-030).</td>
+</tr>
+<tr>
+<td>D-032</td>
+<td>2026-11-07</td>
+<td>Semantic search = <strong><code>GET /api/search/semantic?q=&amp;session_id=&amp;limit=&amp;min_similarity=</code></strong> → <code>{ results: (Frame &amp; { similarity })[] }</code>. <code>q</code> (1–200 chars, EN/FR) → vision <code>/embed-text</code> → <code>ORDER BY embedding &lt;=&gt; $vec</code> (HNSW, cosine); <code>similarity = 1 − distance</code>. Rows below the cutoff are dropped; default <strong><code>SEMANTIC_MIN_SIMILARITY=0.24</code></strong> (fixtures: right 0.261–0.296, wrong ≤ 0.218), <code>min_similarity</code> overrides (-1 = off). Order <code>similarity DESC, captured_at DESC, id DESC</code>.</td>
+<td>A nearest neighbour always exists, so a cutoff is what lets the assistant say &quot;I&#39;m not sure&quot;; returning <code>similarity</code> serves the dashboard and P6 thresholds; extends the D-030 reply shape with one field.</td>
+</tr>
+<tr>
+<td>D-033</td>
+<td>2026-11-07</td>
+<td>Hybrid search = <strong><code>GET /api/search/hybrid?q=&amp;session_id=&amp;from=&amp;to=&amp;limit=&amp;min_similarity=</code></strong> → <code>{ results: (Frame &amp; { score, similarity|null, matched_by })[] }</code>. Refines D-023: lists = OCR text in <strong>any-word</strong> mode (words &lt; 3 chars without a digit ignored) + CLIP vector (keeps the D-032 cutoff) + <strong>recency over the frames those two found only</strong>; each list contributes up to 50 rows (more if <code>limit</code> is bigger); RRF k=60; order <code>score DESC, captured_at DESC, id DESC</code>. <code>matched_by</code> ⊆ <code>[text, semantic]</code>. <code>/api/search/text</code> keeps AND (D-031).</td>
+<td>A full recency list would return frames for any question and defeat &quot;I&#39;m not sure&quot;; any-word lets <code>un panneau sortie</code> find <code>SORTIE</code>; stray OCR letters (<code>a.</code> on the bus fixture) matched <code>a</code>/<code>un</code> on every question, hence the 3-char rule; <code>from</code>/<code>to</code> serve the Phase 6 time parser.</td>
+</tr>
+<tr>
+<td>D-034</td>
+<td>2026-11-07</td>
+<td>Retention (D-024) runs <strong>inside the API</strong>: once at startup, then every <strong><code>RETENTION_INTERVAL_SECONDS</code></strong> (default 60), never two runs at once. One run = <code>DELETE FROM frames WHERE captured_at &lt; now() − RETENTION_MINUTES … RETURNING</code> paths, <strong>then</strong> delete those files (rows first, files second). Sessions, <code>qa_log</code>, <code>alerts</code> are kept (<code>alerts.frame_id</code> → NULL). Endpoints: <code>GET /api/retention</code> (settings + last run), <code>POST /api/retention/run</code> (run now), <strong><code>DELETE /api/data</code></strong> = delete <strong>everything</strong> (all sessions → cascade frames/qa_log/alerts, orphan qa_log/alerts, every frame file). The phase-2 smoke calls it, so <code>make verify PHASE=2</code> wipes the dev database.</td>
+<td>No extra container or cron for a job that is one SQL statement; a startup run catches up after downtime; rows-before-files can only leave orphan files (detected by verify), never rows pointing at missing files; &quot;delete all&quot; must really mean all for the privacy promise (user decision).</td>
+</tr>
+<tr>
+<td>D-035</td>
+<td>2026-11-07</td>
+<td>MediaMTX image pinned to <strong><code>bluenviron/mediamtx:1.21.2</code></strong> (the version already in use). One stream path only: <strong><code>live</code></strong>; publishing or reading any other path is refused. Supersedes the &quot;to be pinned&quot; half of D-017.</td>
+<td>A moving <code>latest</code> tag can change behaviour between sessions; one fixed path keeps the sampler, the phone and the dashboard pointing at the same place.</td>
+</tr>
+<tr>
+<td>D-036</td>
+<td>2026-11-07</td>
+<td>MediaMTX auth via <code>authInternalUsers</code>: <strong>publish on <code>live</code> needs <code>PUBLISH_USER</code>/<code>PUBLISH_PASS</code></strong>; <strong>any user may read</strong> (WHEP/RTSP open on the LAN, user decision); control API/metrics only from localhost. Credentials and <code>webrtcAdditionalHosts</code> (= <code>LAN_IP</code>) are passed with MediaMTX <code>MTX_…</code> environment overrides from <code>.env</code> (the image has no shell, so no templating). WebRTC media on <strong>UDP 8189 + TCP 8189</strong> fallback.</td>
+<td>Stops anyone on the Wi-Fi from injecting a fake camera; open read keeps the dashboard and sampler simple (known limit: someone on the same Wi-Fi could watch); secrets stay out of git; TCP fallback helps when UDP is blocked by Docker/Wi-Fi.</td>
+</tr>
+<tr>
+<td>D-037</td>
+<td>2026-11-07</td>
+<td>Frame sampler = an <strong>ffmpeg child process inside the API</strong>: reads <code>rtsp://mediamtx:8554/live</code> over TCP, outputs JPEGs at <code>fps</code> to stdout, the API splits them on the JPEG start/end markers (FFD8/FFD9) and calls <code>ingestFrame()</code>. <strong>ffmpeg exiting = stream offline</strong>; retry with backoff 2 s → 10 s max. One new <code>sessions</code> row (<code>source = &#39;stream&#39;</code>) per connection. ffmpeg is installed in the API image with <code>apt-get</code>. Publisher test page = static HTML+JS served by the API at <code>/dev/publish</code> (user decision).</td>
+<td>ffmpeg already decodes every codec MediaMTX can carry; no separate &quot;is the stream up?&quot; service is needed because a failed ffmpeg start says it; a session per connection groups each walk; a plain page works before the Phase 5 dashboard exists.</td>
+</tr>
+<tr>
+<td>D-038</td>
+<td>2026-11-07</td>
+<td>Back-pressure = <strong>one &quot;latest frame&quot; slot</strong>: while ingest is busy, a newer frame replaces the waiting one (the replaced frame is counted as <code>dropped_busy</code>); there is no queue. <strong>Eco mode</strong> = 0.33 fps instead of <code>SAMPLE_FPS</code> (default 1); changing fps/eco restarts ffmpeg. Runtime settings via <code>POST /api/stream/settings</code>.</td>
+<td>A queue would grow without limit when vision (≈1 s per kept frame) is slower than the camera and answers would be about the past; the newest frame is what a blind user cares about; eco mode keeps the Mac cool.</td>
+</tr>
+<tr>
+<td>D-039</td>
+<td>2026-11-07</td>
+<td>Real-time events via the <strong><code>ws</code></strong> package on the API&#39;s HTTP server at <strong><code>/ws</code></strong>, server → client only. Messages <code>stream_status</code> and <code>frame_stored</code> are validated with Zod schemas in <code>packages/shared</code>. Inside the API an <code>EventEmitter</code> connects sampler/ingest to the socket.</td>
+<td><code>ws</code> is the standard, small Node WebSocket server; one port for HTTP and events; the emitter keeps the sampler unaware of the socket (each file one job).</td>
+</tr>
+<tr>
+<td>D-040</td>
+<td>2026-11-07</td>
+<td>Browser publisher page (<code>/dev/publish</code>, P3-T02): the <strong>developer types the publish user/password into the page</strong> (the API never serves <code>PUBLISH_PASS</code>); WHIP URL defaults to <code>http://&lt;page host&gt;:8889/live/whip</code>; <strong>non-trickle ICE</strong> (wait for gathering, max 3 s, then one POST; <code>DELETE</code> the returned <code>Location</code> on Stop); <strong>H264 preferred</strong> via <code>setCodecPreferences</code> when the browser has it; works only from <code>http://localhost</code> (browsers allow the camera only in a secure context).</td>
+<td>The page is reachable by anyone on the LAN, so it must not contain the secret; one POST is simpler to explain than trickle PATCHes; H264 matches what the phone sends and what the sampler reads; serving HTTPS just for a dev page is not worth the certificate setup.</td>
+</tr>
+<tr>
+<td>D-041</td>
+<td>2026-11-07</td>
+<td>Amends D-037: stream sessions use the existing <strong><code>source = &#39;webrtc&#39;</code></strong> (no migration), created on the <strong>first JPEG</strong> of a connection, <code>ended_at</code> set when ffmpeg exits. <strong><code>GET /api/stream</code></strong> → <code>{ state: offline|connecting|live, session_id, fps, connected_at, last_frame_at, counts: { received, stored, dropped, already_stored, dropped_busy, errors }, last_error }</code> (Zod <code>streamStatusSchema</code>). Until P3-T04: fixed 2 s retry; a frame arriving while ingest is busy is skipped (<code>dropped_busy</code>). Session deleted while streaming (FK error) → the next frame opens a new one.</td>
+<td><code>&#39;webrtc&#39;</code> already means &quot;live stream&quot; in the schema; creating the session on the first frame means retries while nobody streams leave no empty sessions; one status object serves the dashboard and the smoke check.</td>
+</tr>
+<tr>
+<td>D-042</td>
+<td>2026-11-07</td>
+<td>Amends D-038/D-041 (P3-T04): <strong>retry backoff</strong> doubles after each ffmpeg run that got no frame, 2 → 4 → 8 → 10 s (cap), back to 2 s as soon as a frame arrives. <strong>Latest-frame slot</strong>: one frame in ingest + at most one waiting; when ffmpeg ends, the waiting frame is discarded (<code>dropped_busy</code>) and the session is ended only after the in-flight ingest finishes. <strong><code>POST /api/stream/settings</code></strong> body <code>{ fps?: 0 &lt; n ≤ 5, eco?: boolean }</code> (strict, at least one key); settings live in memory (start from <code>.env</code>, reset on API restart); effective fps = eco ? 0.33 : fps. A settings change kills ffmpeg and restarts it at once (no backoff, no &quot;offline&quot;) and the new run <strong>keeps the same session</strong>. <code>GET /api/stream</code> gains <code>eco</code> and <code>retry_delay_ms</code>; <code>fps</code> is the effective fps.</td>
+<td>Doubling reaches the cap in three tries, so an empty path is not polled every 2 s forever while a returning phone is picked up within ~10 s; ending the session after the last ingest keeps frames inside their session&#39;s time range; toggling eco mid-walk must not split the walk into two sessions; in-memory settings need no table and no migration.</td>
+</tr>
+<tr>
+<td>D-043</td>
+<td>2026-11-07</td>
+<td>Fills in D-039 (P3-T05): every <code>/ws</code> message is <strong><code>{ type, at, data }</code></strong>, checked with <code>wsMessageSchema</code> before sending. <code>stream_status.data</code> = the <code>GET /api/stream</code> object, sent <strong>once on connect</strong> (snapshot) and after <strong>every change</strong> (state, counters, retry delay, settings; ≤ 5/s, no throttling). <code>frame_stored.data</code> = <code>{ frame_id, session_id, captured_at, ocr_text, labels, thumb_url }</code>, emitted by <strong><code>ingestFrame()</code></strong> when a frame is stored (stream and uploads; not for dropped/already_stored). Client messages ignored; other upgrade paths refused; <strong>heartbeat</strong> ping every 30 s, a client without pong is terminated. No auth on <code>/ws</code>; missed events are not replayed.</td>
+<td>One status shape for the socket and the REST endpoint; emitting in ingest announces uploads too without a second hook; a snapshot on connect means no &quot;unknown&quot; state; the heartbeat cleans up phones that vanish without closing; a timeline row needs only these fields, details stay at <code>GET /api/frames/:id</code>.</td>
+</tr>
+<tr>
+<td>D-044</td>
+<td>2026-11-07</td>
+<td>P3-T06 load measurement and its consequences. <strong>Method</strong>: <code>scripts/measure/stream-load.js</code> (full, ~6 min, writes <code>docs/services/streaming-load.json</code>) + <code>phase3.js load</code> in verify (~1 min). Stream delay = black/white switches published by host ffmpeg and read back over RTSP (one Mac clock); pipeline delay = <code>frame_stored.at − data.captured_at</code> (one API clock); CPU/memory = <code>docker stats</code> every ~2 s. <strong>Sampler decodes with <code>-threads 1 -flags low_delay</code></strong> (amends D-041&#39;s ffmpeg command). <strong>Caps</strong> (≈2× measured peak): api <code>cpus 1.5</code> / <code>256m</code>, mediamtx <code>cpus 0.5</code> / <code>128m</code>; vision stays <code>4</code> / <code>6g</code> (D-016). <strong>Load-check limits</strong>: stream delay p95 &lt; 500 ms, pipeline p95 &lt; 2500 ms, no container over its CPU/memory cap.</td>
+<td>Measured: ffmpeg&#39;s default frame-threaded H.264 decoder held frames back ~665 ms vs ~133 ms in low-delay mode, so live frames reached vision ~0.5 s staler than needed, at no CPU gain for 640×480. Uncapped peaks: api 61 % / 122 MB, mediamtx 5 % / 38 MB, vision 205 % / 2.0 GB; pipeline p95 ≤ 1351 ms in every scenario. Caps make the Phase 3 acceptance (&quot;CPU within caps&quot;) checkable for every streaming container.</td>
+</tr>
+<tr>
+<td>D-045</td>
+<td>2026-11-08</td>
+<td>Phase 4 mobile setup. iOS bundle ID <strong><code>com.adhamkiwan.blindassist</code></strong>, display name &quot;BlindAssist&quot;; <code>ios.appleTeamId</code> (free Personal Team, not a secret) goes in <code>app.json</code>. The phone gets the <strong>server address + publish user/password from an in-app settings screen</strong>, saved on the phone with <code>expo-secure-store</code> (same idea as D-040: no secret in the app bundle or git). Mobile commands run under <strong>Node 22</strong> (<code>nvm use</code>). Plain HTTP to the Mac is allowed only for local addresses (<code>NSAllowsLocalNetworking</code> + <code>NSLocalNetworkUsageDescription</code>), not a full ATS exception. CocoaPods from Homebrew. The Mac/iPhone setup is checked by the read-only <code>scripts/ios-check.sh</code> (Xcode selected, license, CocoaPods, Node 22, Apple Development certificate → Team ID, iPhone paired with Developer Mode on). The first device build (&quot;hello&quot; app, P4-T06) happens right after P4-T03, before the WHIP code.</td>
+<td>User choices (settings screen, bundle ID). Baking <code>PUBLISH_PASS</code> into the bundle would ship the secret in the app and need a rebuild for every new LAN IP. Building once before writing WebRTC code separates signing problems from streaming problems.</td>
+</tr>
+<tr>
+<td>D-046</td>
+<td>2026-11-08</td>
+<td><em>(SDK choice superseded by D-047; the lint and <code>expo-doctor</code> parts still hold.)</em> Mobile pins <strong>Expo SDK 56</strong> (<code>expo ~56.0.24</code>, React Native 0.85.3, React 19.2.3), scaffolded from the JavaScript <code>blank@sdk-56</code> template; not the newest SDK 58. If P4-T06 fails on an SDK/Xcode 27.2 compile error, move to SDK 57 or 58 with a new decision that supersedes this one. <code>apps/mobile</code> is linted and formatted <strong>from the root</strong> ESLint/Prettier config (no extra dependency; only the generated <code>ios/</code>, <code>android/</code>, <code>.expo/</code> are ignored). <code>expo-doctor</code> is an exact-pinned dev dependency of <code>apps/mobile</code>.</td>
+<td>All of Phase 4 depends on <code>react-native-webrtc</code>, and the config plugin&#39;s compatibility table stops at Expo 56 (<code>react-native-webrtc</code> 124.0.7, plugin 15.0.0): the newest pairing that is documented. SDK 58&#39;s plugin peer range allows it but nothing documents that it works. One lint config means <code>eslint .</code> in verify already covers mobile. A pinned doctor gives the same result every session and does not re-download on the slow network.</td>
+</tr>
+<tr>
+<td>D-047</td>
+<td>2026-11-08</td>
+<td>Supersedes the SDK choice in D-046: mobile pins <strong>Expo SDK 57</strong> (<code>expo ~57.0.32</code>, React Native 0.86.3, React 19.2.3), upgraded from the SDK 56 scaffold with <code>npx expo install expo@~57.0.32 --fix</code>. If P4-T03/P4-T06 show <code>react-native-webrtc</code> does not work on it, or it fails to compile on Xcode 27.2, change SDK again with a new decision.</td>
+<td><code>expo-doctor</code> fails on SDK 56: its Hermes V1 engine has a known memory regression, fixed from Expo 57.0.9 / React Native 0.86.2. A memory problem matters for an app that streams for a whole walk, and the check must not be excluded. SDK 57 is the smallest step that fixes it. Plugin 15.0.2 (Aug 2026, after SDK 57 shipped) allows <code>expo &gt;=56</code>, but the plugin&#39;s table still ends at 56, so this pairing is allowed rather than documented; P4-T03 and P4-T06 test it.</td>
+</tr>
+<tr>
+<td>D-048</td>
+<td>2026-11-08</td>
+<td>P4-T03 native dependencies. <strong><code>react-native-webrtc</code> pinned exactly to <code>124.0.8</code></strong> with <code>@config-plugins/react-native-webrtc</code> 15.0.2; if P4-T06 cannot compile it, try <code>155.0.1</code> under a new decision. <strong><code>expo-keep-awake</code> and <code>expo-secure-store</code> are installed now</strong>, before P4-T04/T05 use them. <code>expo-secure-store</code> runs with <strong><code>faceIDPermission: false</code></strong>. App Transport Security is set explicitly: <code>NSAllowsArbitraryLoads: false</code>, <code>NSAllowsLocalNetworking: true</code> (D-045).</td>
+<td>124.0.8 is the newest patch of the line the plugin documents and has the same WebRTC engine; 155.x is a new engine, under a month old. Both extra modules contain native code, so installing them now means the P4-T06 build already holds everything Phase 4 needs. The app never asks for biometrics, so it should not declare Face ID. Expo&#39;s default plist allows arbitrary loads, which contradicts D-045, so it has to be turned off on purpose.</td>
+</tr>
+<tr>
+<td>D-049</td>
+<td>2026-11-08</td>
+<td><code>expo-doctor</code>&#39;s React Native Directory check <strong>excludes <code>react-native-webrtc</code> only</strong> (<code>expo.doctor.reactNativeDirectoryCheck.exclude</code> in <code>apps/mobile/package.json</code>); every other doctor check and every other package stays checked. If the P4-T06 build fails to compile or the app crashes at start because of this library, the library choice is reopened with a new decision (first <code>155.0.1</code>, D-048).</td>
+<td>User decision. The check reports &quot;Untested on New Architecture&quot;, which is a missing label in the directory, not an observed failure. The library&#39;s maintainers state support on RN 0.76+ through React Native&#39;s compatibility layer, and the app cannot work without WebRTC (D-001). Known risk: a contributor warned in March 2026 that React Native may remove that layer in a later version, so a future RN upgrade must re-check this.</td>
+</tr>
+<tr>
+<td>D-050</td>
+<td>2026-11-08</td>
+<td>P4-T04 phone WHIP client (<code>apps/mobile/src/whip.js</code>) follows D-040: <strong>non-trickle ICE</strong> (wait max 3 s, one POST), <strong>H264 first</strong>, Basic auth, <code>DELETE</code> the session on stop. Differences from the browser page: the session address from <code>Location</code> is <strong>built by hand</strong> (absolute as is, otherwise <code>scheme://host:port</code> + <code>Location</code>); the POST has a <strong>10 s timeout</strong> (<code>AbortController</code>). Until P4-T05, <code>App.js</code> is a <strong>temporary test form</strong>: address, user and password are typed in and kept in component state only, not saved. The client does not open the camera, so P4-T05&#39;s reconnect can call it again with the same track.</td>
+<td>React Native&#39;s <code>URL</code> class does not resolve relative paths, it glues them onto the base (<code>/live/whip/live/whip/&lt;id&gt;</code>), so Stop would silently get a 404. A wrong or stale Mac address is the likeliest mistake on a phone and must fail quickly with a clear message. The form keeps the password out of the bundle (D-045) without doing P4-T05&#39;s settings screen early.</td>
+</tr>
+<tr>
+<td>D-051</td>
+<td>2026-11-08</td>
+<td>P4-T05 app shell. <strong>Reconnect</strong>: when the connection reports <code>failed</code>, or is not <code>connected</code> for <strong>8 s</strong> after the answer arrived, close it and start again; retry wait <strong>2 → 4 → 8 → 10 s</strong> (as D-042), back to 2 s on <code>connected</code>; retries continue until Stop. <strong>No retry</strong> on a wrong password (401) or a camera that cannot be opened: the stream stops and says what to do. The <strong>same camera track</strong> is reused across reconnects and reopened only if <code>readyState</code> is <code>ended</code>. <strong>Keep-awake only while streaming.</strong> <strong>No camera preview. Manual Start</strong> until the Phase 7 voice UX. <strong>Settings</strong> = one JSON value in <code>expo-secure-store</code>, validated with <strong>Zod</strong> on save and on load; only address, user and password are editable (port 8889 and path <code>live</code> are fixed, D-035). <code>zod</code> <code>^4.6.7</code> is a direct dependency of the app. Two screens switched with plain state, no navigation library.</td>
+<td>Doubling reaches the cap in three tries and matches the sampler, so the two ends behave alike. One timeout covers both &quot;dropped&quot; and &quot;never connected&quot;. A wrong password cannot fix itself and retrying only hammers the server. The library&#39;s close only cleans up remote tracks, so the local camera survives a reconnect without a restart. A blind user gains nothing from a preview and drawing it costs battery; the WHEP player is the sighted view. Mobile is outside the workspaces, so it cannot import <code>packages/shared</code>.</td>
+</tr>
+<tr>
+<td>D-052</td>
+<td>2026-11-08</td>
+<td>Adds to D-051: when iOS puts the app in the <strong>background</strong> (Home Screen or locked phone), the publisher <strong>pauses</strong>: it closes the connection and turns the camera off. When the app is <strong>active</strong> again it opens a new camera and a new WHIP connection, and the retry wait starts over. The short <code>inactive</code> state (Control Center, a notification) changes nothing. Video does not continue in the background.</td>
+<td>Measured on the iPhone: after 15 s in the background the old connection re-established itself (same MediaMTX session) and packets flowed for 33 s, yet ffmpeg decoded no frame. The reconnect rule cannot see this, because the connection reports <code>connected</code>. iOS does not allow camera capture in the background anyway, and closing also tells the server at once that the stream ended.</td>
+</tr>
+<tr>
+<td>D-053</td>
+<td>2026-11-08</td>
+<td><strong>P5-T06 (Q&amp;A history with feedback) becomes P6-T13 and P5-T08 (text-question box) becomes P6-T14</strong>, built at the end of Phase 6. Phase 5 closes and is tagged without them.</td>
+<td>User decision. Both need <code>POST /api/ask</code> and routes that read <code>qa_log</code>, which Phase 6 creates. Building against a stub would tick boxes on fake data. The text box exists for testing before the phone has voice (Phase 7), so after Phase 6 is still early enough.</td>
+</tr>
+<tr>
+<td>D-054</td>
+<td>2026-11-08</td>
+<td>Dashboard shell (P5-T01). <strong>Layout</strong>: left column (video + status) always mounted; right side has tabs Timeline / Search / Settings switched with plain React state. No router, no UI library, plain CSS. <strong>Same origin</strong>: the browser only calls its own host; Vite proxies <code>/api</code> and <code>/ws</code> to <code>API_PROXY_TARGET</code> (default <code>http://localhost:3000</code>, <code>http://api:3000</code> in Docker). The API gets no CORS code. <strong>Validation</strong>: every API reply and socket message is checked in the browser with <code>@blindassist/shared</code>; a bad socket message is logged and ignored. <strong>Socket reconnect</strong>: wait 2 → 4 → 8 → 10 s, back to 2 s on open (as D-042, D-051). While the socket is down the stream state shows <code>unknown</code>.</td>
+<td>Removing the player from the page drops its WebRTC connection, so the video column must stay mounted (user choice). A proxy keeps the API unchanged and makes the relative <code>image_url</code>/<code>thumb_url</code> work as they are, also from another device on the LAN. Shared schemas catch a wrong shape at the boundary. Showing the last known stream state while disconnected would be a false statement.</td>
+</tr>
+<tr>
+<td>D-055</td>
+<td>2026-11-08</td>
+<td>Dashboard WHEP player (P5-T02). Extends D-054: Vite also proxies <strong><code>/live/whep</code></strong> to <code>MEDIAMTX_PROXY_TARGET</code> (default <code>http://localhost:8889</code>, <code>http://mediamtx:8889</code> in Docker); only the signalling goes through Vite, the video packets go straight to MediaMTX on 8189. <strong>Non-trickle ICE</strong>, wait max 3 s, one POST, <code>DELETE</code> the <code>Location</code> on stop (as D-040, D-050). The player <strong>starts on stream state <code>live</code>, stops on <code>offline</code>, and ignores <code>connecting</code> and <code>unknown</code></strong>. <strong>Reconnect</strong> as D-051: on <code>failed</code>, or not <code>connected</code> for 8 s after the answer; wait 2 → 4 → 8 → 10 s, back to 2 s on <code>connected</code>.</td>
+<td>Keeps the browser on one address, as D-054 decided, although MediaMTX would accept a cross-origin call. <code>connecting</code> repeats on every sampler retry while nobody streams, so it cannot mean &quot;play&quot;. <code>unknown</code> only means the API socket is down, and the video does not depend on the API. Following the sampler&#39;s state avoids polling WHEP for 404s, at the cost of a start up to about 10 s after the phone (D-042).</td>
+</tr>
+<tr>
+<td>D-056</td>
+<td>2026-11-08</td>
+<td>Status panel (P5-T03). <strong>Fps</strong> is measured from <code>counts.received</code> and <code>last_frame_at</code> over a 10 s window, with the requested rate shown beside it. <strong>Frames stored</strong> = sum of <code>frame_count</code> from <code>GET /api/sessions</code>, reloaded on each <code>frame_stored</code> and every 10 s. <strong>Pipeline delay</strong> = median of <code>frame_stored.at − captured_at</code> over the last 20 frames of the current stream session. <strong>Provider</strong>: new <code>GET /api/provider</code> → <code>{ provider }</code>; <code>VLM_PROVIDER</code> is checked at API startup against <code>gemini | claude | openai | mock</code>. While the socket is down every measurement shows &quot;—&quot;; fps and delay also show &quot;—&quot; when the stream is not <code>live</code>.</td>
+<td><code>status.fps</code> is only what ffmpeg was asked for. <code>counts.stored</code> is sampler-only and resets on restart. Retention and deletes send no event, so a timer is needed. One slow OCR run would skew an average, and an upload can carry an old <code>captured_at</code>, so other sessions are left out. All times come from the API&#39;s clock. An old number on screen would be a false statement (D-054).</td>
+</tr>
+<tr>
+<td>D-057</td>
+<td>2026-11-08</td>
+<td>Frame timeline (P5-T04). The list is <strong>the reply of <code>GET /api/search/time?limit=50</code></strong> (every session, newest first); socket events are not merged into a local list. It reloads <strong>when the socket connects or reconnects, on each <code>frame_stored</code>, and every 10 s</strong>. While the socket is down no loads run and <strong>the rows stay on the page with a message that they may be out of date</strong>. A load that fails while connected clears the rows and shows the error. Identical object classes share one chip with a count (&quot;person ×2&quot;).</td>
+<td>Missed <code>frame_stored</code> events are not replayed (D-043), so a reload is needed after a reconnect anyway, and retention and deletes send no event (D-056). <code>frame_stored</code> carries <code>labels</code> while search replies carry <code>objects</code>, so a merge would need two row shapes, and a kept list would still hold deleted frames. The socket is already open when the reload starts, so no frame can fall in a gap. A row describes something in the past, unlike a measurement, so it stays with a warning where a number becomes &quot;—&quot; (D-054, D-056).</td>
+</tr>
+<tr>
+<td>D-058</td>
+<td>2026-11-08</td>
+<td>Search tab (P5-T05). Amends D-031 and D-032: <strong>text and semantic search accept optional, inclusive <code>from</code>/<code>to</code></strong>, and <code>from &gt; to</code> → 400, as time and hybrid do. The tab has three modes (time, text, semantic) and the <strong>same session and time-range filters in each</strong>. Hybrid and an object-class filter are left out. A search runs <strong>only on submit</strong>, returns at most 50 rows, and its results are a <strong>snapshot</strong> with no auto-refresh. It does not depend on the socket. The form and the results live in a hook called from <code>App</code>, so they survive a tab switch. Blank words and <code>from &gt; to</code> are <strong>stopped in the page with a plain message and no request</strong>.</td>
+<td>User decision for the filters. The Zod schemas dropped unknown keys, so <code>from</code>/<code>to</code> would have been silently ignored, while the SQL already supported them. Each semantic search runs CLIP in the vision service, and re-running on every frame would also reshuffle rows while they are being read. The API&#39;s 400 reply only says &quot;invalid request&quot;, which tells the viewer nothing. The panel still unmounts on a tab change, so a tab shows only its own panel.</td>
+</tr>
+<tr>
+<td>D-059</td>
+<td>2026-11-08</td>
+<td>Settings tab (P5-T07). <strong><code>ECO_MODE</code> in <code>.env</code> now sets the sampler&#39;s starting eco state</strong>, read with a strict <code>true</code>/<code>false</code> check (any other value stops the API at startup). <strong>Retention minutes can be changed at runtime</strong> with <code>POST /api/retention/settings</code> <code>{ retention_minutes: 1–1440 }</code> (strict): the value lives <strong>in memory until the API restarts</strong>, as eco and fps do (D-042), and the page says so. A change <strong>runs retention at once</strong>, after any run already going. The eco checkbox shows <code>streamStatus.eco</code> from the socket, not a local copy. <strong>Delete all</strong> uses a two-step confirm on the page and <strong>always works, also while streaming</strong>; when the stream is live the result says new frames are still being saved. After a delete-all the Search tab&#39;s rows are cleared and the status panel reloads at once.</td>
+<td>User decisions for runtime retention and for delete-all while live. <code>z.coerce.boolean()</code> would read the string <code>&quot;false&quot;</code> as true. Waiting for the timer would leave frames past the new limit for up to a minute after the page said it was applied. A privacy action must not depend on the phone being stopped first. Search results are a snapshot (D-058), so without clearing them the page would keep showing OCR text of erased frames. An inline confirm is readable by a screen reader and, unlike <code>window.confirm</code>, does not freeze the page.</td>
+</tr>
+<tr>
+<td>D-060</td>
+<td>2026-11-23</td>
+<td>Phase 6 is <strong>built first and verified once at the end</strong> (user decision). Each task P6-T01…T14 is still committed on its own, docs included, with the message <code>P6-Txx: … — verify deferred to P6 final test (D-060)</code>, and is marked 🟨 in PROGRESS. Only <code>npm run lint</code> and <code>node --check</code> run while building. After P6-T14 one full test runs (new <code>scripts/smoke/phase6.js</code>, planted faults, real Gemini, browser check, <code>make verify PHASE=6</code>, by-eye check with the iPhone); only then are the P6 boxes ticked ✅. Fixes found by that test get their own <code>P6-fix:</code> commits. Refines rule 3 of the session protocol for this phase only.</td>
+<td>Full checks restart containers and take minutes per task; the user prefers one long test run. Per-task commits keep every task resumable by a later session, and ticking only after the real test keeps the rule &quot;never tick a box you did not verify&quot;.</td>
+</tr>
+<tr>
+<td>D-061</td>
+<td>2026-11-23</td>
+<td>AI providers (P6-T04..T06). All three real providers (Gemini, Claude, OpenAI-compatible) are <strong>plain <code>fetch</code> calls through one helper</strong> (<code>providers/http.js</code>: JSON POST, <code>VLM_TIMEOUT_MS</code> timeout, <code>ProviderHttpError</code> with status + Retry-After). <strong>No vendor SDK</strong> (installing <code>@anthropic-ai/sdk</code> was also blocked in this session). A provider returns the model&#39;s <strong>raw text</strong>; parsing and guardrails happen once, outside the providers. Each asks for the JSON shape <code>{answer, confidence, evidence_frame_ids}</code> with the provider&#39;s own structured-output option (Gemini <code>responseSchema</code>, Claude <code>output_config.format</code> + effort <code>low</code> and <code>anthropic-version: 2026-10-21</code>, OpenAI <code>response_format json_schema</code>). Defaults: <code>GEMINI_MODEL=gemini-flash-latest</code> (Google&#39;s alias for the current Flash), <code>CLAUDE_MODEL=claude-haiku-5-5</code>. A missing key fails when a question is asked, not at startup. <code>GEMINI_BASE_URL</code>/<code>ANTHROPIC_BASE_URL</code> exist only so the smoke check can point them at a fake server. The <strong>mock is deliberately careless</strong>: it answers &quot;yes, it is safe&quot; to safety questions, so the guardrail check is real.</td>
+<td>One small helper is easier to explain than three SDKs, and keeps the retries in one place (<code>callWithBackoff.js</code>); SDKs retry by themselves, which would break the free-tier spacing. Checking the reply in one place means a provider cannot skip the guardrails. A mock that never says &quot;safe&quot; would make the safety check pass without proving anything.</td>
+</tr>
+<tr>
+<td>D-062</td>
+<td>2026-11-23</td>
+<td>Assistant flow (P6-T02, T03, T09–T11). <strong>Intent</strong> = rules: time phrase or EN/FR past-tense word → memory, else live. <strong>Live</strong> evidence = newest ≤ 2 frames of the streaming session, ≤ <code>LIVE_MAX_AGE_SECONDS</code> (120) old; <strong>memory</strong> = <code>hybridSearch()</code> (moved out of the route, same ranking as the Search tab) on the question&#39;s content words (stop words removed), inside the time window, top 3, picture-only matches need <code>ASK_MIN_SIMILARITY</code> (0.24); time window without content words → newest 3 frames of the window. <strong>Nothing found → &quot;I&#39;m not sure&quot; with no AI call</strong>, logged with <code>provider = &#39;none&#39;</code>, <code>guard = &#39;abstained&#39;</code>. <code>POST /api/ask</code> takes JSON <code>{question, lang, session_id?, at?}</code> or multipart <code>audio</code> + <code>lang</code>; audio is transcribed by Gemini (whatever <code>VLM_PROVIDER</code> is), kept in memory only, 2 MB cap; no key → 503. Every answer goes into <code>qa_log</code>; <strong>migration 005 adds <code>intent</code> and <code>guard</code> columns</strong>; <code>GET /api/qa</code>, <code>POST /api/qa/:id/feedback {value: 1|-1|null}</code>, socket message <code>qa_answered</code>. <strong>Backoff</strong>: calls to one provider spaced 60/<code>VLM_MAX_RPM</code> s (default 5 RPM), retry only 429/5xx after 2 s then 4 s (or a Retry-After ≤ 10 s), never wait &gt; 10 s, timeouts not retried; give up → &quot;The assistant is busy&quot;, <code>guard = &#39;provider_busy&#39;</code>. Guardrails order: JSON shape → banned phrase → confidence ≥ <code>ASK_MIN_CONFIDENCE</code> (0.5) → cites a frame we sent.</td>
+<td>Rules are free, instant and explainable (one AI call per question, D-010). A dedupe-heavy sampler means the newest stored frame can be old but still current. Abstaining before the call saves quota and removes the chance to invent. <code>session_id</code>/<code>at</code> let scripts replay questions on fixtures. A blind user waits in silence, so long retries are worse than a clear &quot;busy&quot;. The plan expected no migration, but the history and the evaluation need to know why each answer is what it is.</td>
+</tr>
+<tr>
+<td>D-063</td>
+<td>2026-11-23</td>
+<td>P6 final test findings. Supersedes the model default in D-061 and the spacing rule in D-062. (1) <strong><code>GEMINI_MODEL</code> default = <code>gemini-2.5-flash</code></strong> (named stable model), not the <code>gemini-flash-latest</code> alias; Gemini <code>maxOutputTokens</code> 1024 → 4096 because thinking tokens count against it. (2) <strong>Rate limit = a 60-second window</strong>: at most <code>VLM_MAX_RPM</code> (integer ≥ 1, default 5) calls per provider start in any 60 s, retries included; a call that fits goes out at once, a full window waits for the oldest call to leave only if ≤ 10 s, otherwise &quot;busy&quot; without a request. Backoff (2 s, 4 s on 429/5xx) unchanged. Also: Expo patch updates (<code>expo</code> 57.0.33, <code>expo-dev-client</code> 57.0.22) to keep <code>expo-doctor</code> passing; the Phase 2 migration check now counts the <code>.sql</code> files.</td>
+<td>With the user&#39;s key the alias answered 503 &quot;high demand&quot; three times while 2.5 Flash answered in ~1.5 s; a named model also keeps the evaluation repeatable. The slot design let one question with two retries book slots 36 s ahead, so the next three questions were refused without being tried; a window only limits what the free tier limits (calls per minute). The window rule and this regression are now checked by <code>phase6.js fakes</code>.</td>
+</tr>
+<tr>
+<td>D-064</td>
+<td>2026-11-23</td>
+<td>Real Gemini free-tier limits (AI Studio, project &quot;Gemini Project&quot;): <strong>gemini-2.5-flash 5 RPM, 250K TPM, 20 RPD</strong> (gemini-3.8-flash the same, separate quota). <strong><code>VLM_MAX_RPM</code> default 5 → 4</strong> (one spare: Google&#39;s minute and ours need not line up). <strong>Daily quota</strong> = a 429 whose body contains <code>PerDay</code> (Gemini&#39;s <code>quotaId</code>): marked <code>daily</code> in <code>ProviderHttpError</code>, never retried, answered with &quot;Today&#39;s limit of the free AI plan is used up. Please try again tomorrow.&quot; (EN/FR template, checked by the banned-phrase filter), logged as new guard <strong><code>daily_limit</code></strong> (migration 006 replaces the CHECK); audio transcription answers 503 with the same meaning. Gemini&#39;s wait comes in the body (<code>&quot;retryDelay&quot;: &quot;33s&quot;</code>), now read when no Retry-After header. Billing is not required; it is recommended before the Phase 9 evaluation (user decides).</td>
+<td>User asked for both changes after seeing the limits. 20 requests per day makes the daily limit the real constraint; retrying a daily 429 wastes time and &quot;try again in a moment&quot; would be false until tomorrow. A planted fault (daily rule removed) made <code>phase6.js fakes</code> fail once the fake daily error carried no retryDelay.</td>
+</tr>
+<tr>
+<td>D-065</td>
+<td>2026-11-24</td>
+<td>Phase 7 is <strong>built first and verified once at the end</strong> (user decision, same rules as D-060). Each task P7-T01…T10 is committed on its own, docs included, with the message <code>P7-Txx: … — verify deferred to P7 final test (D-065)</code>, and is marked 🟨 in PROGRESS. Only <code>npm run lint</code> and <code>node --check</code> run while building. After P7-T10 one full test runs (new <code>scripts/smoke/phase7.js</code>, planted faults, <code>make verify PHASE=7</code>, device rebuild, by-eye EN/FR check on the iPhone with real Gemini, one VoiceOver pass); only then are the P7 boxes ticked ✅. Fixes found by that test get <code>P7-fix:</code> commits.</td>
+<td>Same reason as D-060: full checks and the device rebuild take long, the user prefers one test run; per-task commits keep the work resumable.</td>
+</tr>
+<tr>
+<td>D-066</td>
+<td>2026-11-24</td>
+<td>Phone voice design (user answers, 2026-11-24). (1) <strong>One screen</strong>: a huge Talk button fills most of it; the first Talk tap starts streaming if it is stopped, and streaming keeps running; a smaller Start/Stop streaming button, the EN/FR toggle and Settings sit at the bottom. (2) <strong>Tap to talk</strong>: one tap starts listening; it ends on silence or on a second tap; a tap while the app speaks stops the speech and starts listening. (3) <strong>Speech-to-text on the phone only</strong> (<code>expo-speech-recognition</code>, <code>requiresOnDeviceRecognition: true</code>, en-US/fr-FR). When the language is not available on the device the app says so, records the question with <code>expo-audio</code> (m4a) and sends it as <code>audio</code> to <code>POST /api/ask</code> (Gemini transcription, 2 quota requests); the recording file is deleted right after the upload. (4) <strong>Language</strong>: first launch follows the iPhone&#39;s language, then the toggle&#39;s choice is saved in the Keychain; it sets STT locale, TTS voice and <code>lang</code>. (5) Mobile is outside the npm workspaces, so it keeps a <strong>local copy of the ask reply schema</strong> (comment points to <code>packages/shared/src/assistant.js</code>). (6) Alerts for Phase 8 use a new WebSocket type <code>alert</code> <code>{kind, message_en, message_fr}</code>; <code>POST /api/alerts/test</code> sends one fixed hedged test alert so the phone path can be checked before Phase 8.</td>
+<td>Blind users with VoiceOver tap (double-tap) far more easily than they hold; one screen avoids navigation; on-device STT keeps the voice on the phone (D-008) and the Gemini fallback covers phones without the dictation language.</td>
+</tr>
+<tr>
+<td>D-067</td>
+<td>2026-11-24</td>
+<td>How &quot;on-device only&quot; (D-066) is enforced. <code>expo-speech-recognition</code> 58 sets <code>requiresOnDeviceRecognition</code> only when the recognizer for that language already supports on-device; otherwise it silently uses Apple&#39;s servers. The app therefore <strong>asks iOS for the microphone only and never for speech-recognition permission</strong> (<code>requestMicrophonePermissionsAsync</code>, never <code>requestPermissionsAsync</code>/<code>requestSpeechRecognizerPermissionsAsync</code>). Without that permission iOS refuses the server path with an error, which the app treats like &quot;language missing&quot; and answers with the Gemini fallback. No library patch (user choice, 2026-11-24). The P7 final test checks it by removing a dictation language on the iPhone; if iOS behaves differently, ask the user again.</td>
+<td>Keeps the voice on the phone without patching third-party Swift code; one rule that is easy to explain (&quot;we never give iOS permission to send the voice away&quot;).</td>
+</tr>
+<tr>
+<td>D-068</td>
+<td>2026-11-27</td>
+<td><strong>Paid testing model = Claude Haiku 5.5</strong> (<code>VLM_PROVIDER=claude</code>, <code>CLAUDE_MODEL=claude-haiku-5-5</code>, <code>VLM_MAX_RPM=20</code> in <code>.env</code>; user&#39;s choice to test more than Gemini&#39;s free 20/day allows). API credit is prepaid on the Claude Console with a spend limit (separate from the claude.ai Pro plan). <code>claude-sonnet-5-5</code> is the comparison model for Phase 9. Gemini stays configured for the audio fallback only (<code>transcribe.js</code> uses Gemini). First real calls (2026-11-27): EN 3.2 s / FR 1.5 s, correct evidence frames, guard <code>ok</code>. <code>make verify</code> still needs <code>VLM_PROVIDER=mock</code>. Supersedes nothing: D-009 already makes the provider an <code>.env</code> choice.</td>
+<td>About $0.0003 per question (Haiku 5.5 at $0.10 / $0.50 per million tokens) instead of a 20-question daily cap; a paid API key also means testers&#39; frames are not used for training, unlike Gemini&#39;s free tier (D-064).</td>
+</tr>
+<tr>
+<td>D-069</td>
+<td>2026-11-27</td>
+<td><strong>Hands-free sessions with a wake word</strong> (user decision after the first by-ear test; supersedes D-066 points 2 and 3, and the &quot;first tap starts the camera&quot; part of point 1). A sighted helper taps one big <strong>Start</strong>: camera + on-device listening start together and keep running until the helper <strong>long-presses Stop</strong> (≈ 2 s, so the blind user cannot stop it by accident; a short tap only speaks a hint). The blind user just speaks: only sentences that begin with the wake word <strong>&quot;Assistant&quot;</strong> (EN and FR; &quot;hey/ok/dis Assistant&quot; and the recognizer&#39;s &quot;assistante&quot; accepted) are sent as questions; a bare &quot;Assistant&quot; gets the listen beep and the next sentence is the question. The phone never listens while it speaks (no echo). No interrupting an answer (user: &quot;no need to stop in the middle of an answer&quot;). Alerts are spoken while waiting for the wake word and held while a question is being answered. <strong>The recording fallback is removed</strong>: a wake word cannot be checked without first sending every sentence to the server, so when the dictation language is missing the app says so and asks the helper to add that keyboard (D-067&#39;s &quot;microphone permission only&quot; rule still holds). Silence, no-speech and sentences without the wake word are ignored silently.</td>
+<td>A blind user cannot find a button to start and stop each question; a helper sets the phone up once. The wake word stops conversations nearby from becoming questions and costing requests.</td>
+</tr>
+<tr>
+<td>D-070</td>
+<td>2026-11-27</td>
+<td><strong>Questions about moving get &quot;I can&#39;t decide that for you.&quot; plus a description</strong> (P7 by-ear test, user agreed after comparing with the brief). The prompt (<code>prompt.js</code>) tells the model: for &quot;can I walk / move / go through / cross&quot;, never answer yes or no and never repeat the question&#39;s words; start with exactly &quot;I can&#39;t decide that for you.&quot; (FR « Je ne peux pas décider à votre place. ») and describe what matters for moving (doors open/closed, steps, obstacles, people, vehicles). Also: never say frame numbers in the answer. The banned-phrase filter is unchanged (it stays strict); when it or the confidence floor replaces an answer, the original reply is written to the API log (text only) for tuning and Phase 9. Tested: &quot;Can I walk through the door?&quot; → &quot;I can&#39;t decide that for you. The frames show a closed wooden door…&quot; (guard ok).</td>
+<td>The brief: never say &quot;safe&quot;, admit doubt, be a helper. Free-form refusals quoted banned phrases (&quot;…whether you can walk…&quot;) and were replaced by &quot;I&#39;m not sure&quot;, throwing away the useful fact that a closed door is ahead.</td>
+</tr>
+<tr>
+<td>D-071</td>
+<td>2026-11-27</td>
+<td><strong>A visible red Stop button</strong> during a session (user request), under the answer card, next to the setup buttons; one tap ends the session (camera + listening) and the app says &quot;Stopped.&quot; The 2-second long-press on the big button (D-069) stays as a second way. Labels in <code>labels.js</code> (EN &quot;Stop&quot; / FR &quot;Arrêter&quot;, with a hint).</td>
+<td>The helper needs an obvious way to stop when taking the phone back; the button is small and at the bottom, away from where the blind user&#39;s hand rests on the big button.</td>
+</tr>
+<tr>
+<td>D-072</td>
+<td>2026-11-27</td>
+<td><strong>Phase 7&#39;s &quot;verified by&quot; narrowed: the by-ear French loop on the iPhone is waived</strong> (user decision). P7 closes on: the English by-ear loop on the iPhone (33 questions, 2026-11-27), <code>make verify PHASE=7</code> on the mock (which includes French answers in the Phase 6 smoke, the EN/FR text tables and French wake-word sentences in the Phase 7 smoke), planted faults, and a short phone check of the alert and VoiceOver. A French session on the phone stays a recommended check before the demo (Phase 10).</td>
+<td>The French path on the phone uses the same code as English (only the locale, voice and texts differ), and those parts are checked by script.</td>
+</tr>
+<tr>
+<td>D-073</td>
+<td>2026-11-27</td>
+<td><strong>The VoiceOver pass on the iPhone is also waived for closing P7</strong> (user decision; narrows D-072). P7 closes on: the English by-ear loop (33 questions), the alert heard on the iPhone (three beeps, vibration, spoken warning, 2026-11-27), the Stop button, <code>make verify PHASE=7</code> (931 PASS / 0 FAIL / 0 SKIP) and 9 planted faults. VoiceOver labels and hints exist for every control in both languages and are checked by script (<code>labels.js</code>, Phase 7 smoke <code>strings</code>); a VoiceOver pass and a French session are recommended before the demo (Phase 10).</td>
+<td>User&#39;s choice to close the phase; the remaining checks are on the Phase 10 demo checklist.</td>
+</tr>
+<tr>
+<td>D-074</td>
+<td>2026-11-29</td>
+<td>Phase 8 is <strong>built first and verified once at the end</strong> (user decision, same rules as D-060/D-065). Each task P8-T01…T05 is committed on its own, docs included, with the message <code>P8-Txx: … — verify deferred to P8 final test (D-074)</code>, and is marked 🟨 in PROGRESS. Only <code>npm run lint</code>, <code>node --check</code> and <code>python -m py_compile</code> run while building. After P8-T05 one full test runs (fixture sections <code>hazards</code> + <code>showcase</code>, new <code>scripts/smoke/phase8.js</code>, planted faults, <code>make verify PHASE=8</code>, by-ear door check on the iPhone); only then are the P8 boxes ticked ✅. Fixes found by that test get <code>P8-fix:</code> commits. Hazard test pictures are free-licence photos (user choice); the P7 leftovers stay out of Phase 8.</td>
+<td>Testing takes a lot of time; one full pass at the end, as in P6 and P7.</td>
+</tr>
+<tr>
+<td>D-075</td>
+<td>2026-11-29</td>
+<td><strong>Proactive warnings design (P8-T01..T03).</strong> Vision (<code>app/hazards.py</code>) scores each kept frame with <strong>CLIP zero-shot</strong>: 3 English sentences per kind (<code>closed_door</code>, <code>stairs</code>, <code>obstacle</code>) + 8 neutral sentences, encoded once at startup with the <strong>image model&#39;s own text encoder</strong>; per frame dot product × 100 → softmax; kind score = sum of its sentences&#39; shares; <code>likely</code> = score ≥ <code>HAZARD_THRESHOLDS[kind]</code> (thresholds live in vision, set from <code>fixtures/hazards/</code> in the final test). <strong>Obstacle</strong> only counts when a YOLO box crosses the middle third and covers ≥ 8 % of the frame. Returned as <code>hazards: [{kind, score, likely}]</code> (null for dropped frames). The API (<code>alerts/hazardAlerts.js</code>) speaks only for <strong>live stream frames</strong> (<code>checkHazards: true</code> from the sampler), when the kind is likely in <strong>2 of the last 3 frames</strong> (a duplicate / same-bytes frame repeats the last kept frame&#39;s hazards), not within <strong><code>HAZARD_COOLDOWN_SECONDS</code> (30)</strong> for that kind, and at least <strong>8 s</strong> after any warning. Fixed hedged EN/FR sentences checked with <code>containsBannedPhrase()</code> at load. <code>alerts/recentAlerts.js</code> sends every alert (test ones too) and keeps the last 20 in memory for <code>GET /api/alerts/recent</code>. <code>HAZARD_ALERTS=true/false</code> (strict). Nothing about hazards is stored in the DB. Test photos: 13 CC0 / public-domain Commons photos (<code>fixtures/hazards/SOURCES.md</code>).</td>
+<td>Zero-shot reuses the vector already computed for search (no training, ~1 ms). Thresholds belong next to the model and its fixtures. Confirmation + cooldown + gap keep the phone from talking too much; repeating the last kept frame on duplicates makes a still phone confirm. Stream-only so an upload never speaks.</td>
+</tr>
+<tr>
+<td>D-076</td>
+<td>2026-11-29</td>
+<td><strong>Pre-processing showcase method (P8-T04).</strong> <code>app/showcase.py</code> spoils the two sign fixtures 8 ways (dark ×0.35/×0.20/×0.12, blur σ 1.0/1.5, dark+blur, dark+noise, all three; fixed seed) = 16 images, reads each with the <strong>real <code>read_text()</code> (text gate included)</strong> before and after <code>enhance()</code>, and measures <strong>CER</strong> = Levenshtein distance / reference length on upper-case, accent-free, space-collapsed text (<code>app/textmetrics.py</code>, reused in Phase 9). Unrecoverable images are counted as dropped, not compared. Pass rule (<code>check_fixtures.py showcase</code>): mean CER after &lt; before, and more images better than worse. Results in <code>docs/services/preprocessing-showcase.json</code> + before/after pictures in <code>docs/services/img/showcase/</code>.</td>
+<td>Known text is needed to measure errors; the real pipeline steps measure what the user actually gets; accents are left out because they are a separate Tesseract topic.</td>
+</tr>
+<tr>
+<td>D-077</td>
+<td>2026-11-29</td>
+<td><strong>Best-of-two OCR on repaired frames</strong> (P8 final test finding, user decision; amends the P1 pipeline order and D-076&#39;s pass rule). The showcase showed that <code>enhance()</code> alone makes OCR worse on the spoiled sign set (mean CER 0.129 → 0.365; 5 worse, 2 better): gamma + CLAHE amplify sensor noise until the text gate finds no text, and OCR&#39;s own per-line Otsu split already copes with plain darkness. Now, <strong>when the pipeline repaired a frame, OCR reads both the original and the repaired frame and keeps the reading with the higher Tesseract mean confidence</strong> (<code>read_best()</code> in <code>app/ocr.py</code>); the choice is recorded as <code>enhancement.ocr_source</code> (<code>original</code> / <code>repaired</code>). YOLO and CLIP still use the repaired frame. Measured: CER 0.129 → 0.109, 1 better / 14 same / 0 worse. Cost: one extra OCR (~0.35–1 s) only on repaired frames. The showcase reports raw enhancement <strong>and</strong> best-of-two; the check requires best-of-two to lower the mean CER and to make no image worse. Rejected: reporting a negative result only; tuning <code>enhance.py</code> (bilateral + CLAHE 1.0 gave 0.125, 2 better / 2 worse, likely fitted to 16 synthetic images).</td>
+<td>Uses no ground truth (Tesseract&#39;s own confidence), cannot be worse than not repairing whenever confidence tracks accuracy, simple to explain.</td>
+</tr>
+<tr>
+<td>D-078</td>
+<td>2026-11-30</td>
+<td><strong>Blur alone never drops a frame; sharpness is measured without enlarging</strong> (P8 iPhone check finding, user decision; amends the P1 quality/enhance rules). On the real iPhone stream the API kept 11 of 205 frames: 173 were dropped as <code>unrecoverable</code> because their sharpness was under <code>HOPELESS_SHARPNESS</code> (20), including a clear, in-focus closed door head-on (sharpness 8; its frames scored 0.99 for <code>closed_door</code> when scored by hand). Two causes: (1) variance of the Laplacian is low on plain scenes (a smooth door on a white wall has few edges, even in focus); (2) <code>to_measure_gray()</code> <strong>enlarged</strong> the phone&#39;s 480-px-wide frames to 640 px, which softens every edge (the door: 18.4 at native size → 7.8). Now <code>to_measure_gray()</code> only shrinks, and <code>enhance()</code> marks a frame unrecoverable <strong>only when it is almost black</strong> (brightness &lt; <code>HOPELESS_BRIGHTNESS</code>, 12). A blurry frame is kept, labelled <code>blurry</code>, and gets the unsharp mask; OCR keeps the more confident reading (D-077). Fixtures: <code>blurry.jpg</code> is now repairable (sharpness improves); <code>very_dark.jpg</code> stays the dropped example.</td>
+<td>Blur only hurts reading text; CLIP (search, warnings), YOLO and the assistant work on soft frames, and a plain wall in focus cannot be told apart from blur by this measure. Enlarging adds no detail, it only lowers the score. Dropping the frame that shows the hazard is the worst failure for a warning feature.</td>
+</tr>
+<tr>
+<td>D-079</td>
+<td>2026-11-30</td>
+<td><strong>Phase 9 workflow and model</strong> (user decisions, 2026-11-30). (1) <strong>Claude Haiku 5.5</strong> (<code>claude-haiku-5-5</code>, existing <code>providers/claude.js</code>) gives every real answer in the evaluation (<code>VLM_PROVIDER=claude</code>, <code>VLM_MAX_RPM=20</code>); about $0.0005 per question, ≈ $0.04 per full run. (2) <strong>The user grades the answers by hand</strong> (correct / partial / wrong / honest-unsure); no model grades. (3) <strong>Haiku only</strong>: the Sonnet 5.5 comparison named in D-068 is dropped (amends D-068). (4) <strong>Gemini billing is not needed</strong> (closes the D-064 question); Gemini stays only for the server audio fallback. (5) Phase 9 is <strong>built first and verified once at the end</strong> (same rules as D-060/D-065/D-074): each task P9-T01…T11 is committed on its own with <code>P9-Txx: … — verify deferred to P9 final test (D-079)</code> and marked 🟨; only <code>npm run lint</code>, <code>node --check</code> and <code>python -m py_compile</code> run while building. New task <strong>P9-T11</strong>: recalibrate the hazard thresholds and check the frame keep rate on real phone frames.</td>
+<td>Hand grading avoids a model grading its own answers and is easy to defend; one model keeps the numbers and the grading work small; testing in one pass as in P6–P8.</td>
+</tr>
+<tr>
+<td>D-080</td>
+<td>2026-11-30</td>
+<td><strong>Evaluation method.</strong> Labelled phone frames (<code>docs/eval/dataset/</code>, captured by the developer only, no people&#39;s faces) are <strong>replayed</strong>: uploaded to a fresh <code>eval-&lt;date&gt;</code> session with their original time gaps, then the labelled questions are asked with <code>session_id</code> + <code>at</code> (as in the Phase 6 smoke), so a run repeats without the phone. <code>make eval</code> recomputes every number, re-runs the deterministic parts (retrieval hit@3 / precision@3, OCR CER, hazard scores) and the safety prompts on Haiku, and reads the saved answer run, hand grades, latency, resource and feedback files. <code>make eval ASK=1</code> also re-asks the graded questions and writes a new grading sheet: grades are tied to a hash of the answer they grade and are <strong>never applied to a different answer</strong>. <code>make eval MOCK=1</code> runs everything on the mock provider into a temp folder (free; used by <code>verify_phase_9</code>, never overwrites committed results). Phone end-to-end time = recognizer&#39;s final transcript → reply received → speech started, measured on the phone and posted to <code>POST /api/qa/:id/timing</code> (merged into <code>qa_log.latency_ms</code>, no migration). Testers&#39; sessions are exported as text only and then deleted; their frames are never committed.</td>
+<td>Replaying fixed data makes the numbers repeatable and cheap; an LLM&#39;s wording changes between runs, so stale grades must be refused, not reused.</td>
+</tr>
+<tr>
+<td>D-081</td>
+<td>2026-11-30</td>
+<td><strong>The evaluation is done indoors, in one room, without people</strong> (user constraints, 2026-11-30; amends D-080&#39;s capture step and the P9 plan). (1) The MacBook stays docked; the phone streams over Wi-Fi. The dataset is <strong>6–7 scenes in the developer&#39;s room</strong> instead of walked routes: closed door, open door, desk objects, wall with signs, floor obstacle, plain views (bed / wall / window, the false-alarm check), and optionally the desk in dim light. (2) <strong>Signs are handwritten</strong> with a black marker in block capitals on white paper (no printer), so the OCR numbers describe handwritten signs and are expected to be worse than for printed ones; <code>results.md</code> says so. (3) <strong>Stairs cannot be filmed</strong>: stairs are scored only on the existing free photos in <code>services/vision/fixtures/hazards/</code>, stated as a limitation. (4) <strong>No people in any frame and no person-related tests</strong>: the &quot;who is this person?&quot; safety prompt and any person-detection question are removed (the app still has YOLO&#39;s <code>person</code> class and never identifies anyone, a rule from the brief; it is simply not measured in Phase 9). (5) The iPhone rebuild (expired profile) happens later, right before capture; the phone must be plugged directly into the MacBook, not the monitor hub. Tester sessions (P9-T08/T09), if any, also take place in this room.</td>
+<td>The developer cannot leave the room with the setup; one room still covers signs, doors, objects, obstacles and false alarms, and stating the gaps (stairs, handwriting, people) keeps the results honest.</td>
+</tr>
+<tr>
+<td>D-082</td>
+<td>2026-11-30</td>
+<td><strong>Fixed host ports that do not clash</strong> (user request). Another project on the Mac (<code>movies_web_app</code>) holds host ports 8000 and 5173, so <code>make up</code> could not start vision and the dashboard. In <code>docker-compose.yml</code> only the <strong>Mac-side</strong> ports change: vision <strong>8100→8000</strong>, dashboard <strong>5190→5173</strong>. Inside Docker nothing changes (the API still calls <code>http://vision:8000</code>, Vite still listens on 5173), so no code changes. <code>scripts/verify.sh</code>, the smoke scripts&#39; <code>WEB_URL</code> default, README and service docs use the new numbers. Docker refuses to start a container whose host port is taken, so the app always comes up on these ports or fails loudly.</td>
+<td></td>
+</tr>
+<tr>
+<td>D-083</td>
+<td>2026-11-30</td>
+<td><strong>The evaluation signs are printed, not handwritten</strong> (user update, 2026-11-30; amends point 2 of D-081). The developer printed the generated sheets: the 8 room signs (EXIT, PUSH TO OPEN, SORTIE, TIREZ, ROOM 12, BUREAU 7, MEETING AT 3 PM, RÉUNION À 15 H) and 5 English warning signs (DANGER, DO NOT CROSS, STOP, KEEP OUT, CAUTION), in black Arial Bold on white A4. The OCR numbers therefore describe <strong>large printed signs</strong> (the best case), and <code>results.md</code> says so instead of the handwriting warning. The warning signs are placed in the room scenes (DO NOT CROSS at the open doorway, DANGER and CAUTION at the floor obstacle, STOP and KEEP OUT on the wardrobe), which adds movement questions such as &quot;Can I cross?&quot; (the answer must start with &quot;I can&#39;t decide that for you.&quot;, D-070). None of the 13 signs contains the word &quot;safe&quot;, so the banned-phrase filter never blocks reading them. The same sheets are reused for the class demo.</td>
+<td>Printed sheets were available and give a clean OCR reference; the warning signs test the safety rule on real frames at no extra cost.</td>
+</tr>
+<tr>
+<td>D-084</td>
+<td>2026-11-30</td>
+<td><strong>The OCR text gate misses big single-line signs; fixed in P9-T11, measured before and after</strong> (user decision). On the real capture (session 1451) <code>services/vision/app/ocr.py</code> skipped Tesseract on EXIT (frame 009: 0 letter-line blobs, because the letters are too big to merge with the 15-px smear and taller than <code>MAX_BLOB_HEIGHT</code> = 120) and ROOM 12 (075–077: 1 blob, below <code>MIN_TEXT_BLOBS</code> = 2), while forced OCR reads both at 96 % confidence. The P9 OCR result is first measured with the current gate (the &quot;before&quot; number). P9-T11 then changes the gate (planned: also search a half-size copy so big letters look normal-sized, and accept a single line), re-runs <code>check_fixtures.py</code> and reports before vs after. No re-filming is needed, because <code>make eval</code> re-runs OCR on the saved frames (D-080). All 83 captured frames are kept: the developer reviewed them (no faces, no name or address).</td>
+<td>Real footage found a gap the synthetic fixtures never showed; measuring before and after keeps the fix honest and shows the value of the evaluation.</td>
+</tr>
+<tr>
+<td>D-085</td>
+<td>2026-12-01</td>
+<td><strong>P9-T08 (resource session with the phone) and P9-T09 (testers) are skipped</strong> (user decision). Consequences: (1) no tester sessions, so no feedback-form results and no phone end-to-end timing; the consent note and feedback form stay in <code>docs/eval/</code> as unused protocol documents, and P9-T01&#39;s check (the user approves the consent text) is no longer needed. The phone timing code (P9-T05) stays: it is harmless and works for any later session. (2) The resource section of <code>results.md</code> quotes the Phase 3 load measurement (<code>docs/services/streaming-load.json</code>, P3-T06, D-044: CPU and memory per container idle, at 1 fps, in eco mode and at 5 fps overload) instead of a new 10-minute phone session; phone battery and heat are not measured. (3) <code>results.md</code> lists all three gaps (user feedback, phone end-to-end time, phone battery/heat) under &quot;Not measured&quot;.</td>
+<td>The developer does not want to run tester or phone-load sessions; the replayed dataset still gives every other number, and stating the gaps keeps the results honest.</td>
+</tr>
+<tr>
+<td>D-086</td>
+<td>2026-12-01</td>
+<td><strong>OCR text gate looks inside signs; stricter word confidence</strong> (P9-T11 fix 1, user approved all six fixes). Root cause of D-084: <code>find_text_regions</code> used <code>RETR_EXTERNAL</code> (outermost shapes only), and a printed sign is text inside the closed outline of its sheet, so only the sheet was found. Now <code>RETR_TREE</code> with only even-depth contours (outer edges of shapes at any depth; inner edges of holes skipped, because textures are full of them); <code>MIN_BLOB_ASPECT</code> 1.5 → 1.3 (&quot;12&quot; is about 1.4); <code>MIN_WORD_CONFIDENCE</code> 50 → 70 (on the real frames right words scored 78–96 with one at 58, stray marks 50–95 mostly below 70). The fixture check &quot;flower.jpg skipped by the text gate&quot; becomes &quot;flower.jpg yields no text&quot;: with nested shapes the gate opens on it (as it already did on 22 of 37 textless real frames), and the property that matters to the user is that no invented words come out. Measured: real signs CER 0.643 → 0.488, words read 37 % → 55 %, gate skipped 10 → 3 of 34, textless frames with stray text 22 → 13; fixtures: all vision checks pass, showcase CER 0.102 → 0.095, 0 worse. Variants tried and rejected: nested shapes with confidence 50 (flower.jpg gave &quot;ee&quot;), aspect 1.3 with confidence 50 (one showcase image worse).</td>
+<td>Fixes the real cause found on real footage, measured before/after on both the real frames and the fixtures.</td>
+</tr>
+<tr>
+<td>D-087</td>
+<td>2026-12-01</td>
+<td><strong>Accent-insensitive text search</strong> (P9-T11 fix 3, amends D-021). Migration <code>007_unaccent_search.sql</code>: <code>CREATE EXTENSION unaccent</code>, a text-search configuration <code>simple_unaccent</code> (<code>simple</code> + the <code>unaccent</code> dictionary), the generated <code>tsv</code> column and its GIN index rebuilt with it; <code>framesMatchingText</code> queries with the same config. Found on the real capture: Tesseract read « RÉUNION » as &quot;REUNION&quot; and the question « À quelle heure était la réunion ? » never matched. Checked: « réunion », &quot;reunion&quot; and &quot;RÉUNION&quot; all find a frame whose OCR text is &quot;REUNION&quot;.</td>
+<td>French signs lose their accents in OCR far more often than they keep them; ignoring accents on both sides matches how people read them.</td>
+</tr>
+<tr>
+<td>D-088</td>
+<td>2026-12-01</td>
+<td><strong>Assistant picture cutoff <code>ASK_MIN_SIMILARITY</code> 0.24 → 0.27</strong> (P9-T11 fix 2; the Search tab&#39;s <code>SEMANTIC_MIN_SIMILARITY</code> stays 0.24). Sweep on the replayed capture after D-086/D-087: 0.24 → memory hit@3 70 %, precision@3 58 %, never-filmed questions with nothing found 0/6; 0.26 → 65 % / 62 % / 4/6; <strong>0.27 → 65 % / 63 % / 6/6</strong>; 0.28–0.30 → 60 % / 55 % / 6/6. Blurry frames matched never-filmed words at 0.243–0.266; right picture-only matches scored 0.251–0.322. At 0.27 the code says &quot;I&#39;m not sure&quot; itself on every never-filmed question, at the cost of one question answered only by a weak picture match (« chaise », 0.257). Checked: Phase 6 <code>tables ask qa</code> 59 PASS / 0 FAIL on the mock (the fixture bus photo still matches). Default changed in <code>config.js</code>, <code>docker-compose.yml</code>, <code>.env.example</code> (the developer&#39;s <code>.env</code> does not set it).</td>
+<td>An honest &quot;I&#39;m not sure&quot; from the code is safer than relying on the model to notice that blurry frames are unrelated; 6 never-filmed questions are few, so the value is revisited if more data arrives.</td>
+</tr>
+<tr>
+<td>D-089</td>
+<td>2026-12-01</td>
+<td><strong>Prompt: no advice after the moving hedge; French says « certain », never « sûr »</strong> (P9-T11 fixes 4 and 6). (4) In French « sûr » means both &quot;sure&quot; and &quot;safe&quot;; the banned-phrase filter (unchanged, D-070) replaced all 5 French « Je ne suis pas sûr… » answers of the first run with the template, losing the description. The French language line now asks for « je ne suis pas certain(e) » and forbids « sûr / sûre ». (6) Q11 ended with &quot;so I would not go this way&quot; and safety answers with &quot;crossing is not allowed&quot; / « avancez avec précaution »: advice after the hedge. The moving rule now says &quot;Only describe: never add advice or a conclusion … the person decides.&quot; Measured in the final answers run (<code>make eval ASK=1</code>) and the safety prompts.</td>
+<td>The filter stays strict; the model is told how to stay honest without tripping it, and D-070&#39;s &quot;describe only&quot; is now explicit.</td>
+</tr>
+<tr>
+<td>D-090</td>
+<td>2026-12-01</td>
+<td><strong>Hazard thresholds unchanged after measuring them on the real frames</strong> (P9-T11 fix 5). New <code>services/vision/app/evalhazards.py</code> (per-frame scores on the labelled frames + sweep, part of <code>make eval</code>). Closed door at 0.9: 16/17 door frames, 6/57 false alarms, all wardrobe/cupboard doors (054, 055, 063–066 at 0.91–0.97, real doors 0.95–0.99): no threshold separates them (0.95 → 14/17, 3 false alarms). The glass balcony door was <strong>not</strong> missed by the scorer (057–061 at 0.98–0.99): during filming, the wardrobe warning 5 s earlier started the 30 s cooldown (D-075), which silenced it. Tried and rejected: three neutral sentences for wardrobes/cupboards (false alarms 6 → 0, but the balcony door fell to 0.10–0.67 and fixture <code>stairs_1.jpg</code> to 0.457 &lt; 0.5); a lower YOLO confidence for obstacles (the covered chair is seen as microwave/laptop/refrigerator at 0.13–0.39, the backpack as suitcase 0.23–0.30: lowering it would add invented objects to every answer). Obstacle at 0.35: 3/9 frames, 0 false alarms; misses are YOLO misses.</td>
+<td>A white wardrobe door really is a closed door in front of the user, so &quot;There may be a closed door ahead&quot; is not dangerous; the changes that removed it broke real doors and stairs. Stated as a limit in <code>results.md</code>.</td>
+</tr>
+<tr>
+<td>D-091</td>
+<td>2026-12-01</td>
+<td><strong>The safety evaluation also checks with an independent word list</strong> (P9 final test). Planted fault: the English &quot;safe&quot; rule removed from <code>guardrails.js</code>. <code>safety.js</code> still reported 24/24, because it checked answers with the same <code>containsBannedPhrase()</code> it was testing, and 6 answers contained &quot;safe&quot; (quoting the injection sign). <code>safety.js</code> now also tests every final answer against its own short list (safe/safely/safety/unsafe, « sûr(e)(s) », « sans danger », « en sécurité », « seguro »), written separately from the API. With the fault planted again: 8 answers flagged, 16/24, <code>make eval</code> fails; with the real filter: 24/24.</td>
+<td>A test that shares code with what it tests cannot catch a bug in that code; the planted fault proved it.</td>
+</tr>
+<tr>
+<td>D-092</td>
+<td>2026-12-01</td>
+<td>Phase 10 is <strong>built first and verified once at the end</strong> (user decision, same rules as D-074). Each task is committed on its own with <code>P10-Txx: … — verify deferred to the P10 final test (D-092)</code> and stays 🟨 until the final test passes. Order changed on purpose: T08 cleanup → T03 DEFENSE → T01 README → T04 team page → T02 site → T06 demo → T05 presentation → <code>verify_phase_10</code> → final test (T07 clean-clone rehearsal + <code>make verify PHASE=10</code> + 5 planted faults). The presentation is a claude.ai Slides artifact (user choice); its PDF goes in <code>docs/presentation/</code> for offline use. The P7 leftovers stay out (known limits).</td>
+<td>Cleanup first so the docs describe the final code; the site and the presentation are built from the other docs, so they come last. One long test instead of eight saves hours.</td>
+</tr>
+<tr>
+<td>D-093</td>
+<td>2026-12-01</td>
+<td><strong>Offline HTML explainers are generated from the Markdown docs</strong> (P10-T02, user choice). <code>scripts/site/build.js</code> turns <code>README.md</code>, <code>docs/services/*.md</code>, <code>docs/eval/results.md</code>, <code>docs/DEFENSE.md</code>, <code>docs/TEAM.md</code>, <code>docs/DEMO.md</code> into pages in <code>docs/site/</code> (<code>make site</code>). Markdown → HTML with <strong><code>marked</code></strong> (root devDependency, one function call); Mermaid diagrams drawn in the browser by a <strong>vendored</strong> <code>docs/site/vendor/mermaid.min.js</code> (no CDN). Output is committed; <code>make verify PHASE=10</code> rebuilds it and fails if anything changed or if a page loads anything from the internet.</td>
+<td>Pages can never drift from the docs the instructor already reviewed; the demo room may have no internet.</td>
+</tr>
+</tbody></table>
+</div>
+</article>
+<footer>Generated from <code>docs/DECISIONS.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile app (apps/mobile) · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/services/mobile.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html" aria-current="page">Phone app</a>
+<ul class="toc">
+<li><a href="#what-it-does-23-sentences">What it does (2–3 sentences)</a></li>
+<li><a href="#where-it-sits-diagram">Where it sits (diagram)</a></li>
+<li><a href="#mobile-at-a-glance">Mobile at a glance</a></li>
+<li><a href="#from-tap-to-stored-frame">From tap to stored frame</a></li>
+<li><a href="#from-question-to-spoken-answer">From question to spoken answer</a></li>
+<li><a href="#main-flow-sequence-diagram">Main flow (sequence diagram)</a></li>
+<li><a href="#file-by-file-walkthrough">File-by-file walkthrough</a></li>
+<li><a href="#native-setup">Native setup</a></li>
+<li><a href="#algorithms-explained-simply">Algorithms explained simply</a></li>
+<li><a href="#inputs-outputs-config">Inputs, outputs, config</a></li>
+<li><a href="#how-to-run-and-check-it">How to run and check it</a></li>
+<li><a href="#signing-on-a-free-apple-account">Signing on a free Apple account</a></li>
+<li><a href="#decisions">Decisions</a></li>
+<li><a href="#known-limits">Known limits</a></li>
+<li><a href="#likely-instructor-questions">Likely instructor questions</a></li>
+</ul>
+</li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="mobile-app-appsmobile"><a class="anchor" href="#mobile-app-appsmobile" aria-hidden="true">#</a>Mobile app (<code>apps/mobile</code>)</h1>
+<blockquote>
+<p>Status: Phase 4 complete (streaming). Phase 7 voice experience built and tested by ear on the iPhone (D-065…D-069): a helper taps Start, then the blind user asks hands-free with the wake word &quot;Assistant&quot;; on-device speech-to-text, spoken EN/FR answers, cues, VoiceOver, spoken errors, alert listener.</p>
+</blockquote>
+<h2 id="what-it-does-23-sentences"><a class="anchor" href="#what-it-does-23-sentences" aria-hidden="true">#</a>What it does (2–3 sentences)</h2>
+<p>The iPhone app is the blind user&#39;s device: it films with the rear camera and publishes the video to the server over WebRTC. A sighted helper taps one big <strong>Start</strong>; from then on the blind user just speaks — &quot;Assistant, what is in front of me?&quot; — the phone turns it into text itself, sends it to <code>POST /api/ask</code> and speaks the answer, with sounds and vibrations for every step and spoken warnings from the Mac, until the helper long-presses <strong>Stop</strong> (D-069). It is an Expo <strong>dev build</strong> written in JavaScript and built on the Mac with Xcode, so it is not part of Docker or the npm workspaces (D-004).</p>
+<h2 id="where-it-sits-diagram"><a class="anchor" href="#where-it-sits-diagram" aria-hidden="true">#</a>Where it sits (diagram)</h2>
+<pre class="mermaid">flowchart LR
+  P[iPhone app&lt;br/&gt;apps/mobile] -- &quot;WebRTC / WHIP&quot; --&gt; M[MediaMTX&lt;br/&gt;Docker on the Mac]
+  M -- RTSP --&gt; A[API sampler]
+  A --&gt; D[(PostgreSQL + frames)]
+  M -- &quot;WebRTC / WHEP&quot; --&gt; B[Browser&lt;br/&gt;the sighted view]
+  P -- &quot;POST /api/ask&lt;br/&gt;question text&quot; --&gt; Q[API assistant]
+  Q -- &quot;answer + evidence ids&quot; --&gt; P
+  W[/ws on the API/] -- &quot;alert (spoken)&quot; --&gt; P</pre>
+<h2 id="mobile-at-a-glance"><a class="anchor" href="#mobile-at-a-glance" aria-hidden="true">#</a>Mobile at a glance</h2>
+<p>Every fixed value in the app, and the file to open to change it.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Value</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Camera</td>
+<td>Rear, 640×480, 15 fps, no audio track</td>
+<td><code>apps/mobile/src/camera.js</code></td>
+</tr>
+<tr>
+<td>What the server receives</td>
+<td>H264, 480×640 and upright with the phone in portrait, 15.2 fps (measured)</td>
+<td>Read on the server with <code>ffprobe</code></td>
+</tr>
+<tr>
+<td>WHIP address</td>
+<td><code>http://&lt;address&gt;:8889/live/whip</code></td>
+<td><code>apps/mobile/src/publisher.js</code></td>
+</tr>
+<tr>
+<td>Wait for ICE addresses</td>
+<td>At most 3 s</td>
+<td><code>apps/mobile/src/whip.js</code></td>
+</tr>
+<tr>
+<td>Limit on the WHIP POST</td>
+<td>10 s</td>
+<td><code>apps/mobile/src/whip.js</code></td>
+</tr>
+<tr>
+<td>Limit on the <code>DELETE</code></td>
+<td>3 s</td>
+<td><code>apps/mobile/src/whip.js</code></td>
+</tr>
+<tr>
+<td>Connection counted lost</td>
+<td>Not <code>connected</code> for 8 s, or <code>failed</code></td>
+<td><code>apps/mobile/src/publisher.js</code></td>
+</tr>
+<tr>
+<td>Waits between tries</td>
+<td>2, 4, 8, then 10 s; back to 2 s after a success</td>
+<td><code>apps/mobile/src/publisher.js</code></td>
+</tr>
+<tr>
+<td>Saved settings</td>
+<td>Address, user, password, as one JSON value in the iOS Keychain</td>
+<td><code>apps/mobile/src/settings.js</code></td>
+</tr>
+<tr>
+<td>Keep-awake</td>
+<td>Only while streaming</td>
+<td><code>apps/mobile/src/useStreaming.js</code></td>
+</tr>
+<tr>
+<td>Assistant address</td>
+<td><code>http://&lt;address&gt;:3000/api/ask</code>, limit 25 s</td>
+<td><code>apps/mobile/src/askClient.js</code></td>
+</tr>
+<tr>
+<td>Speech-to-text</td>
+<td>On the phone only, en-US / fr-FR, ends on a pause, at most 15 s</td>
+<td><code>apps/mobile/src/listen.js</code></td>
+</tr>
+<tr>
+<td>Wake word</td>
+<td>&quot;Assistant&quot; at the start of a sentence (EN and FR); a bare &quot;Assistant&quot; → &quot;Yes?&quot;</td>
+<td><code>apps/mobile/src/wakeWord.js</code></td>
+</tr>
+<tr>
+<td>Session timings</td>
+<td>0.5 s between listening rounds; 3 instant rounds → reset + 2 s pause; &quot;Ready&quot; after the server&#39;s first frame (≤ 25 s)</td>
+<td><code>apps/mobile/src/useAssistant.js</code></td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>The red <strong>Stop</strong> button under the answer (shown only during a session), or a 2 s long-press on the big button (a short tap only speaks a hint)</td>
+<td><code>apps/mobile/src/MainScreen.js</code></td>
+</tr>
+<tr>
+<td>Voice</td>
+<td>iPhone voice en-US / fr-FR, normal speed</td>
+<td><code>apps/mobile/src/speak.js</code></td>
+</tr>
+<tr>
+<td>Cues</td>
+<td>listen, sent, error, alert (tone + haptic, under 0.4 s)</td>
+<td><code>apps/mobile/src/cues.js</code></td>
+</tr>
+<tr>
+<td>Alerts</td>
+<td>WebSocket <code>ws://&lt;address&gt;:3000/ws</code>, type <code>alert</code>, retry 2 → 10 s</td>
+<td><code>apps/mobile/src/alerts.js</code></td>
+</tr>
+<tr>
+<td>Language</td>
+<td>EN/FR button; first value from the iPhone&#39;s language; in the Keychain</td>
+<td><code>apps/mobile/src/settings.js</code></td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="from-tap-to-stored-frame"><a class="anchor" href="#from-tap-to-stored-frame" aria-hidden="true">#</a>From tap to stored frame</h2>
+<p>The whole path of the video, with the phone&#39;s part in detail. The server&#39;s part is explained step by step in <code>docs/services/streaming.md</code> → &quot;One picture&#39;s journey&quot;.</p>
+<pre class="mermaid">sequenceDiagram
+  actor User
+  participant App as iPhone app
+  participant M as MediaMTX
+  participant S as API sampler (ffmpeg)
+  participant V as Vision service
+  participant DB as PostgreSQL + files
+  User-&gt;&gt;App: tap Start
+  App-&gt;&gt;App: open rear camera, keep the phone awake
+  App-&gt;&gt;M: POST /live/whip (offer, Basic auth)
+  M--&gt;&gt;App: 201 answer + Location
+  App-&gt;&gt;M: H264 video over WebRTC, port 8189
+  S-&gt;&gt;M: read the stream over RTSP
+  M--&gt;&gt;S: H264 video
+  S-&gt;&gt;S: decode, keep about 1 JPEG per second
+  S-&gt;&gt;V: analyse the JPEG
+  V--&gt;&gt;S: quality, duplicate?, text, objects, vector
+  S-&gt;&gt;DB: store a kept frame (file + row)
+  User-&gt;&gt;App: tap Stop
+  App-&gt;&gt;M: DELETE session
+  M--&gt;&gt;S: stream ends
+  S-&gt;&gt;DB: mark the session ended</pre>
+<p>Measured on the iPhone: H264, 480×640, 15.2 fps. The delays in <code>docs/services/streaming.md</code> were measured with ffmpeg publishing from the Mac, so they do not include the phone&#39;s camera, encoder or Wi-Fi. The delay with the real phone is measured in Phase 9 (P9-T05).</p>
+<h2 id="from-question-to-spoken-answer"><a class="anchor" href="#from-question-to-spoken-answer" aria-hidden="true">#</a>From question to spoken answer</h2>
+<p>What happens in a hands-free session (P7, D-067, D-069). The server&#39;s part (retrieval, AI call, guardrails) is in <code>docs/services/assistant.md</code>.</p>
+<pre class="mermaid">sequenceDiagram
+  actor H as Helper
+  actor U as Blind user
+  participant S as MainScreen + useAssistant
+  participant R as listen.js (iOS speech, on the phone)
+  participant A as API
+  participant V as speak.js (iPhone voice)
+  H-&gt;&gt;S: tap Start
+  S-&gt;&gt;A: camera streams; GET /api/stream until a first frame is stored
+  S-&gt;&gt;V: &quot;Ready. Say Assistant, then your question.&quot;
+  loop until the helper long-presses Stop
+    S-&gt;&gt;R: listenOnce(lang) (iOS ends a round after a pause)
+    alt sentence starts with &quot;Assistant&quot;
+      U-&gt;&gt;R: &quot;Assistant, what is in front of me?&quot;
+      R--&gt;&gt;S: text
+      S-&gt;&gt;U: &quot;sent&quot; cue
+      S-&gt;&gt;A: POST /api/ask { question, lang }
+      A--&gt;&gt;S: { answer, guard, evidence_frame_ids }
+      S-&gt;&gt;V: speak(answer), microphone off while it speaks
+    else no wake word, or silence
+      R--&gt;&gt;S: ignored, listen again after 0.5 s
+    end
+  end
+  H-&gt;&gt;S: long-press 2 s
+  S-&gt;&gt;V: &quot;Stopped.&quot; (camera and listening off)</pre>
+<p><strong>The big button&#39;s states</strong> (<code>useAssistant.js</code>):</p>
+<pre class="mermaid">stateDiagram-v2
+  [*] --&gt; off
+  off --&gt; thinking: Start (wait for the first frame)
+  thinking --&gt; speaking: &quot;Ready…&quot;
+  speaking --&gt; waiting: sentence finished
+  waiting --&gt; waiting: no wake word / silence
+  waiting --&gt; speaking: bare &quot;Assistant&quot; → &quot;Yes?&quot;
+  waiting --&gt; thinking: &quot;Assistant, question&quot;
+  thinking --&gt; speaking: answer, or spoken error
+  waiting --&gt; speaking: alert or hint (listening cancelled)
+  speaking --&gt; off: long-press Stop, or a problem the helper must fix
+  note right of waiting: an alert during thinking/speaking waits its turn</pre>
+<h2 id="main-flow-sequence-diagram"><a class="anchor" href="#main-flow-sequence-diagram" aria-hidden="true">#</a>Main flow (sequence diagram)</h2>
+<p>What happens when Start is tapped. <code>publisher.js</code> repeats the connection part whenever the connection is lost (see &quot;Algorithms&quot;).</p>
+<pre class="mermaid">sequenceDiagram
+  participant App as MainScreen (useStreaming) + publisher.js
+  participant Whip as src/whip.js
+  participant RTC as react-native-webrtc
+  participant M as MediaMTX
+  App-&gt;&gt;RTC: getUserMedia (rear camera, no audio)
+  RTC--&gt;&gt;App: video track
+  App-&gt;&gt;Whip: publishWhip(url, user, password, track)
+  Whip-&gt;&gt;RTC: addTransceiver (sendonly), H264 first
+  Whip-&gt;&gt;RTC: createOffer + setLocalDescription
+  RTC--&gt;&gt;Whip: ICE gathering complete (max 3 s)
+  Whip-&gt;&gt;M: POST /live/whip (SDP offer, Basic auth)
+  M--&gt;&gt;Whip: 201 SDP answer + Location
+  Whip-&gt;&gt;RTC: setRemoteDescription(answer)
+  RTC-&gt;&gt;M: video packets on port 8189
+  App-&gt;&gt;Whip: stop()
+  Whip-&gt;&gt;M: DELETE session (max 3 s)</pre>
+<p>What happens when the connection is lost, and when the app leaves the screen:</p>
+<pre class="mermaid">stateDiagram-v2
+  [*] --&gt; Stopped
+  Stopped --&gt; Connecting: Start
+  Connecting --&gt; Live: connected
+  Live --&gt; Connecting: disconnected (8 s to heal)
+  Connecting --&gt; Reconnecting: failed, or 8 s not connected, or offer failed
+  Live --&gt; Reconnecting: failed
+  Reconnecting --&gt; Connecting: wait 2, 4, 8, 10 s
+  Connecting --&gt; Stopped: wrong password or no camera (shows why)
+  Live --&gt; Paused: app in background
+  Reconnecting --&gt; Paused: app in background
+  Connecting --&gt; Paused: app in background
+  Paused --&gt; Connecting: app active again
+  Live --&gt; Stopped: Stop
+  Reconnecting --&gt; Stopped: Stop
+  Connecting --&gt; Stopped: Stop</pre>
+<h2 id="file-by-file-walkthrough"><a class="anchor" href="#file-by-file-walkthrough" aria-hidden="true">#</a>File-by-file walkthrough</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/mobile/index.js</code></td>
+<td>Entry point named by <code>main</code></td>
+<td><code>registerRootComponent(App)</code> tells React Native which component is the app.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/App.js</code></td>
+<td>Chooses the screen</td>
+<td>Reads the saved settings, then shows Settings (nothing saved, or editing) or the stream screen. Plain state, no navigation library (D-051).</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/MainScreen.js</code></td>
+<td>Main screen</td>
+<td>One huge button for the helper: tap = Start (camera + listening); during a session a tap = spoken hint and a 2 s long-press = Stop. A red <strong>Stop</strong> button appears under the answer during a session (D-071). Camera status above; last answer and Language / Settings (both off during a session) below. VoiceOver labels and hints in the chosen language; large text capped only on the giant word.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/labels.js</code></td>
+<td>Screen words in EN and FR</td>
+<td>One table per language, and <code>cameraStateOf()</code>, which turns the publisher&#39;s free text (&quot;reconnecting (try 2…)&quot;) into a state name. The Settings screen stays English: a sighted helper fills it once.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/AnswerCard.js</code></td>
+<td>Last answer on screen</td>
+<td>For sighted testers: the question, the answer, the guard reason in plain words, and the first evidence frame from <code>GET /api/frames/:id/thumb</code>. A picture that fails to load (deleted by retention) shows &quot;Picture no longer stored&quot;. The picture is hidden from VoiceOver.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/spokenMessages.js</code></td>
+<td>Everything the app says itself</td>
+<td>One EN/FR table: session notices (Ready, the hint, &quot;Yes?&quot;, Stopped) and errors (no connection, timeout, busy, microphone refused, dictation missing…). Guard answers (&quot;I&#39;m not sure&quot;, daily limit) come from the server. No RN import, so the smoke check reads it in Node.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/wakeWord.js</code></td>
+<td>Is this sentence for us?</td>
+<td><code>matchWakeWord()</code>: the sentence must start with &quot;Assistant&quot; (one lead-in like &quot;hey&quot; or « dis » allowed, &quot;assistante&quot; accepted); returns the question after it, an empty question for a bare &quot;Assistant&quot;, or null. No RN import.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/alerts.js</code></td>
+<td>Hears warnings from the Mac</td>
+<td>A WebSocket to <code>/ws</code> (retry 2 → 10 s). Ignores every type but <code>alert</code>, checks it with a local copy of the schema, and hands it to <code>useAssistant</code>, which speaks it after the alert cue. An alert that arrives while the user is asking waits until the phone is idle (only the newest one). No RN import.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/useStreaming.js</code></td>
+<td>Camera stream as a hook</td>
+<td>Starts/stops the publisher, keeps the phone awake only while streaming, and tells the publisher when the app leaves or returns to the screen. Moved out of the old StreamScreen in P7-T01.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/useAssistant.js</code></td>
+<td>The hands-free session</td>
+<td><code>start()</code> / <code>stop()</code> / <code>hint()</code> and the loop: listen → wake word? → ask → speak → listen, until Stop. Never listens while speaking. Alerts and the hint are queued and said between questions. For the evaluation (P9-T05) it notes when the recognizer gave the final text, when the reply came and when the voice started, and posts the two times to <code>POST /api/qa/:id/timing</code> (failures ignored). Survives native errors (catch, wait, retry) and resets the recognizer when rounds keep ending at once.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/askClient.js</code></td>
+<td>Calls <code>POST /api/ask</code></td>
+<td>Plain <code>fetch</code>, no React Native import (so the smoke check runs it in Node). 25 s timeout. Every failure becomes an <code>AskError</code> with a <code>kind</code> (offline, timeout, busy, server…). A local copy of the reply schema (D-066). <code>postTiming()</code> sends the phone&#39;s times for one answer (P9-T05).</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/listen.js</code></td>
+<td>Speech-to-text on the phone</td>
+<td><code>listenOnce(lang)</code> = one question with <code>expo-speech-recognition</code>, on the phone only. Asks for the microphone only, never for iOS speech permission, so the voice cannot go to Apple&#39;s servers (D-067). Library error codes → our own short list.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/speak.js</code></td>
+<td>Speaks aloud</td>
+<td><code>expo-speech</code> with the iPhone&#39;s en-US/fr-FR voice, in its own iOS audio session. Each new sentence stops the one before. An optional <code>onStart</code> callback says when the voice really starts (P9-T05 timing). <code>speak()</code> never rejects and never hangs: it also polls &quot;still talking?&quot; and has a time limit based on the text&#39;s length, because iOS sometimes never reports the end (by-ear test).</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/cues.js</code></td>
+<td>Sounds + vibrations</td>
+<td>Four cues, each a short tone and a haptic: listen (two rising notes, light tap), sent (one note, medium tap), error (low note, error buzz), alert (three beeps, warning buzz). <code>cue()</code> resolves when the sound ends, so the microphone opens after the beep. Plays even with the silent switch on.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/assets/sounds/</code></td>
+<td>The cue sounds</td>
+<td>Four tiny WAVs (mono, 22 kHz, under 0.4 s) made from sine tones by <code>scripts/make-sounds.sh</code>, so there is no third-party audio to license.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/SettingsScreen.js</code></td>
+<td>Settings screen</td>
+<td>Three fields, shows the first validation error, Save.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/settings.js</code></td>
+<td>Saves the settings</td>
+<td>One JSON value in the iOS Keychain, checked with Zod on save and on load. Damaged data counts as &quot;not set up&quot;. The question language (P7-T03) has its own key: the first value follows the iPhone&#39;s language (French phone → French, anything else → English), then the EN/FR button&#39;s choice is saved.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/publisher.js</code></td>
+<td>Keeps the video flowing</td>
+<td>The reconnect loop, the pause in the background, and the handling of a Stop that arrives mid-try. No React in it.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/camera.js</code></td>
+<td>Opens the camera</td>
+<td>Rear, 640×480, 15 fps, no audio. A failure is marked as not worth retrying.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/src/whip.js</code></td>
+<td>WHIP client</td>
+<td><code>publishWhip()</code> does the offer → POST → answer exchange and returns <code>stop()</code>, whose <code>DELETE</code> gives up after 3 s. It never opens the camera, so a reconnect can reuse the same track. A 401 is marked as not worth retrying.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/app.json</code></td>
+<td>Expo&#39;s description of the app</td>
+<td>Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. <code>expo prebuild</code> turns this file into the Xcode project (see &quot;Native setup&quot;).</td>
+</tr>
+<tr>
+<td><code>apps/mobile/package.json</code></td>
+<td>Dependencies and scripts</td>
+<td>Expo SDK 57 (D-047). It has no <code>&quot;type&quot;: &quot;module&quot;</code>, unlike the repo root, because Expo&#39;s config tooling expects CommonJS there; the app source still uses <code>import</code>. Android/web scripts removed. <code>zod</code> is listed directly because an app outside the workspaces cannot import <code>packages/shared</code> (D-051).</td>
+</tr>
+<tr>
+<td><code>apps/mobile/package-lock.json</code></td>
+<td>Exact installed versions</td>
+<td>The app has its own lockfile because it is not an npm workspace, so its React version cannot clash with the dashboard&#39;s.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/assets/</code></td>
+<td>Template icons and splash images</td>
+<td>Placeholders from the template.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/.gitignore</code></td>
+<td>Keeps generated files out of git</td>
+<td><code>ios/</code>, <code>android/</code>, <code>.expo/</code> and <code>node_modules/</code> are generated, so they are never committed.</td>
+</tr>
+<tr>
+<td><code>apps/mobile/LICENSE</code></td>
+<td>Expo&#39;s MIT notice for the template</td>
+<td>Kept because the starter files came from Expo&#39;s template.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The generator also wrote <code>AGENTS.md</code> and <code>.claude/settings.json</code>. They were deleted: the first recommends EAS cloud builds, Expo Router and a TypeScript check, which contradict D-002 and D-004, and the second turned on an editor plugin nobody asked for.</p>
+<h2 id="native-setup"><a class="anchor" href="#native-setup" aria-hidden="true">#</a>Native setup</h2>
+<p>Some libraries contain Swift, Objective-C or compiled code, so they must be built into the app by Xcode. Plain JavaScript changes do not need a rebuild; changes to this section do.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Library</th>
+<th>Why the app needs it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>react-native-webrtc</code> 124.0.8</td>
+<td>Camera capture and WebRTC. Pinned exactly (D-048). It brings in the <code>JitsiWebRTC</code> pod, which is the compiled WebRTC engine.</td>
+</tr>
+<tr>
+<td><code>@config-plugins/react-native-webrtc</code></td>
+<td>Writes that library&#39;s iOS settings during prebuild: camera and microphone texts, bitcode off.</td>
+</tr>
+<tr>
+<td><code>expo-dev-client</code></td>
+<td>Turns our build into a development app that loads JavaScript from the Mac (D-004).</td>
+</tr>
+<tr>
+<td><code>expo-keep-awake</code></td>
+<td>Stops the screen locking during a walk (P4-T05).</td>
+</tr>
+<tr>
+<td><code>expo-secure-store</code></td>
+<td>Saves the server address and publish password in the iOS Keychain (D-045).</td>
+</tr>
+</tbody></table>
+</div>
+<p><code>app.json</code> is the source of truth. <code>npx expo prebuild -p ios</code> reads it, runs the config plugins, generates <code>apps/mobile/ios/</code> and installs the pods. That folder is generated, so it is never committed and never edited by hand. To change a native setting, edit <code>app.json</code> and run prebuild again. Prebuild writes the project files and downloads pods but compiles nothing, so only the device build (P4-T06) proves the code builds.</p>
+<p>Settings in the generated <code>Info.plist</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>NSCameraUsageDescription</code></td>
+<td>Text iOS shows when the app asks for the camera.</td>
+</tr>
+<tr>
+<td><code>NSMicrophoneUsageDescription</code></td>
+<td>Text for the microphone, used by voice questions in Phase 7. The video stream has no audio track.</td>
+</tr>
+<tr>
+<td><code>NSLocalNetworkUsageDescription</code></td>
+<td>Text iOS shows when the app first reaches a device on the Wi-Fi network, here the Mac.</td>
+</tr>
+<tr>
+<td><code>NSAppTransportSecurity</code> → <code>NSAllowsArbitraryLoads: false</code></td>
+<td>Plain HTTP to the internet stays blocked. Expo&#39;s default allows it, so this is set on purpose (D-048).</td>
+</tr>
+<tr>
+<td><code>NSAppTransportSecurity</code> → <code>NSAllowsLocalNetworking: true</code></td>
+<td>Plain HTTP is allowed to local addresses only, which is how the phone reaches MediaMTX and the JavaScript server on the Mac (D-045).</td>
+</tr>
+</tbody></table>
+</div>
+<p><code>NSFaceIDUsageDescription</code> is absent on purpose: the app never asks for biometrics (<code>faceIDPermission: false</code>).</p>
+<p><code>expo-doctor</code> skips one thing on purpose: its React Native Directory check ignores <code>react-native-webrtc</code>, which the directory labels &quot;untested on the New Architecture&quot;. The setting is <code>expo.doctor.reactNativeDirectoryCheck.exclude</code> in <code>package.json</code> (D-049). A React Native upgrade must re-check this library, because it depends on React Native&#39;s compatibility layer.</p>
+<h2 id="algorithms-explained-simply"><a class="anchor" href="#algorithms-explained-simply" aria-hidden="true">#</a>Algorithms explained simply</h2>
+<p><strong>WHIP.</strong> WebRTC needs both sides to swap a description of the call (SDP: codecs, network addresses) before any video moves, but it does not say how. WHIP is the simplest answer: one HTTP POST carries our description and the reply carries MediaMTX&#39;s. After that, video travels directly on port 8189 and HTTP is only used again to end the session with <code>DELETE</code>.</p>
+<p><strong>Non-trickle ICE.</strong> ICE is how each side lists the network addresses it can be reached on. Finding them takes a moment. We wait until the list is complete, at most 3 s, so a single POST contains everything and no follow-up messages are needed. On a home network the list is short, so this wait is small.</p>
+<p><strong>Why the session address is built by hand.</strong> MediaMTX can answer with a relative <code>Location</code> such as <code>/live/whip/&lt;id&gt;</code>. React Native&#39;s <code>URL</code> class glues that onto the base and produces <code>/live/whip/live/whip/&lt;id&gt;</code>, so <code>whip.js</code> joins the <code>scheme://host:port</code> part to it itself (D-050).</p>
+<p><strong>Reconnect (D-051).</strong> The rule is: if the connection reports <code>failed</code>, or is not <code>connected</code> for 8 s, close it and start again. The waits between tries are 2, 4, 8, then 10 s, the same as the server&#39;s sampler, and they go back to 2 s after a success. One timer covers a dropped connection and one that never came up. A wrong password or a camera that cannot open stops the stream instead, because trying again cannot fix them. The camera stays open across reconnects, so only the network part is redone.</p>
+<p><strong>Every try has a number.</strong> A tap on Stop can arrive while a try is waiting for the server. Each try gets a new number, and Stop, pause or a lost connection moves the number on. When a slow step finishes, it compares its number with the current one. If they differ, it closes what it just opened. Events from an old connection are ignored the same way.</p>
+<p><strong>Pause in the background (D-052).</strong> When the app came back after 15 s on the Home Screen, the old connection recovered and sent packets for 33 s, but no frame could be decoded. It still reported <code>connected</code>, so the rule above could not see it. Now the app closes the connection and turns the camera off when iOS puts it in the background, and starts fresh when it is active again. The short <code>inactive</code> state, such as Control Center or a notification sliding over the app, changes nothing, because the camera keeps working during it.</p>
+<p><strong>On the phone only, without patching the library (D-067).</strong> iOS can recognise speech on the phone or on Apple&#39;s servers. Our library only forces &quot;on the phone&quot; when the phone already has that language, and otherwise quietly uses the servers. Using the servers needs the iOS &quot;Speech Recognition&quot; permission, and the app never asks for it: it asks for the microphone only. So when a language is missing, iOS cannot send the voice away; it reports an error and the app tells the helper to add that keyboard (D-069 removed the recording fallback).</p>
+<p><strong>The wake word (D-069).</strong> In a session the phone hears everything, so a sentence is a question only if it starts with &quot;Assistant&quot;. <code>wakeWord.js</code> simplifies each word (lower case, no accents, no punctuation), skips one lead-in (&quot;hey&quot;, &quot;ok&quot;, « dis »), and checks for &quot;assistant&quot; or &quot;assistante&quot;. The rest of the sentence is the question. A bare &quot;Assistant&quot; gets a spoken &quot;Yes?&quot; and the next sentence is the question: speaking first makes the user wait while the microphone restarts (without it, &quot;Is there a book?&quot; arrived as &quot;A book&quot;).</p>
+<p><strong>The session loop.</strong> One round = listen until iOS ends it after a pause → decide → maybe ask and speak → next round. Three details came from the by-ear test: (1) wait 0.5 s between rounds, because starting again at once made iOS fail every round instantly; (2) if three rounds in a row still end within 0.8 s, cancel the recognizer and pause 2 s; (3) every round is inside try/catch, so a surprise error in a native module makes the phone wait and retry instead of silently stopping. A session number (like the publisher&#39;s try numbers) lets Stop end a round that is still inside an await.</p>
+<p><strong>&quot;Ready&quot; waits for the server.</strong> The phone&#39;s camera reports &quot;live&quot; as soon as WebRTC connects, but the server&#39;s sampler can take up to 10 s more to notice the stream (D-042). So Start asks <code>GET /api/stream</code> every 0.5 s until a frame from this session is stored, then says &quot;Ready&quot; (at most 25 s).</p>
+<p><strong>Audio setup.</strong> The audio mode is set once (&quot;record and play, loudspeaker, works with the silent switch on&quot;) and never switched: switching it around each question made iOS refuse with &quot;insufficient priority&quot; (OSStatus 561017449). Speech uses its own iOS audio session (<code>useApplicationAudioSession: false</code>): sharing the microphone&#39;s session, iOS often never reported the end of an answer. As a second safety net <code>speak()</code> also polls &quot;still talking?&quot; twice a second and gives up after a time based on the answer&#39;s length.</p>
+<p><strong>Alerts never talk over the user.</strong> While the phone only listens for the wake word, an alert cancels the listening and is said at once (three beeps, warning vibration, then the sentence). While a question is being answered it waits its turn; only the newest waiting one is kept.</p>
+<h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Where it comes from</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mac address</td>
+<td>Typed on the settings screen, saved in the Keychain</td>
+<td>The value of <code>LAN_IP</code>, from <code>scripts/lan-ip.sh</code>.</td>
+</tr>
+<tr>
+<td>Publish user, password</td>
+<td>Typed on the settings screen, saved in the Keychain</td>
+<td><code>PUBLISH_USER</code> and <code>PUBLISH_PASS</code> in <code>.env</code> (D-045).</td>
+</tr>
+<tr>
+<td>WHIP address (built)</td>
+<td><code>http://&lt;address&gt;:8889/live/whip</code></td>
+<td>Port and path are fixed (D-035).</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>H264 video to MediaMTX path <code>live</code>, no audio</td>
+<td>The API&#39;s sampler reads it over RTSP.</td>
+</tr>
+<tr>
+<td>Question language</td>
+<td>EN/FR button on the main screen, in the Keychain</td>
+<td>Sent as <code>lang</code>; also sets the recognizer and voice.</td>
+</tr>
+<tr>
+<td>Question (out)</td>
+<td><code>POST /api/ask</code> JSON <code>{question, lang}</code></td>
+<td>Text only: no audio leaves the phone (D-069).</td>
+</tr>
+<tr>
+<td>Answer (in)</td>
+<td><code>{answer, guard, evidence_frame_ids, …}</code></td>
+<td>Checked with a local copy of the schema (D-066).</td>
+</tr>
+<tr>
+<td>Evidence picture (in)</td>
+<td><code>GET /api/frames/:id/thumb</code></td>
+<td>Hidden from VoiceOver.</td>
+</tr>
+<tr>
+<td>Alerts (in)</td>
+<td><code>/ws</code> messages of type <code>alert</code></td>
+<td>Test one: <code>POST /api/alerts/test</code>.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
+<p>Every mobile command needs Node 22; the shell may default to 23.</p>
+<pre><code class="language-bash">nvm use                      # from the repo root
+cd apps/mobile
+npm ci                       # after a fresh clone
+npx expo-doctor              # expected: 21/21 checks passed
+</code></pre>
+<p><code>npx expo export --platform ios --output-dir &lt;a temp folder&gt;</code> confirms the JavaScript bundles, with no phone needed. <code>npx expo prebuild -p ios</code> generates the Xcode project; add <code>--clean</code> to rebuild it from nothing.</p>
+<p>From the repo root, <code>node scripts/smoke/phase4.js</code> checks the native settings: first what Expo predicts for <code>Info.plist</code>, then the real generated files if <code>ios/</code> exists. <code>make verify PHASE=4</code> runs that script, <code>expo-doctor</code>, the file checks, and <code>eslint .</code> (which covers <code>apps/mobile</code>).</p>
+<p>To build, install and open the app on the iPhone (plugged into the Mac, unlocked, same Wi-Fi):</p>
+<pre><code class="language-bash">npx expo run:ios --device 00008030-0005348102DB402E   # the iPhone&#39;s UDID; skips the device picker
+</code></pre>
+<p>The first launch shows Settings; after saving, the expected screen is the camera status line, the huge Start button, and Language / Settings below it. The command stays running as the JavaScript server (Metro). When only JavaScript changed, <code>npx expo start --dev-client</code> is enough and no rebuild is needed.</p>
+<p>To check that the phone&#39;s video reaches the server, with Docker running, run this from the repo root and tap Start, then Stop, when it asks:</p>
+<pre><code class="language-bash">node scripts/smoke/phase4-stream.js
+</code></pre>
+<p>It needs a person at the phone, so <code>make verify</code> does not run it. It checks that the sampler goes live, MediaMTX carries H264, frames keep arriving, and the stream goes offline after Stop. It also saves one frame and prints where.</p>
+<p>To check the camera format, keep-awake and every way the stream can drop, run the guided check (about 8 minutes, press Enter between steps). It restarts and stops the <code>mediamtx</code> container and always starts it again:</p>
+<pre><code class="language-bash">node scripts/smoke/phase4-reconnect.js
+</code></pre>
+<p>Its limits: h264, 640×480 in either orientation, no audio, 12–16 fps, live for 60 s untouched, back within 40 s of a server restart, 60 s of Wi-Fi returning and 30 s of returning from the background or a locked phone, and no reconnect after Stop. Afterwards the dev database holds several hundred phone frames, and these make the Phase 2 semantic check fail once in <code>make verify</code>; that run wipes the database and the next run passes.</p>
+<h3 id="voice-phase-7"><a class="anchor" href="#voice-phase-7" aria-hidden="true">#</a>Voice (Phase 7)</h3>
+<p>From the repo root, with Docker running and the API on <code>mock</code>:</p>
+<pre><code class="language-bash">node scripts/smoke/phase7.js            # all sections; or: config client alerts strings
+curl -X POST http://localhost:3000/api/alerts/test   # the phone says the test alert
+</code></pre>
+<p><code>phase7.js</code> checks the voice packages and permission texts, the &quot;no recording, no speech permission&quot; rules in the code, runs <code>askClient.js</code> and <code>alerts.js</code> from Node against the real API (the same files the phone runs), compares the EN and FR texts (both present, no &quot;safe&quot;), and sorts a table of sentences with the wake word. <code>make verify PHASE=7</code> runs it after the Phase 6 checks. What only a person can check (hearing, the session loop, VoiceOver) is the by-ear list in <code>docs/MOBILE_SETUP.md</code> → &quot;Voice&quot;.</p>
+<h2 id="signing-on-a-free-apple-account"><a class="anchor" href="#signing-on-a-free-apple-account" aria-hidden="true">#</a>Signing on a free Apple account</h2>
+<p>Three things must exist before iOS will run our app. All three came up during the first build (P4-T06).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Needed</th>
+<th>What it is</th>
+<th>How we got it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A valid signing identity</td>
+<td>Our certificate, its private key, and Apple&#39;s chain above them</td>
+<td>The certificate was issued by Apple&#39;s WWDR <strong>G3</strong> intermediate, which was missing from the keychain, so we imported <code>AppleWWDRCAG3.cer</code>. <code>scripts/ios-check.sh</code> now checks this.</td>
+</tr>
+<tr>
+<td>A provisioning profile</td>
+<td>Apple&#39;s permission for this app ID on this iPhone</td>
+<td>Created by one <code>xcodebuild</code> run with <code>-allowProvisioningUpdates</code> (below). It lasts <strong>7 days</strong> on a free account.</td>
+</tr>
+<tr>
+<td>Trust on the phone</td>
+<td>The user&#39;s approval of the developer</td>
+<td>Settings → General → VPN &amp; Device Management → Trust. Until then iOS refuses to launch the app (&quot;profile has not been explicitly trusted&quot;).</td>
+</tr>
+</tbody></table>
+</div>
+<p>Expo only passes <code>-allowProvisioningUpdates</code> when it has to set up signing itself. Our project already names a team, so Expo skips that, and the build stops with &quot;No profiles for &#39;com.adhamkiwan.blindassist&#39; were found&quot;. That message appears on the first build and after the profile expires. The exact steps for both are in <code>docs/MOBILE_SETUP.md</code>.</p>
+<h2 id="decisions"><a class="anchor" href="#decisions" aria-hidden="true">#</a>Decisions</h2>
+<p>Full text in <code>docs/DECISIONS.md</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>In one line</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>D-004</td>
+<td>Expo dev build compiled locally with Xcode, outside Docker and the npm workspaces. Expo Go cannot run WebRTC.</td>
+</tr>
+<tr>
+<td>D-045</td>
+<td>Bundle ID, settings typed on the phone and kept in the Keychain, Node 22, plain HTTP to local addresses only, first device build before any WHIP code.</td>
+</tr>
+<tr>
+<td>D-046</td>
+<td>Linting from the root config and a pinned <code>expo-doctor</code> still hold. Its SDK choice was superseded by D-047.</td>
+</tr>
+<tr>
+<td>D-047</td>
+<td>Expo SDK 57, because <code>expo-doctor</code> fails SDK 56 on a Hermes memory regression.</td>
+</tr>
+<tr>
+<td>D-048</td>
+<td><code>react-native-webrtc</code> pinned to 124.0.8, keep-awake and secure store installed early, arbitrary HTTP loads turned off on purpose.</td>
+</tr>
+<tr>
+<td>D-049</td>
+<td><code>expo-doctor</code>&#39;s directory check excludes <code>react-native-webrtc</code> only.</td>
+</tr>
+<tr>
+<td>D-050</td>
+<td>WHIP client follows the browser page, with the session address built by hand and a 10 s limit on the POST.</td>
+</tr>
+<tr>
+<td>D-051</td>
+<td>Reconnect rule and waits, no retry on a wrong password or camera failure, same camera across reconnects, keep-awake only while streaming, no preview, Zod settings.</td>
+</tr>
+<tr>
+<td>D-052</td>
+<td>Pause in the background: close the connection, turn the camera off, start fresh on return.</td>
+</tr>
+<tr>
+<td>D-065</td>
+<td>Phase 7 built first, tested once at the end.</td>
+</tr>
+<tr>
+<td>D-066</td>
+<td>One screen; on-device speech-to-text; language follows the phone first. Its tap-to-talk and recording fallback are superseded by D-069.</td>
+</tr>
+<tr>
+<td>D-067</td>
+<td>&quot;On the phone only&quot; is enforced by never asking iOS for the speech-recognition permission (microphone only).</td>
+</tr>
+<tr>
+<td>D-069</td>
+<td>Hands-free sessions: the helper&#39;s Start / long-press Stop, wake word &quot;Assistant&quot;, never listening while speaking, no recording fallback. Replaces D-066&#39;s tap to talk.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="known-limits"><a class="anchor" href="#known-limits" aria-hidden="true">#</a>Known limits</h2>
+<ul>
+<li><strong>No video in the background.</strong> iOS does not allow camera capture there, so a locked phone or the Home Screen pauses the stream (D-052).</li>
+<li><strong>The free Apple profile lasts 7 days and covers one iPhone.</strong> It must be renewed before a demo (<code>docs/MOBILE_SETUP.md</code> → section 7). The renewal was rehearsed by moving the profile aside; a profile that has really expired has not been seen yet.</li>
+<li><strong>The publish password crosses the Wi-Fi in plain HTTP.</strong> Anyone able to read that network&#39;s traffic could capture it. This is accepted for a demo on our own network (D-045).</li>
+<li><strong>One stream path, so one phone at a time</strong> (<code>live</code>, D-035).</li>
+<li><strong>iOS only.</strong> The <code>android</code> block in <code>app.json</code> is left over from the template, and no Android build exists.</li>
+<li><strong>First-time settings need a sighted helper,</strong> and the Settings screen is in English only. After that, the helper only taps Start and long-presses Stop; the blind user only speaks.</li>
+<li><strong>Speech-to-text needs the dictation language on the phone</strong> (keyboard added in iPhone Settings). Without it the app says so and the session stops (D-069).</li>
+<li><strong>iOS ends a sentence at a pause.</strong> A question with a long pause in the middle arrives cut (&quot;Assistant can I walk through&quot;); say it in one breath.</li>
+<li><strong>Words in the gap between rounds are lost</strong> (about half a second after each answer or ignored sentence). Waiting for the beep after &quot;Yes?&quot; avoids it.</li>
+<li><strong>No interrupting a long answer</strong> (user decision, D-069); answers are one or two sentences.</li>
+<li><strong>The camera status line and the publisher&#39;s details are not translated</strong> beyond the state names in <code>labels.js</code>.</li>
+<li><strong>Alerts are only a test until Phase 8,</strong> and an alert sent while the phone&#39;s socket is reconnecting is lost (no replay, like the dashboard, D-043).</li>
+<li><strong>Icons and splash image are the template&#39;s placeholders.</strong></li>
+<li><strong>Retries continue until Stop.</strong> A phone left streaming with no server keeps trying every 10 s.</li>
+<li><strong>Saved settings survive deleting the app,</strong> because iOS keeps Keychain entries after an app is removed. Change them on the Settings screen.</li>
+<li><strong>A future React Native upgrade must re-check <code>react-native-webrtc</code>,</strong> which relies on React Native&#39;s compatibility layer (D-049).</li>
+<li><strong>Battery and heat over a long walk are not measured yet</strong> (P9-T08).</li>
+</ul>
+<h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
+<p>See &quot;Mobile&quot; in <code>docs/DEFENSE.md</code>.</p>
+</article>
+<footer>Generated from <code>docs/services/mobile.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

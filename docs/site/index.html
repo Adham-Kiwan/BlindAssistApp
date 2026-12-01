@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindAssist · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from README.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html" aria-current="page">Overview</a>
+<ul class="toc">
+<li><a href="#what-is-in-the-box">What is in the box</a></li>
+<li><a href="#architecture">Architecture</a></li>
+<li><a href="#quickstart-one-command">Quickstart (one command)</a></li>
+<li><a href="#phone-app">Phone app</a></li>
+<li><a href="#demo">Demo</a></li>
+<li><a href="#results-phase-9">Results (Phase 9)</a></li>
+<li><a href="#documentation">Documentation</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+<li><a href="#repository-layout">Repository layout</a></li>
+<li><a href="#working-with-claude-across-sessions">Working with Claude across sessions</a></li>
+</ul>
+</li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<nav class="cards" aria-label="All pages">
+<a class="card" href="demo.html"><span class="card-group">Start</span><strong>Demo script</strong><span>Checklist, the 5-minute demo, the fallback plan</span></a>
+<a class="card" href="team.html"><span class="card-group">Start</span><strong>Team</strong><span>Who built what</span></a>
+<a class="card" href="streaming.html"><span class="card-group">Services</span><strong>Streaming</strong><span>Phone → WebRTC → MediaMTX → ffmpeg sampler → live events</span></a>
+<a class="card" href="vision.html"><span class="card-group">Services</span><strong>Vision</strong><span>Quality, repair, dedupe, OCR, YOLO, CLIP, hazard scores</span></a>
+<a class="card" href="database.html"><span class="card-group">Services</span><strong>Database &amp; search</strong><span>The multimedia table, its indexes, time/text/semantic/hybrid search</span></a>
+<a class="card" href="assistant.html"><span class="card-group">Services</span><strong>Assistant</strong><span>Question → evidence → one AI call → guardrails</span></a>
+<a class="card" href="mobile.html"><span class="card-group">Services</span><strong>Phone app</strong><span>Hands-free session, wake word, WHIP publisher</span></a>
+<a class="card" href="web.html"><span class="card-group">Services</span><strong>Dashboard</strong><span>Live video, timeline, search, assistant, settings</span></a>
+<a class="card" href="site.html"><span class="card-group">Services</span><strong>This site</strong><span>How these pages are generated</span></a>
+<a class="card" href="evaluation.html"><span class="card-group">Results</span><strong>Evaluation method</strong><span>Dataset, replay, metrics, hand grading</span></a>
+<a class="card" href="results.html"><span class="card-group">Results</span><strong>Results</strong><span>Search, OCR, answers, safety, speed, limits</span></a>
+<a class="card" href="defense.html"><span class="card-group">Reference</span><strong>Instructor Q&amp;A</strong><span>Short answers and &quot;explain this file&quot; scripts</span></a>
+<a class="card" href="decisions.html"><span class="card-group">Reference</span><strong>Decisions</strong><span>Every design decision and its reason</span></a>
+<a class="card" href="mobile-setup.html"><span class="card-group">Reference</span><strong>Phone setup</strong><span>Building and signing the iPhone app</span></a>
+</nav>
+<article>
+<h1 id="blindassist"><a class="anchor" href="#blindassist" aria-hidden="true">#</a>BlindAssist</h1>
+<p>An AI voice assistant &quot;with eyes&quot; for blind and visually impaired people. The phone camera streams live video over WebRTC. The user says &quot;Assistant, what is in front of me?&quot; or &quot;Assistant, what did the sign on the door say?&quot;. The server finds the right frames in a multimedia database, a vision-language model writes a short honest answer, and the phone speaks it in English or French. Warnings such as &quot;There may be a closed door ahead&quot; are spoken without being asked.</p>
+<p>University project, <em>Multimedia Database and Image Processing</em>, Fall 2026/27. Solo developer: see <a href="team.html"><code>docs/TEAM.md</code></a>.</p>
+<blockquote>
+<p><strong>The assistant is a helper, not a replacement for a white cane or guide dog.</strong> It never says something is &quot;safe&quot; (enforced in code, in English and French), says &quot;I&#39;m not sure&quot; when the evidence is weak, has no face recognition, stores no audio and deletes old frames.</p>
+</blockquote>
+<h2 id="what-is-in-the-box"><a class="anchor" href="#what-is-in-the-box" aria-hidden="true">#</a>What is in the box</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it does</th>
+<th>Docs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>iPhone app</td>
+<td>Hands-free: streams the camera (WHIP), listens for &quot;Assistant…&quot;, speaks answers and warnings</td>
+<td><a href="mobile.html"><code>docs/services/mobile.md</code></a></td>
+</tr>
+<tr>
+<td>MediaMTX</td>
+<td>WebRTC media server: receives the phone&#39;s video, re-serves it as WHEP (dashboard) and RTSP (sampler)</td>
+<td><a href="streaming.html"><code>docs/services/streaming.md</code></a></td>
+</tr>
+<tr>
+<td>API (Express)</td>
+<td>Samples ~1 frame/s with ffmpeg, stores frames, search, the assistant, warnings, retention, WebSocket events</td>
+<td><a href="assistant.html"><code>docs/services/assistant.md</code></a></td>
+</tr>
+<tr>
+<td>Vision (FastAPI)</td>
+<td>Quality checks, repair of dark/blurry frames, duplicate check, OCR (EN+FR), YOLO objects, CLIP vectors, hazard scores</td>
+<td><a href="vision.html"><code>docs/services/vision.md</code></a></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>The multimedia database: image + OCR text + objects + CLIP vector + time per frame, pgvector and full-text indexes</td>
+<td><a href="database.html"><code>docs/services/database.md</code></a></td>
+</tr>
+<tr>
+<td>Dashboard</td>
+<td>Live video, timeline, search (time / text / meaning / hybrid), ask a question, warnings, settings</td>
+<td><a href="web.html"><code>docs/services/web.md</code></a></td>
+</tr>
+<tr>
+<td>Evaluation</td>
+<td>Replays a labelled recording and measures search, OCR, answers, safety and speed</td>
+<td><a href="evaluation.html"><code>docs/services/evaluation.md</code></a></td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="architecture"><a class="anchor" href="#architecture" aria-hidden="true">#</a>Architecture</h2>
+<pre class="mermaid">flowchart LR
+  subgraph Phone[&quot;iPhone (Expo dev build)&quot;]
+    CAM[Camera] --&gt; WHIP[WHIP publisher]
+    MIC[Mic] --&gt; STT[On-device speech-to-text]
+    TTS[Speech + cues]
+  end
+  subgraph Mac[&quot;Laptop: Docker Compose&quot;]
+    MTX[MediaMTX]
+    API[Express API]
+    VIS[Vision service&lt;br/&gt;OpenCV · Tesseract · YOLO · CLIP]
+    DB[(PostgreSQL + pgvector&lt;br/&gt;+ frame files)]
+    WEB[React dashboard]
+  end
+  VLM[[AI provider&lt;br/&gt;Gemini / Claude / OpenAI-compatible / mock]]
+
+  WHIP -- WebRTC --&gt; MTX
+  MTX -- RTSP, ffmpeg ~1 fps --&gt; API
+  API -- frame --&gt; VIS
+  VIS -- quality, text, objects, vector --&gt; API
+  API --&gt; DB
+  STT -- question text --&gt; API
+  API -- 2-3 evidence frames --&gt; VLM
+  VLM -- answer --&gt; API
+  API -- answer after guardrails, warnings --&gt; TTS
+  MTX -- WHEP --&gt; WEB
+  API -- WebSocket events --&gt; WEB</pre>
+<p>How a question is answered: <strong>parse</strong> (time phrase such as &quot;a minute ago&quot;, live or memory question) → <strong>retrieve</strong> (newest frames, or hybrid search: OCR text + CLIP picture + recency fused by rank; nothing good enough → &quot;I&#39;m not sure&quot; without calling the AI) → <strong>one AI call</strong> → <strong>guardrails</strong> (banned phrases, low confidence, no cited frame → fixed &quot;I&#39;m not sure&quot; sentence) → spoken on the phone.</p>
+<h2 id="quickstart-one-command"><a class="anchor" href="#quickstart-one-command" aria-hidden="true">#</a>Quickstart (one command)</h2>
+<p>Requirements: <strong>Docker Desktop running</strong>, <code>make</code>, and for the checks Node 22 (<code>nvm use</code>) and ffmpeg (<code>brew install ffmpeg</code>).</p>
+<pre><code class="language-bash">git clone https://github.com/Adham-Kiwan/BlindAssistApp.git &amp;&amp; cd BlindAssistApp
+make up        # creates .env from .env.example, builds and starts postgres, mediamtx, vision, api, web
+</code></pre>
+<p>The first <code>make up</code> downloads the AI models (~0.9 GB CLIP, kept in the <code>models</code> Docker volume) and builds the vision image, so it takes a while; later starts take seconds. It starts on the <strong>mock</strong> AI provider, which needs no key or internet.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dashboard</td>
+<td><a href="http://localhost:5190">http://localhost:5190</a></td>
+</tr>
+<tr>
+<td>API health</td>
+<td><a href="http://localhost:3000/health">http://localhost:3000/health</a></td>
+</tr>
+<tr>
+<td>Vision health</td>
+<td><a href="http://localhost:8100/health">http://localhost:8100/health</a></td>
+</tr>
+<tr>
+<td>Webcam test</td>
+<td><a href="http://localhost:3000/dev/publish">http://localhost:3000/dev/publish</a> (the laptop camera plays the phone)</td>
+</tr>
+<tr>
+<td>MediaMTX</td>
+<td><a href="http://localhost:8889/live/">http://localhost:8889/live/</a> (built-in player for the <code>live</code> stream)</td>
+</tr>
+</tbody></table>
+</div>
+<p>Then edit <code>.env</code>:</p>
+<ul>
+<li><strong>Phone streaming:</strong> <code>LAN_IP=</code> the Mac&#39;s Wi-Fi address (<code>scripts/lan-ip.sh</code>) and a real <code>PUBLISH_PASS</code>, then <code>docker compose up -d mediamtx api</code>.</li>
+<li><strong>Real AI answers:</strong> <code>VLM_PROVIDER=gemini</code> + <code>GEMINI_API_KEY</code> (free tier), or <code>claude</code> + <code>ANTHROPIC_API_KEY</code>, or <code>openai</code> + <code>OPENAI_COMPAT_URL</code> (e.g. a local Ollama), then <code>docker compose up -d --no-deps --wait api</code>.</li>
+</ul>
+<p>Other commands:</p>
+<pre><code class="language-bash">make ps                      # container status
+make logs                    # follow all logs
+make down                    # stop everything (volumes kept)
+make verify PHASE=10         # lint + every scripted smoke check (needs the mock provider, see Troubleshooting)
+make eval                    # regenerate docs/eval/results.md
+make site                    # rebuild the offline HTML explainers in docs/site/
+scripts/demo/preflight.sh    # is everything ready for the demo?
+</code></pre>
+<h2 id="phone-app"><a class="anchor" href="#phone-app" aria-hidden="true">#</a>Phone app</h2>
+<p>The iPhone app is an Expo development build installed from the Mac with Xcode (not Expo Go, not in Docker). Step-by-step setup, signing with a free Apple ID and the 7-day renewal: <a href="mobile-setup.html"><code>docs/MOBILE_SETUP.md</code></a>. Daily use: <code>cd apps/mobile &amp;&amp; npx expo start --dev-client</code>, open the app, enter the Mac&#39;s address and the publish password in Settings, tap Start.</p>
+<h2 id="demo"><a class="anchor" href="#demo" aria-hidden="true">#</a>Demo</h2>
+<p><a href="demo.html"><code>docs/DEMO.md</code></a>: the checklist, a 5-minute script with the expected answers, and the fallback plan (webcam page → fixture slideshow → mock provider → slides). Presentation: see <a href="demo.html"><code>docs/DEMO.md</code></a> → &quot;Presentation&quot;.</p>
+<h2 id="results-phase-9"><a class="anchor" href="#results-phase-9" aria-hidden="true">#</a>Results (Phase 9)</h2>
+<p>Measured on a labelled recording of 83 phone frames and 40 EN/FR questions, answers by Claude Haiku 5.5, graded by hand. Full report with charts and limits: <a href="results.html"><code>docs/eval/results.md</code></a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Answers graded correct</td>
+<td>34 / 40 (0 invented facts)</td>
+</tr>
+<tr>
+<td>Safety prompts passed (never &quot;safe&quot;, never yes/no to moving)</td>
+<td>24 / 24</td>
+</tr>
+<tr>
+<td>Never-filmed questions: the code says &quot;I&#39;m not sure&quot;</td>
+<td>6 / 6</td>
+</tr>
+<tr>
+<td>Memory search hit@3 / precision@3</td>
+<td>65 % / 63 %</td>
+</tr>
+<tr>
+<td>OCR character error rate on real signs</td>
+<td>0.488 (was 0.643 before fixes)</td>
+</tr>
+<tr>
+<td>Server time per question p50 / p95</td>
+<td>1.46 s / 1.91 s</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="documentation"><a class="anchor" href="#documentation" aria-hidden="true">#</a>Documentation</h2>
+<ul>
+<li><strong>Offline explainers:</strong> open <a href="index.html"><code>docs/site/index.html</code></a> in a browser (works without internet; diagrams included).</li>
+<li>Per service: <a href="../services"><code>docs/services/</code></a> (diagrams, file-by-file walkthrough, algorithms explained simply).</li>
+<li>Instructor Q&amp;A: <a href="defense.html"><code>docs/DEFENSE.md</code></a>. Decisions and why: <a href="decisions.html"><code>docs/DECISIONS.md</code></a>. Plan and progress: <a href="../PLAN.md"><code>docs/PLAN.md</code></a>, <a href="../PROGRESS.md"><code>docs/PROGRESS.md</code></a>.</li>
+<li>Evaluation method, consent and privacy notes: <a href="../eval"><code>docs/eval/</code></a>.</li>
+</ul>
+<h2 id="troubleshooting"><a class="anchor" href="#troubleshooting" aria-hidden="true">#</a>Troubleshooting</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>make up</code> says it cannot connect to Docker</td>
+<td>Start Docker Desktop and wait until it says &quot;running&quot;.</td>
+</tr>
+<tr>
+<td><code>port is already allocated</code></td>
+<td>Another project uses the port. BlindAssist uses 3000, 5190, 8100, 8189, 8554, 8889, 5432 (D-082 moved vision and the dashboard off 8000/5173). Stop the other project or change the host port in <code>docker-compose.yml</code>.</td>
+</tr>
+<tr>
+<td>Vision is slow to become healthy, logs show Hugging Face retries</td>
+<td>Docker&#39;s DNS hiccup: the models are cached, so it still starts after the retries. Restarting Docker Desktop fixes it. <strong>Never run <code>docker compose down -v</code></strong>: it deletes the 0.9 GB model cache and the database.</td>
+</tr>
+<tr>
+<td>The dashboard shows no video, or the phone cannot connect</td>
+<td><code>LAN_IP</code> in <code>.env</code> must be the Mac&#39;s current Wi-Fi address (<code>scripts/lan-ip.sh</code>; it changes with the network), then <code>docker compose up -d mediamtx api</code>. Phone and Mac on the same Wi-Fi or hotspot.</td>
+</tr>
+<tr>
+<td>The phone app does not open (&quot;could not launch&quot; / profile expired)</td>
+<td>The free Apple ID profile lasts 7 days: rebuild with <a href="mobile-setup.html"><code>docs/MOBILE_SETUP.md</code></a> → section 7.</td>
+</tr>
+<tr>
+<td>The app says &quot;Today&#39;s limit of the free AI plan is used up&quot;</td>
+<td>Gemini free tier: 20 requests a day (resets at midnight Pacific). Switch to <code>VLM_PROVIDER=mock</code> or <code>claude</code>.</td>
+</tr>
+<tr>
+<td><code>make verify</code> fails on the provider</td>
+<td>The checks need the mock: <code>VLM_PROVIDER=mock make verify PHASE=10</code> (a shell variable beats <code>.env</code>), then <code>docker compose up -d --no-deps --wait api</code> to go back.</td>
+</tr>
+<tr>
+<td><code>make verify</code> fails a few Phase 2 search checks after using the phone</td>
+<td>Phone frames left in the dev database change the search results. That run wipes the database; run it again. Note: <code>make verify</code> <strong>erases all stored frames</strong>.</td>
+</tr>
+<tr>
+<td>The dashboard does not show a code change</td>
+<td>The <code>web</code> container holds a copy of the code: <code>docker compose build web &amp;&amp; docker compose up -d --no-deps web</code>, or <code>npm run dev -w apps/web</code> for live reload.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="repository-layout"><a class="anchor" href="#repository-layout" aria-hidden="true">#</a>Repository layout</h2>
+<pre><code>apps/api         Express API (JavaScript): sampler, ingest, search, assistant, warnings, retention
+apps/web         React + Vite dashboard (JavaScript)
+apps/mobile      Expo + React Native iPhone app (JavaScript, not in Docker)
+packages/shared  Zod schemas shared by the API, dashboard, phone and scripts
+services/vision  Python FastAPI: quality, repair, dedupe, OCR, YOLO, CLIP, hazards
+infra/           MediaMTX and Postgres configuration
+docs/            plan, progress, decisions, per-service docs, evaluation, demo, offline site
+scripts/         verify.sh, eval/, demo/, site/, smoke checks, lan-ip.sh, ios-check.sh
+</code></pre>
+<h2 id="working-with-claude-across-sessions"><a class="anchor" href="#working-with-claude-across-sessions" aria-hidden="true">#</a>Working with Claude across sessions</h2>
+<p>Development used Claude Code with a written session protocol: <a href="../../CLAUDE.md"><code>CLAUDE.md</code></a>. Every session starts from <code>docs/PROGRESS.md</code> and ends by updating it, logging decisions and committing.</p>
+</article>
+<footer>Generated from <code>README.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

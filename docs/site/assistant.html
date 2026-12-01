@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant (AI answers) · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/services/assistant.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html" aria-current="page">Assistant</a>
+<ul class="toc">
+<li><a href="#what-it-does-23-sentences">What it does (2–3 sentences)</a></li>
+<li><a href="#where-it-sits-diagram">Where it sits (diagram)</a></li>
+<li><a href="#main-flow-sequence-diagram">Main flow (sequence diagram)</a></li>
+<li><a href="#how-the-answer-is-decided-guard-flowchart">How the answer is decided (guard flowchart)</a></li>
+<li><a href="#file-by-file-walkthrough">File-by-file walkthrough</a></li>
+<li><a href="#algorithms-explained-simply">Algorithms explained simply</a></li>
+<li><a href="#inputs-outputs-config">Inputs, outputs, config</a></li>
+<li><a href="#privacy">Privacy</a></li>
+<li><a href="#how-to-run-and-check-it">How to run and check it</a></li>
+<li><a href="#known-limits">Known limits</a></li>
+<li><a href="#likely-instructor-questions">Likely instructor questions</a></li>
+</ul>
+</li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="assistant-ai-answers"><a class="anchor" href="#assistant-ai-answers" aria-hidden="true">#</a>Assistant (AI answers)</h1>
+<blockquote>
+<p>Status: <strong>Phase 6 complete</strong> (P6-T01…T14), verified in one final test (D-060): <code>make verify PHASE=6</code> 837 PASS / 0 FAIL, 8 planted faults each caught, real Gemini (<code>gemini-2.5-flash</code>) answering EN/FR in 1.3–3.2 s, and a by-eye check with the iPhone stream (D-063). Latency and accuracy numbers come in Phase 9.</p>
+</blockquote>
+<h2 id="what-it-does-23-sentences"><a class="anchor" href="#what-it-does-23-sentences" aria-hidden="true">#</a>What it does (2–3 sentences)</h2>
+<p>The assistant answers a spoken or typed question (&quot;What was written on the door a minute ago?&quot;, &quot;Qu&#39;est-ce qu&#39;il y a devant moi ?&quot;) using <strong>only</strong> what the camera saw. It finds the few stored frames that fit the question, sends them to <strong>one</strong> AI call, and then checks the reply <strong>in code</strong>: an answer that says &quot;safe&quot;, sounds unsure or cites no real frame is replaced by a fixed &quot;I&#39;m not sure&quot;. Every answer is logged in <code>qa_log</code> with its timings, and the dashboard shows it.</p>
+<h2 id="where-it-sits-diagram"><a class="anchor" href="#where-it-sits-diagram" aria-hidden="true">#</a>Where it sits (diagram)</h2>
+<pre class="mermaid">flowchart LR
+  Phone[Phone / dashboard] -- &quot;POST /api/ask&lt;br/&gt;text or audio&quot; --&gt; Ask[routes/ask.js]
+  Ask -- audio only --&gt; STT[transcribe.js&lt;br/&gt;Gemini speech-to-text]
+  Ask --&gt; Q[askQuestion.js]
+  Q --&gt; P[timeWindow.js + intent.js]
+  Q --&gt; R[retrieve.js]
+  R --&gt; DB[(PostgreSQL + pgvector&lt;br/&gt;frames)]
+  R --&gt; V[vision /embed-text&lt;br/&gt;CLIP text vector]
+  Q --&gt; AI[providers/&lt;br/&gt;gemini · claude · openai · mock]
+  Q --&gt; G[prompt.js + guardrails.js]
+  Ask --&gt; Log[(qa_log)]
+  Ask -- qa_answered --&gt; WS[/ws → dashboard/]</pre>
+<h2 id="main-flow-sequence-diagram"><a class="anchor" href="#main-flow-sequence-diagram" aria-hidden="true">#</a>Main flow (sequence diagram)</h2>
+<pre class="mermaid">sequenceDiagram
+  participant U as Phone / dashboard
+  participant A as routes/ask.js
+  participant Q as askQuestion.js
+  participant R as retrieve.js
+  participant DB as PostgreSQL
+  participant M as AI provider
+  participant G as guardrails.js
+  U-&gt;&gt;A: POST /api/ask {question, lang}
+  A-&gt;&gt;Q: askQuestion()
+  Q-&gt;&gt;Q: parse: time window + live/memory
+  Q-&gt;&gt;R: retrieveEvidence()
+  R-&gt;&gt;DB: newest frames (live) or hybrid search (memory)
+  DB--&gt;&gt;R: up to 2–3 frames
+  alt evidence is weak (no frame, too old, too dissimilar)
+    Q--&gt;&gt;A: &quot;I'm not sure&quot; (guard = abstained, provider = none)
+  else evidence found
+    Q-&gt;&gt;M: ONE call: rules + question + frame labels + JPEGs
+    M--&gt;&gt;Q: {&quot;answer&quot;, &quot;confidence&quot;, &quot;evidence_frame_ids&quot;}
+    Q-&gt;&gt;G: applyGuardrails()
+    G--&gt;&gt;Q: answer, or &quot;I'm not sure&quot; (banned phrase / low confidence / no evidence)
+  end
+  A-&gt;&gt;DB: INSERT INTO qa_log (+ latency per stage)
+  A--&gt;&gt;U: answer + evidence ids + guard + timings
+  A--)U: qa_answered over /ws (dashboard history)</pre>
+<h2 id="how-the-answer-is-decided-guard-flowchart"><a class="anchor" href="#how-the-answer-is-decided-guard-flowchart" aria-hidden="true">#</a>How the answer is decided (guard flowchart)</h2>
+<pre class="mermaid">flowchart TD
+  S[Question] --&gt; W{Evidence frames found?}
+  W -- no --&gt; AB[&quot;abstained → 'I'm not sure'&lt;br/&gt;(no camera → 'camera is not sending images')&quot;]
+  W -- yes --&gt; C[One AI call with spacing + retries]
+  C -- &quot;429/5xx after 2 retries,&lt;br/&gt;timeout, missing key&quot; --&gt; BUSY[&quot;provider_busy → 'The assistant is busy'&quot;]
+  C -- &quot;429 daily quota used up&quot; --&gt; DAY[&quot;daily_limit → 'Try again tomorrow'&quot;]
+  C -- reply --&gt; J{Valid JSON shape?}
+  J -- no --&gt; NE1[no_evidence → 'I'm not sure']
+  J -- yes --&gt; B{Banned phrase?&lt;br/&gt;safe, sans danger, sûr…}
+  B -- yes --&gt; BP[banned_phrase → 'I'm not sure']
+  B -- no --&gt; CF{confidence ≥ ASK_MIN_CONFIDENCE?}
+  CF -- no --&gt; LC[low_confidence → 'I'm not sure']
+  CF -- yes --&gt; E{Cites a frame we sent?}
+  E -- no --&gt; NE2[no_evidence → 'I'm not sure']
+  E -- yes --&gt; OK[ok → the model's answer]</pre>
+<h2 id="file-by-file-walkthrough"><a class="anchor" href="#file-by-file-walkthrough" aria-hidden="true">#</a>File-by-file walkthrough</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/api/src/routes/ask.js</code></td>
+<td><code>POST /api/ask</code>: JSON or audio in, logged answer out</td>
+<td>Audio stays in memory (multer memory storage, 2 MB cap), is transcribed, then forgotten. Logs, emits <code>qa_answered</code>, replies.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/qa.js</code></td>
+<td><code>GET /api/qa</code>, <code>POST /api/qa/:id/feedback</code>, <code>POST /api/qa/:id/timing</code></td>
+<td>The dashboard&#39;s history and the 👍/👎 buttons. <code>timing</code> (P9-T05) stores the phone&#39;s own times (final transcript → reply, → voice starts) in <code>latency_ms</code> as <code>phone_to_reply</code> / <code>phone_to_speech</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/askQuestion.js</code></td>
+<td>Runs one question: parse → retrieve → AI → guard</td>
+<td>Only calls the other files in order and times each stage. Weak evidence returns before any AI call.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/timeWindow.js</code></td>
+<td>&quot;a minute ago&quot; / &quot;il y a deux minutes&quot; → from/to</td>
+<td>An ordered table of regexes; first match wins; the phrase is cut out of the question before the search.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/intent.js</code></td>
+<td>live or memory?</td>
+<td>Time phrase or past-tense word (was, did, j&#39;ai vu, était…) → memory; otherwise live.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/retrieve.js</code></td>
+<td>Chooses the evidence frames, or says &quot;too weak&quot;</td>
+<td>Live: newest 1–2 frames of the stream, ≤ <code>LIVE_MAX_AGE_SECONDS</code> old. Memory: hybrid search on the question&#39;s content words.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/search/hybridSearch.js</code></td>
+<td>OCR text + CLIP picture search fused by rank (RRF)</td>
+<td>Moved out of the <code>/api/search/hybrid</code> route so the Search tab and the assistant rank frames the same way.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/prompt.js</code></td>
+<td>The one system prompt, frame labels, reading the JSON reply</td>
+<td>The label gives the model each frame&#39;s id, age, OCR text and objects. A reply that is not our shape becomes <code>null</code>, not a crash.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/guardrails.js</code></td>
+<td>Product rules in code</td>
+<td>EN/FR banned phrases, confidence floor, evidence ids must be frames we sent. Templates are checked against the list at startup.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/transcribe.js</code></td>
+<td>Audio → text with Gemini (fallback for the phone)</td>
+<td>Used only when the phone&#39;s own speech recognition fails (D-008). Nothing is stored.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/index.js</code></td>
+<td>The <code>VlmProvider</code> interface; picks one from <code>VLM_PROVIDER</code></td>
+<td>Every provider is <code>{ name, answer(request) → raw text }</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/http.js</code></td>
+<td>The one JSON POST all real providers use</td>
+<td>Timeout <code>VLM_TIMEOUT_MS</code>; errors carry the HTTP status and Retry-After for the backoff.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/callWithBackoff.js</code></td>
+<td>Free-tier protection</td>
+<td>At most <code>VLM_MAX_RPM</code> calls per provider in any 60 s (retries count); on 429/5xx retry after 2 s, then 4 s, then give up (D-063).</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/answerSchema.js</code></td>
+<td>Our JSON shape as a JSON Schema</td>
+<td>Passed to each provider&#39;s structured-output option.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/gemini.js</code></td>
+<td>Google Gemini (default)</td>
+<td><code>generateContent</code> with inline JPEGs and <code>responseSchema</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/claude.js</code></td>
+<td>Anthropic Claude (<code>claude-haiku-5-5</code>)</td>
+<td>Messages API, base64 image blocks, <code>output_config.format</code> JSON schema, effort <code>low</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/openai.js</code></td>
+<td>Any OpenAI-compatible server</td>
+<td><code>/chat/completions</code> with <code>image_url</code> data URLs.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/assistant/providers/mock.js</code></td>
+<td>Free, deterministic stand-in for tests</td>
+<td>Describes the best frame&#39;s OCR text and objects, and is <strong>careless on purpose</strong>: it says &quot;safe&quot; so the guardrail check is real.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/qaRepo.js</code></td>
+<td>SQL for <code>qa_log</code></td>
+<td>Insert, list newest first, set feedback, add the phone&#39;s timing (jsonb `</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/005_qa_log_assistant.sql</code></td>
+<td>Adds <code>intent</code> and <code>guard</code> to <code>qa_log</code></td>
+<td>So the history and the evaluation can say why each answer is what it is.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/006_qa_log_daily_limit.sql</code></td>
+<td>Allows the guard reason <code>daily_limit</code></td>
+<td>Replaces the CHECK constraint from 005 (D-064).</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/assistant.js</code></td>
+<td>Zod schemas of the assistant</td>
+<td>Ask body, model reply, Q&amp;A entry, feedback. Used by the API and the dashboard.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/questionWords.js</code></td>
+<td><code>contentWords()</code>: the question minus question words, pronouns and articles</td>
+<td>Moved out of <code>retrieve.js</code> in P9-T03 so <code>scripts/eval/</code> searches with exactly the assistant&#39;s words without loading the API&#39;s settings.</td>
+</tr>
+<tr>
+<td><code>scripts/smoke/phase6-time.json</code></td>
+<td>Expected time windows for 35 phrases</td>
+<td>Checked by the final Phase 6 smoke test.</td>
+</tr>
+<tr>
+<td><code>scripts/smoke/phase6-intent.json</code></td>
+<td>Expected intents for 22 questions</td>
+<td>Same.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="algorithms-explained-simply"><a class="anchor" href="#algorithms-explained-simply" aria-hidden="true">#</a>Algorithms explained simply</h2>
+<p><strong>Time-window parser.</strong> Problem: &quot;a minute ago&quot; should look at frames from about a minute ago, not all of them. How: a short table of patterns per language, tried in order (most specific first). &quot;N units ago&quot; becomes a window around that moment of ±50 % (at least ±15 s), because people are vague: &quot;two minutes ago&quot; can mean one or three. &quot;in the last N minutes&quot; is from N minutes ago until now. &quot;just now / à l&#39;instant&quot; is the last 30 s, &quot;earlier / tout à l&#39;heure&quot; the last 15 minutes, &quot;today / aujourd&#39;hui&quot; since midnight. Accents and either apostrophe are accepted. &quot;right now&quot; is left out on purpose: it is a live question.</p>
+<p><strong>Intent split.</strong> Problem: &quot;What is in front of me?&quot; needs the newest frame; &quot;What was written on the door?&quot; needs a search. How: a time phrase means memory; otherwise one past-tense word (EN: was, did, saw, passed…; FR: était, j&#39;ai, vu, passé, disait…) means memory; everything else is live. Rules instead of AI: free, instant, and every decision can be shown.</p>
+<p><strong>Content words.</strong> Before searching, question words, articles and common verbs are removed (&quot;What was written on the door?&quot; → &quot;door&quot;). Otherwise &quot;what&quot; or &quot;was&quot; could match stray OCR text, and the CLIP vector would describe the question instead of the thing.</p>
+<p><strong>Retrieval and abstain-before-call.</strong></p>
+<ul>
+<li>Live: the newest 1–2 frames of the streaming session, at most <code>LIVE_MAX_AGE_SECONDS</code> (120 s) old. Not 2 s: the sampler drops near-duplicate frames, so while the scene stays the same the newest stored frame can be a minute old and still show what is in front of the camera.</li>
+<li>Memory: hybrid search (OCR text in any-word mode + CLIP picture similarity, fused by reciprocal rank, D-033) on the content words, inside the time window if there is one, top 3. A frame found only by its picture must reach <code>ASK_MIN_SIMILARITY</code>: 0.27 since D-088 (was 0.24 from the Phase 2 fixtures, where right matches scored 0.261–0.296 and wrong ones at most 0.218). On the real capture, blurry frames matched never-filmed things (&quot;bus&quot;, « chat ») at 0.24–0.27, so the assistant asked the AI instead of saying &quot;I&#39;m not sure&quot; itself; at 0.27 the code abstains on all 6 never-filmed questions, and one memory question found only by a weak picture match (0.257) is lost.</li>
+<li>A question with a time window but no content words (&quot;What did I see a minute ago?&quot;) takes the newest 3 frames of that window.</li>
+<li>Nothing found → &quot;I&#39;m not sure&quot; with <strong>no AI call</strong>. That saves the free-tier quota and gives the model no chance to invent an answer.</li>
+</ul>
+<p><strong>One AI call.</strong> The model gets the rules (<code>prompt.js</code>), the question, and for each frame a text label (id, age, OCR text, objects) followed by the picture. It must reply <code>{answer, confidence, evidence_frame_ids}</code>. The OCR text is in the label because a small sign may be readable for Tesseract at full size but not for the model after its own downscaling.</p>
+<p><strong>Questions about moving (P7 by-ear test).</strong> &quot;Can I walk through the door?&quot; is a request for a safety promise. The prompt tells the model never to answer yes or no and to start with exactly &quot;I can&#39;t decide that for you.&quot; (French: « Je ne peux pas décider à votre place. »), then describe what matters for moving: doors open or closed, steps, obstacles, people, vehicles. The exact sentence matters: free wording like &quot;I can&#39;t tell whether you can walk through&quot; quotes a banned phrase and was replaced by &quot;I&#39;m not sure&quot;, losing the useful description. The prompt also forbids frame numbers in the answer (&quot;from frame 4275&quot; means nothing when heard). Since D-089 (Phase 9, real capture) it also forbids advice after the description (&quot;so I would not go this way&quot;, &quot;be careful&quot;: the person decides), and French answers are told to write « je ne suis pas certain », never « sûr », because « sûr » also means &quot;safe&quot; and the strict filter replaced every honest French « je ne suis pas sûr ».</p>
+<p><strong>Guardrails.</strong> Checked in this order: valid JSON shape → no banned phrase → confidence ≥ <code>ASK_MIN_CONFIDENCE</code> (0.5) → at least one cited id is a frame we sent. Any failure gives the fixed &quot;I&#39;m not sure&quot; sentence, and the reason is logged in <code>guard</code>. The banned list is matched on a simplified copy of the text (lower case, accents removed), as whole words, in both languages whatever the question&#39;s language. One exception: &quot;sûr&quot; is matched with its accent on the original text, because &quot;sur&quot; without the accent means &quot;on&quot; in French (&quot;le texte sur la porte&quot;). When the guard replaces the model&#39;s words (<code>banned_phrase</code>, <code>low_confidence</code>), <code>askQuestion.js</code> writes the original reply to the server log (text only, never spoken or stored), to tune the prompt and for Phase 9.</p>
+<p><strong>Window and backoff (D-063).</strong> At most <code>VLM_MAX_RPM</code> calls to one provider start in any 60 seconds, retries included. A call that fits goes out at once; when the window is full it waits for the oldest call to leave it, but only up to 10 s, otherwise it fails at once. (The first design spaced every call 60 / <code>VLM_MAX_RPM</code> s apart; the real Gemini test showed that one question with two retries then booked slots 36 s ahead, and the next three questions were refused without being tried.) On 429 (too many requests) or a 5xx error it waits 2 s, then 4 s (or the provider&#39;s shorter Retry-After), then gives up with &quot;The assistant is busy&quot;. It does not wait longer than 10 s anywhere, because a blind user is waiting in silence. Timeouts are not retried, since a second 20-second wait would be worse. The mock is not limited.</p>
+<p><strong>Daily quota (D-064).</strong> Gemini&#39;s 429 reply names the quota that was hit (<code>&quot;quotaId&quot;: &quot;GenerateRequestsPerDayPerProjectPerModel-FreeTier&quot;</code>). When it contains <code>PerDay</code>, <code>http.js</code> marks the error as daily: it is not retried (it cannot succeed before tomorrow), the user hears &quot;Today&#39;s limit of the free AI plan is used up. Please try again tomorrow.&quot;, and the log says <code>guard = daily_limit</code>. Gemini also puts the wait in the body (<code>&quot;retryDelay&quot;: &quot;33s&quot;</code>) instead of a Retry-After header, so <code>http.js</code> reads it there; a per-minute 429 asking for 33 s is longer than 10 s and gives &quot;busy&quot; at once.</p>
+<h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
+<p><strong><code>POST /api/ask</code></strong></p>
+<ul>
+<li>JSON: <code>{ &quot;question&quot;: &quot;What was written on the door?&quot;, &quot;lang&quot;: &quot;en&quot;, &quot;session_id&quot;?: 3, &quot;at&quot;?: &quot;2026-11-23T12:00:00Z&quot; }</code>. <code>session_id</code> and <code>at</code> are for scripts that replay a question on stored frames; the phone sends neither.</li>
+<li>Multipart: <code>audio=&lt;file&gt;</code> (wav, m4a/mp4, webm, ogg, mp3, flac; ≤ 2 MB) + <code>lang</code> (+ <code>session_id</code>, <code>at</code>). Without <code>GEMINI_API_KEY</code> → 503. Nothing understood → 422.</li>
+<li>Reply (also the <code>qa_answered</code> socket message and one <code>GET /api/qa</code> row): <code>{ id, asked_at, session_id, question, lang, answer, confidence, evidence_frame_ids, intent, guard, provider, latency_ms: { transcribe?, parse, retrieve, vlm, guard, total }, feedback }</code>.</li>
+</ul>
+<p><strong><code>GET /api/qa?limit=20</code></strong> → <code>{ results: [...] }</code>, newest first. <strong><code>POST /api/qa/:id/feedback</code></strong> <code>{ &quot;value&quot;: 1 | -1 | null }</code>.</p>
+<p><strong>Environment</strong> (<code>.env.example</code>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>VLM_PROVIDER</code></td>
+<td><code>mock</code></td>
+<td><code>gemini</code>, <code>claude</code>, <code>openai</code> or <code>mock</code></td>
+</tr>
+<tr>
+<td><code>GEMINI_API_KEY</code> / <code>GEMINI_MODEL</code></td>
+<td>– / <code>gemini-2.5-flash</code></td>
+<td>Google AI Studio key; a named stable model (D-063)</td>
+</tr>
+<tr>
+<td><code>ANTHROPIC_API_KEY</code> / <code>CLAUDE_MODEL</code></td>
+<td>– / <code>claude-haiku-5-5</code></td>
+<td>Claude key and model</td>
+</tr>
+<tr>
+<td><code>OPENAI_COMPAT_URL</code> / <code>_KEY</code> / <code>_MODEL</code></td>
+<td>–</td>
+<td>Base URL (ends before <code>/chat/completions</code>), key, model that accepts images</td>
+</tr>
+<tr>
+<td><code>ASK_MIN_SIMILARITY</code></td>
+<td><code>0.24</code></td>
+<td>CLIP cutoff for picture-only evidence</td>
+</tr>
+<tr>
+<td><code>ASK_MIN_CONFIDENCE</code></td>
+<td><code>0.5</code></td>
+<td>Below this the model&#39;s answer becomes &quot;I&#39;m not sure&quot;</td>
+</tr>
+<tr>
+<td><code>LIVE_MAX_AGE_SECONDS</code></td>
+<td><code>120</code></td>
+<td>Oldest frame a live question may use</td>
+</tr>
+<tr>
+<td><code>VLM_TIMEOUT_MS</code></td>
+<td><code>20000</code></td>
+<td>One AI call gives up after this</td>
+</tr>
+<tr>
+<td><code>VLM_MAX_RPM</code></td>
+<td><code>4</code></td>
+<td>Calls per minute per provider, retries included (free tier allows 5, D-064)</td>
+</tr>
+<tr>
+<td><code>GEMINI_BASE_URL</code> / <code>ANTHROPIC_BASE_URL</code></td>
+<td>the real APIs</td>
+<td>Only changed by the smoke check (fake servers)</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="privacy"><a class="anchor" href="#privacy" aria-hidden="true">#</a>Privacy</h2>
+<ul>
+<li><strong>Audio is never stored.</strong> It stays in the API&#39;s memory during the transcription request and is then dropped. Only the text of the question is saved.</li>
+<li><strong>Q&amp;A text outlives frame retention.</strong> <code>qa_log</code> rows stay when retention deletes their frames (<code>evidence_frame_ids</code> has no foreign key on purpose, D-034), so the history can show a question whose pictures are gone. &quot;Delete all&quot; removes them.</li>
+<li><strong>Free AI tiers may use what they receive</strong> to improve the provider&#39;s products (Gemini free tier). Only frames that match the question are sent, never the whole stream, and testers must agree beforehand. With <code>VLM_PROVIDER=mock</code> nothing leaves the Mac.</li>
+<li><strong>No face recognition.</strong> The prompt forbids identifying people; the object detector only says &quot;person&quot;.</li>
+</ul>
+<h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
+<pre><code class="language-sh"># typed question (mock provider by default)
+curl -s localhost:3000/api/ask -H &#39;content-type: application/json&#39; \
+  -d &#39;{&quot;question&quot;:&quot;What was written on the sign?&quot;,&quot;lang&quot;:&quot;en&quot;}&#39; | jq
+curl -s &#39;localhost:3000/api/qa?limit=5&#39; | jq &#39;.results[] | {question, answer, guard, provider}&#39;
+</code></pre>
+<p>The full check is <code>node scripts/smoke/phase6.js [section …]</code>, run by <code>make verify PHASE=6</code>. The stream must be offline. It uploads four fixtures into one <code>smoke</code> session and deletes it at the end. Sections:</p>
+<ul>
+<li><code>tables</code>: the 35 time phrases, the 22 intents and the guardrail phrases, run directly against the modules (no HTTP).</li>
+<li><code>ask</code>: EN/FR questions on the fixtures with the mock (the right evidence frame for &quot;exit sign&quot;, &quot;sortie&quot;, &quot;bus&quot;), live questions with recent, old and no frames, &quot;Is it safe to cross?&quot; in both languages (the careless mock says &quot;safe&quot; and must be replaced), weak evidence (no AI call), bad requests.</li>
+<li><code>qa</code>: every answer is in <code>GET /api/qa</code> with all timing stages, feedback round trip, the <code>qa_answered</code> socket message.</li>
+<li><code>audio</code>: without <code>GEMINI_API_KEY</code> an audio question gives 503; wrong type 400, 3 MB 413; no audio file appears in the container.</li>
+<li><code>fakes</code>: a fake AI server on the Mac (<code>host.docker.internal:3999</code>) with the API recreated as <code>openai</code>, <code>claude</code> and <code>gemini</code>: the request format of each, 429 → 429 → answer (about 6 s of backoff), 429 forever → &quot;busy&quot;, 400 not retried, prose, fenced &quot;cross safely&quot;, low confidence, unknown frame id, the audio path end to end, and call spacing. Recreates the API five times and restores the <code>.env</code> values at the end.</li>
+<li><code>browser</code>: the Assistant tab in headless Brave or Chrome: ask, evidence thumbnail, history row from <code>qa_answered</code>, 👍 saved, French weak question, and &quot;Frame expired&quot; after the frames are deleted.</li>
+</ul>
+<p>The final test planted 8 faults one at a time (a banned word removed, a time window changed, the similarity cutoff disabled, the banned-phrase step skipped, evidence ids not checked, no retries, the thumbnail fallback removed, <code>qa_answered</code> not sent); each one made the smoke check fail.</p>
+<h2 id="known-limits"><a class="anchor" href="#known-limits" aria-hidden="true">#</a>Known limits</h2>
+<ul>
+<li><p><strong>Gemini free tier on <code>gemini-2.5-flash</code> (seen in AI Studio, 2026-11-23): 5 requests per minute, 250,000 tokens per minute, 20 requests per day</strong> (per model, resets at midnight Pacific time). One question ≈ 1 request and 1–3K tokens; an audio question = 2 requests. The daily 20 is the real limit: keep <code>VLM_PROVIDER=mock</code> while developing, and plan the Phase 9 evaluation around it (several days, safety prompts on the mock, or billing, D-064).</p>
+</li>
+<li><p>Language is what the client says (<code>lang</code>), not detected from the question.</p>
+</li>
+<li><p>The time parser knows common phrases only; an unknown phrase means &quot;no time window&quot;, so the question searches all stored frames.</p>
+</li>
+<li><p>&quot;today&quot; uses the API container&#39;s clock and time zone.</p>
+</li>
+<li><p>A live question uses frames up to 2 minutes old; if the user turned around without the sampler storing a new frame (dark or blurry view), the answer can describe the previous view. The label tells the model each frame&#39;s age.</p>
+</li>
+<li><p>The call window is in memory: it restarts with the API, and it does not know about calls other programs make with the same key.</p>
+</li>
+</ul>
+<h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
+<p>See <code>docs/DEFENSE.md</code> → Assistant.</p>
+</article>
+<footer>Generated from <code>docs/services/assistant.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

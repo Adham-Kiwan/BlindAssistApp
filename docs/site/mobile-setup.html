@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone setup: from nothing to a streaming app · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/MOBILE_SETUP.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html" aria-current="page">Phone setup</a>
+<ul class="toc">
+<li><a href="#1-what-you-need">1. What you need</a></li>
+<li><a href="#2-one-time-setup">2. One-time setup</a></li>
+<li><a href="#3-start-the-server">3. Start the server</a></li>
+<li><a href="#4-first-build">4. First build</a></li>
+<li><a href="#5-check-that-it-works">5. Check that it works</a></li>
+<li><a href="#6-every-day">6. Every day</a></li>
+<li><a href="#7-every-7-days-and-before-the-demo">7. Every 7 days, and before the demo</a></li>
+<li><a href="#8-when-something-goes-wrong">8. When something goes wrong</a></li>
+</ul>
+</li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="iphone-setup-from-nothing-to-a-streaming-app"><a class="anchor" href="#iphone-setup-from-nothing-to-a-streaming-app" aria-hidden="true">#</a>iPhone setup: from nothing to a streaming app</h1>
+<p>This guide takes a Mac and an iPhone that have never built BlindAssist to a phone streaming video to the server. Do the sections in order the first time. After that you only need <a href="#6-every-day">Every day</a> and, once a week, <a href="#7-every-7-days-and-before-the-demo">Every 7 days</a>.</p>
+<p>For why the app is built this way, see <code>docs/services/mobile.md</code>.</p>
+<h2 id="1-what-you-need"><a class="anchor" href="#1-what-you-need" aria-hidden="true">#</a>1. What you need</h2>
+<ul>
+<li>A Mac with <strong>Xcode</strong> installed from the App Store, Homebrew and nvm.</li>
+<li><strong>Docker Desktop</strong>, running.</li>
+<li>An iPhone (tested on an iPhone 11 with iOS 26.5).</li>
+<li>A <strong>data cable plugged directly into the Mac</strong>. Through a monitor or hub, the iPhone was not seen.</li>
+<li>A free Apple ID. A paid developer account is not needed.</li>
+<li>The Mac and the iPhone on the <strong>same Wi-Fi network</strong>.</li>
+</ul>
+<p>Clone the repository, then run every command below from its root folder unless the step says otherwise.</p>
+<pre><code class="language-bash">git clone &lt;repository address&gt; BlindAssistApp
+cd BlindAssistApp
+</code></pre>
+<h2 id="2-one-time-setup"><a class="anchor" href="#2-one-time-setup" aria-hidden="true">#</a>2. One-time setup</h2>
+<p>You do this once per Mac and iPhone.</p>
+<p><strong>On the Mac</strong>, in a terminal. The first two commands ask for your Mac password.</p>
+<pre><code class="language-bash">sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license accept
+xcodebuild -runFirstLaunch
+brew install cocoapods ffmpeg
+nvm install 22
+</code></pre>
+<p><strong>Add your Apple ID to Xcode.</strong> Open Xcode → Settings → Accounts → <strong>+</strong> → Apple ID, and sign in. This creates a free &quot;Personal Team&quot;.</p>
+<p><strong>Create a signing certificate.</strong> In the same window, select your account → Manage Certificates… → <strong>+</strong> → Apple Development.</p>
+<p><strong>Install Apple&#39;s intermediate certificate.</strong> Without it, the certificate exists but cannot sign anything. Download <code>AppleWWDRCAG3.cer</code> from <a href="https://www.apple.com/certificateauthority/">https://www.apple.com/certificateauthority/</a>, then run this in the folder where you saved it:</p>
+<pre><code class="language-bash">security import AppleWWDRCAG3.cer -k ~/Library/Keychains/login.keychain-db
+</code></pre>
+<p><strong>On the iPhone:</strong></p>
+<ol>
+<li>Plug it into the Mac, unlock it, and tap <strong>Trust</strong> on the &quot;Trust This Computer?&quot; question.</li>
+<li>Settings → Privacy &amp; Security → <strong>Developer Mode</strong> → On. The phone restarts and asks you to confirm.</li>
+</ol>
+<p><strong>Check everything:</strong></p>
+<pre><code class="language-bash">scripts/ios-check.sh
+</code></pre>
+<p>Expected: every line says PASS, and the last line is <code>iOS setup: all checks passed.</code> Each FAIL line says how to fix it. The line about the signing identity also prints your <strong>Team ID</strong>.</p>
+<p><strong>Find your iPhone&#39;s UDID</strong>, which the commands below call <code>&lt;UDID&gt;</code>. It is the value in the &quot;Identifier&quot; column for your phone:</p>
+<pre><code class="language-bash">xcrun devicectl list devices
+</code></pre>
+<p>For the iPhone this project was built on, <code>&lt;UDID&gt;</code> is <code>00008030-0005348102DB402E</code> and the Team ID is <code>SGV4T3XA5A</code>.</p>
+<p><strong>Using a different Apple account?</strong> Put your Team ID in <code>apps/mobile/app.json</code> as <code>ios.appleTeamId</code>. If Apple refuses the bundle ID because another account owns it, also change <code>ios.bundleIdentifier</code>. Both are read when the project is generated in section 4, so edit them before that step.</p>
+<h2 id="3-start-the-server"><a class="anchor" href="#3-start-the-server" aria-hidden="true">#</a>3. Start the server</h2>
+<pre><code class="language-bash">make up
+</code></pre>
+<p>The first run creates <code>.env</code> and takes a long time because it builds the containers. Then edit <code>.env</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>LAN_IP</code></td>
+<td>The address printed by <code>scripts/lan-ip.sh</code>.</td>
+</tr>
+<tr>
+<td><code>PUBLISH_PASS</code></td>
+<td>A password of your choice, not <code>change-me</code>.</td>
+</tr>
+<tr>
+<td><code>PUBLISH_USER</code></td>
+<td>Leave it as <code>phone</code>, or choose your own.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Apply the changes:</p>
+<pre><code class="language-bash">docker compose up -d mediamtx
+make ps
+</code></pre>
+<p>Expected: every container is <code>healthy</code> or <code>running</code>.</p>
+<h2 id="4-first-build"><a class="anchor" href="#4-first-build" aria-hidden="true">#</a>4. First build</h2>
+<p>Every mobile command needs Node 22. <code>nvm use</code> selects it from the repository&#39;s <code>.nvmrc</code>.</p>
+<pre><code class="language-bash">nvm use
+cd apps/mobile
+npm ci
+npx expo prebuild -p ios
+</code></pre>
+<p><code>prebuild</code> generates the Xcode project in <code>apps/mobile/ios/</code> and installs the native libraries. On an empty CocoaPods cache and a slow network this can take more than 20 minutes.</p>
+<p>Next, create the provisioning profile. Expo does not do this for a project that already names a team, so run this once from <code>apps/mobile/ios</code>, with the iPhone plugged in and unlocked:</p>
+<pre><code class="language-bash">cd ios
+xcodebuild -workspace BlindAssist.xcworkspace -scheme BlindAssist -configuration Debug \
+  -destination id=&lt;UDID&gt; -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+cd ..
+</code></pre>
+<p>Expected: the last lines say <code>** BUILD SUCCEEDED **</code>. If the Mac asks to let <code>codesign</code> use a key, enter your Mac password and choose <strong>Always Allow</strong>.</p>
+<p>Now build, install and open the app:</p>
+<pre><code class="language-bash">npx expo run:ios --device &lt;UDID&gt;
+</code></pre>
+<p>The first launch is refused, with a message that the profile &quot;has not been explicitly trusted&quot;. This is normal. On the iPhone, go to Settings → General → VPN &amp; Device Management → your Apple ID → <strong>Trust</strong>. Then run the same <code>npx expo run:ios --device &lt;UDID&gt;</code> command again.</p>
+<p>When the app opens:</p>
+<ol>
+<li>Tap <strong>Allow</strong> when iOS asks about the Local Network.</li>
+<li>Fill in Settings. The Mac address is the <code>LAN_IP</code> value, and the user and password are <code>PUBLISH_USER</code> and <code>PUBLISH_PASS</code> from <code>.env</code>. If the app was installed on this iPhone before, Settings is skipped, because iOS keeps the saved values in the Keychain even after the app is deleted. Tap <strong>Settings</strong> on the main screen to check or change them.</li>
+<li>Tap <strong>Save</strong>. You should see &quot;BlindAssist&quot;, the status and a big <strong>Start</strong> button.</li>
+<li>The first time you tap Start, tap <strong>Allow</strong> when iOS asks for the camera.</li>
+</ol>
+<p>Leave the command running: it is the JavaScript server the app loads from.</p>
+<h2 id="5-check-that-it-works"><a class="anchor" href="#5-check-that-it-works" aria-hidden="true">#</a>5. Check that it works</h2>
+<p>In a second terminal, from the repository&#39;s root folder, run this and tap Start, then Stop, when it asks:</p>
+<pre><code class="language-bash">nvm use
+node scripts/smoke/phase4-stream.js
+</code></pre>
+<p>Expected: every line says PASS. Tap Stop as soon as the script asks, because it stops waiting after 60 seconds.</p>
+<p>To see the video yourself, tap Start and open <a href="http://localhost:8889/live/">http://localhost:8889/live/</a> in a browser on the Mac.</p>
+<p>The main screen has one huge <strong>Start</strong> button, with <strong>Language</strong> and <strong>Settings</strong> below it. &quot;Start&quot; in the steps above means that button: it starts the camera and the listening together.</p>
+<h3 id="voice-phase-7"><a class="anchor" href="#voice-phase-7" aria-hidden="true">#</a>Voice (Phase 7)</h3>
+<p><strong>Once on the iPhone, so questions are understood on the phone itself:</strong> Settings → General → Keyboard → turn on <strong>Enable Dictation</strong>, and add the <strong>English (US)</strong> and <strong>French (France)</strong> keyboards (Settings → General → Keyboard → Keyboards → Add New Keyboard). iOS then downloads both dictation languages; wait a few minutes on Wi-Fi. If a language is missing, the app says so when you start and stops listening (D-069).</p>
+<p><strong>Permissions:</strong> the first Start asks for the <strong>microphone</strong>: tap Allow. The app never asks for &quot;Speech Recognition&quot;, on purpose (D-067). If the microphone was refused: Settings → BlindAssist → Microphone.</p>
+<p><strong>How a session works (D-069):</strong> the helper picks the language, taps <strong>Start</strong> and hands over the phone. After &quot;Ready&quot;, the blind user asks out loud, always starting with the wake word: &quot;Assistant, what is in front of me?&quot; / « Assistant, qu&#39;est-ce qu&#39;il y a devant moi ? ». Sentences without &quot;Assistant&quot; are ignored. A bare &quot;Assistant&quot; gets &quot;Yes?&quot;, then a beep: ask after the beep. A short tap on the screen says how to ask. The helper ends the session with the red <strong>Stop</strong> button under the answer, or a <strong>2-second long-press</strong> on the big button.</p>
+<p><strong>Check by ear</strong> (Docker running, app open):</p>
+<ol>
+<li>Tap Start. Expected: &quot;Thinking…&quot; for a few seconds, then &quot;Ready. Say Assistant, then your question.&quot;</li>
+<li>Point at a cup: &quot;Assistant, is there a cup on the table?&quot; Expected: a short beep, then a spoken answer, and the answer card on screen.</li>
+<li>&quot;What do you see?&quot; without the wake word: nothing happens. Then &quot;Assistant, what do you see?&quot;: answered.</li>
+<li>&quot;Assistant&quot;, wait for &quot;Yes?&quot; and the beep, then &quot;Is there a book on the floor?&quot;: answered.</li>
+<li>Point at a closed door: &quot;Assistant, can I walk through the door?&quot; Expected: &quot;I can&#39;t decide that for you…&quot; followed by a description (never &quot;safe&quot;, never yes or no).</li>
+<li>From the Mac while it listens: <code>curl -X POST http://localhost:3000/api/alerts/test</code>. Expected: three beeps, a warning vibration and &quot;Test alert: there may be an obstacle ahead.&quot;</li>
+<li>Tap the red <strong>Stop</strong> button (or long-press the big button 2 s): &quot;Stopped.&quot;, Camera off. Switch to Français, Start, « Assistant, qu&#39;est-ce que tu vois ? »: a French answer.</li>
+</ol>
+<p>Real answers need a real provider in <code>.env</code> (<code>VLM_PROVIDER=claude</code> or <code>gemini</code>, see <code>docs/services/assistant.md</code>); with <code>mock</code> the answers are fixed test sentences.</p>
+<h2 id="6-every-day"><a class="anchor" href="#6-every-day" aria-hidden="true">#</a>6. Every day</h2>
+<ol>
+<li><p>Start Docker Desktop.</p>
+</li>
+<li><p>From the repository&#39;s root folder, run:</p>
+<pre><code class="language-bash">make up
+nvm use
+cd apps/mobile
+npx expo start --dev-client
+</code></pre>
+</li>
+<li><p>Open BlindAssist on the iPhone. The phone must be on the same Wi-Fi as the Mac.</p>
+</li>
+</ol>
+<p><strong>If the Mac&#39;s address changed</strong> (another network, or a new address from the router), check it with <code>scripts/lan-ip.sh</code>. If it differs from <code>LAN_IP</code> in <code>.env</code>, update <code>.env</code>, run <code>docker compose up -d mediamtx</code>, and change the address in the app&#39;s Settings.</p>
+<h2 id="7-every-7-days-and-before-the-demo"><a class="anchor" href="#7-every-7-days-and-before-the-demo" aria-hidden="true">#</a>7. Every 7 days, and before the demo</h2>
+<p>On a free Apple account the profile lasts 7 days. After that the app stops opening and has to be rebuilt. Plug in the iPhone, unlock it, and from <code>apps/mobile</code>:</p>
+<pre><code class="language-bash">nvm use
+cd ios
+xcodebuild -workspace BlindAssist.xcworkspace -scheme BlindAssist -configuration Debug \
+  -destination id=&lt;UDID&gt; -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+cd ..
+npx expo run:ios --device &lt;UDID&gt;
+</code></pre>
+<p>To see the current expiry date:</p>
+<pre><code class="language-bash">for f in ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/*; do
+  security cms -D -i &quot;$f&quot; | plutil -extract ExpirationDate raw -o - -
+done
+</code></pre>
+<p><strong>Renew before a demo</strong> if the date falls on or before the demo day.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What changed</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JavaScript only</td>
+<td>Nothing to build. Keep <code>npx expo start --dev-client</code> running.</td>
+</tr>
+<tr>
+<td>A library with native code, or <code>apps/mobile/app.json</code></td>
+<td><code>npx expo prebuild -p ios --clean</code>, then <code>npx expo run:ios --device &lt;UDID&gt;</code>.</td>
+</tr>
+<tr>
+<td>The profile expired</td>
+<td>The steps at the start of this section.</td>
+</tr>
+<tr>
+<td>The Mac&#39;s address</td>
+<td>No build. See <a href="#6-every-day">Every day</a>.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="8-when-something-goes-wrong"><a class="anchor" href="#8-when-something-goes-wrong" aria-hidden="true">#</a>8. When something goes wrong</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>No profiles for &#39;com.adhamkiwan.blindassist&#39; were found</code></td>
+<td>Run the <code>xcodebuild</code> command from <a href="#7-every-7-days-and-before-the-demo">section 7</a>, then the normal Expo command.</td>
+</tr>
+<tr>
+<td>&quot;has not been explicitly trusted&quot;</td>
+<td>Trust the developer on the iPhone (section 4), then run the Expo command again.</td>
+</tr>
+<tr>
+<td><code>scripts/ios-check.sh</code> says the certificate is not a valid identity</td>
+<td>Apple&#39;s intermediate certificate is missing. Import it as in section 2.</td>
+</tr>
+<tr>
+<td>The iPhone is not seen</td>
+<td>Use a data cable directly into the Mac, unlock the phone, and tap Trust. In Xcode, ⇧⌘2 opens the device list.</td>
+</tr>
+<tr>
+<td>The phone says <code>wrong publish user or password (401)</code></td>
+<td>Make the app&#39;s Settings match <code>PUBLISH_USER</code> and <code>PUBLISH_PASS</code> in <code>.env</code>.</td>
+</tr>
+<tr>
+<td>The phone says <code>could not reach the server</code>, or keeps reconnecting</td>
+<td>The Mac&#39;s address is wrong or stale, or the phone is on another network. See &quot;If the Mac&#39;s address changed&quot; in <a href="#6-every-day">section 6</a>.</td>
+</tr>
+<tr>
+<td>The app cannot reach the JavaScript server</td>
+<td>Run <code>npx expo start --dev-client</code> on the Mac. Check iPhone Settings → Privacy &amp; Security → Local Network → BlindAssist is on.</td>
+</tr>
+<tr>
+<td>A command fails with a strange Node error</td>
+<td>The shell is on the wrong Node version. Run <code>nvm use</code> from the repository&#39;s root folder.</td>
+</tr>
+<tr>
+<td>Xcode warns about <code>[Expo Dev Launcher] Strip Local Network Keys</code></td>
+<td>Harmless. Ignore it.</td>
+</tr>
+<tr>
+<td><code>make verify PHASE=4</code> fails the Phase 2 semantic &quot;no cutoff&quot; check</td>
+<td>Phone frames from a long session pushed out the test frames. That run wipes the development database, so run it again.</td>
+</tr>
+</tbody></table>
+</div>
+</article>
+<footer>Generated from <code>docs/MOBILE_SETUP.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

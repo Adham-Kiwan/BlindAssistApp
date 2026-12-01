@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming (MediaMTX + live pipeline) · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/services/streaming.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html" aria-current="page">Streaming</a>
+<ul class="toc">
+<li><a href="#what-it-does-23-sentences">What it does (2–3 sentences)</a></li>
+<li><a href="#where-it-sits-diagram">Where it sits (diagram)</a></li>
+<li><a href="#streaming-at-a-glance">Streaming at a glance</a></li>
+<li><a href="#one-pictures-journey">One picture&#39;s journey</a></li>
+<li><a href="#main-flow-sequence-diagram">Main flow (sequence diagram)</a></li>
+<li><a href="#algorithms-explained-simply">Algorithms explained simply</a></li>
+<li><a href="#inputs-outputs-config">Inputs, outputs, config</a></li>
+<li><a href="#how-to-run-and-check-it">How to run and check it</a></li>
+<li><a href="#latency-and-cpu-under-load">Latency and CPU under load</a></li>
+<li><a href="#decisions">Decisions</a></li>
+<li><a href="#known-limits">Known limits</a></li>
+<li><a href="#likely-instructor-questions">Likely instructor questions</a></li>
+</ul>
+</li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="streaming-mediamtx--live-pipeline"><a class="anchor" href="#streaming-mediamtx--live-pipeline" aria-hidden="true">#</a>Streaming (MediaMTX + live pipeline)</h1>
+<blockquote>
+<p>Phase 3 (complete, tag <code>phase-3</code>): MediaMTX (P3-T01), browser publisher page (P3-T02), ffmpeg sampler (P3-T03) with back-pressure, backoff and eco mode (P3-T04), live WebSocket events (P3-T05), latency/CPU measured under load (P3-T06). Decisions D-035…D-044 (list at the end).</p>
+</blockquote>
+<h2 id="what-it-does-23-sentences"><a class="anchor" href="#what-it-does-23-sentences" aria-hidden="true">#</a>What it does (2–3 sentences)</h2>
+<p>The phone (or a browser test page) sends live camera video to <strong>MediaMTX</strong>, a ready-made streaming server running in Docker. MediaMTX lets the dashboard watch the video with almost no delay, and lets the API pull about one picture per second out of it to store and analyse. Only someone with the publish password can send video; anyone on the same Wi-Fi can watch (decisions D-035, D-036).</p>
+<h2 id="where-it-sits-diagram"><a class="anchor" href="#where-it-sits-diagram" aria-hidden="true">#</a>Where it sits (diagram)</h2>
+<pre class="mermaid">flowchart LR
+  P[iPhone app / browser test page] -- &quot;WebRTC (WHIP)&lt;br/&gt;POST /live/whip + password&quot; --&gt; M[MediaMTX&lt;br/&gt;Docker, path 'live']
+  M -- &quot;WebRTC (WHEP)&lt;br/&gt;POST /live/whep&quot; --&gt; D[Web dashboard&lt;br/&gt;live view]
+  M -- &quot;RTSP&lt;br/&gt;rtsp://mediamtx:8554/live&quot; --&gt; S[API: ffmpeg sampler&lt;br/&gt;~1 fps JPEG]
+  S --&gt; I[ingestFrame → vision → Postgres]</pre>
+<h2 id="streaming-at-a-glance"><a class="anchor" href="#streaming-at-a-glance" aria-hidden="true">#</a>Streaming at a glance</h2>
+<p>Every port and protocol in Phase 3, in one place.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Port (Mac)</th>
+<th>Protocol</th>
+<th>Who uses it</th>
+<th>Password?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>8889 TCP</td>
+<td>HTTP: WHIP / WHEP (+ player page)</td>
+<td>phone / browser page publish (<code>/live/whip</code>), dashboard plays (<code>/live/whep</code>)</td>
+<td>publish yes, play no</td>
+</tr>
+<tr>
+<td>8189 UDP+TCP</td>
+<td>WebRTC media (RTP, encrypted)</td>
+<td>the video packets themselves, after WHIP/WHEP</td>
+<td>(session already authorised)</td>
+</tr>
+<tr>
+<td>8554 TCP</td>
+<td>RTSP</td>
+<td>the API&#39;s ffmpeg sampler (<code>rtsp://mediamtx:8554/live</code>), ffprobe in the smoke checks</td>
+<td>publish yes, read no</td>
+</tr>
+<tr>
+<td>9997 TCP</td>
+<td>MediaMTX control API</td>
+<td>nobody from outside: answers only inside the container</td>
+<td>localhost only</td>
+</tr>
+<tr>
+<td>3000 TCP</td>
+<td>HTTP + WebSocket (the API)</td>
+<td><code>GET /api/stream</code>, <code>POST /api/stream/settings</code>, <code>/dev/publish</code>, events on <code>/ws</code></td>
+<td>no (local demo network, see Known limits)</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="one-pictures-journey"><a class="anchor" href="#one-pictures-journey" aria-hidden="true">#</a>One picture&#39;s journey</h2>
+<p>From the camera to the dashboard, with the delays measured in P3-T06. The detailed diagrams of each part follow below.</p>
+<pre class="mermaid">sequenceDiagram
+  participant C as Phone camera (or /dev/publish)
+  participant M as MediaMTX
+  participant F as ffmpeg (in the API)
+  participant S as sampler.js (latest-frame slot)
+  participant V as vision service
+  participant DB as Postgres + frames volume
+  participant W as /ws clients (dashboard, phone)
+  C-&gt;&gt;M: H264 video over WebRTC (WHIP, 15 fps)
+  M-&gt;&gt;F: same video over RTSP
+  Note over C,F: stream delay ~134 ms p50 (P3-T06)
+  F-&gt;&gt;S: 1 JPEG per second (0.33 in eco mode)
+  S-&gt;&gt;S: vision busy? → wait in the slot (newer frame replaces it)
+  S-&gt;&gt;V: ingestFrame() → POST /analyze
+  V--&gt;&gt;S: quality, hash, OCR text, objects, CLIP vector (or &quot;drop&quot;)
+  S-&gt;&gt;DB: kept → image file + frames row
+  S-&gt;&gt;W: frame_stored {frame_id, ocr_text, labels, thumb_url}
+  Note over F,W: pipeline delay p50 0.3–0.65 s, p95 ≤ 1.2 s</pre>
+<h2 id="main-flow-sequence-diagram"><a class="anchor" href="#main-flow-sequence-diagram" aria-hidden="true">#</a>Main flow (sequence diagram)</h2>
+<p>How a WebRTC publish starts (WHIP). Playing (WHEP) is the same exchange in the other direction and needs no password.</p>
+<pre class="mermaid">sequenceDiagram
+  participant Phone as Phone / browser
+  participant M as MediaMTX (Docker)
+  participant S as API sampler (ffmpeg)
+  Phone-&gt;&gt;M: POST /live/whip (SDP offer, Basic auth phone:password)
+  alt wrong or missing password
+    M--&gt;&gt;Phone: 401 Unauthorized
+  else correct password
+    M--&gt;&gt;Phone: 201 Created (SDP answer: codecs + addresses incl. LAN_IP:8189)
+    Phone-&gt;&gt;M: video packets on UDP 8189 (TCP 8189 if UDP is blocked)
+    S-&gt;&gt;M: RTSP DESCRIBE/PLAY rtsp://mediamtx:8554/live (no password: read is open)
+    M--&gt;&gt;S: the same video, repackaged as RTSP
+  end</pre>
+<h3 id="the-browser-publisher-page-p3-t02"><a class="anchor" href="#the-browser-publisher-page-p3-t02" aria-hidden="true">#</a>The browser publisher page (P3-T02)</h3>
+<p><code>http://localhost:3000/dev/publish</code> is a plain HTML page served by the API (D-037, D-040). It does what the phone app does, using the laptop webcam: a developer tool, and a backup video source for the demo.</p>
+<pre class="mermaid">sequenceDiagram
+  participant U as Developer
+  participant B as Browser (publish.js)
+  participant A as API :3000
+  participant M as MediaMTX :8889
+  B-&gt;&gt;A: GET /dev/publish, /dev/publish.js (static files, no secret inside)
+  U-&gt;&gt;B: types PUBLISH_USER / PUBLISH_PASS, presses Start
+  B-&gt;&gt;B: getUserMedia 640x480 max 15 fps, no audio
+  B-&gt;&gt;B: createOffer (H264 first) + wait for ICE gathering (max 3 s)
+  B-&gt;&gt;M: OPTIONS /live/whip (CORS preflight: may :3000 send Authorization?)
+  M--&gt;&gt;B: 204, allow-origin + allow-headers
+  B-&gt;&gt;M: POST /live/whip (SDP offer, Basic auth)
+  M--&gt;&gt;B: 201 SDP answer + Location of the session
+  B-&gt;&gt;M: video packets on 8189, status &quot;connected&quot;
+  U-&gt;&gt;B: Stop
+  B-&gt;&gt;M: DELETE Location, stream gone</pre>
+<h3 id="the-frame-sampler-p3-t03-p3-t04"><a class="anchor" href="#the-frame-sampler-p3-t03-p3-t04" aria-hidden="true">#</a>The frame sampler (P3-T03, P3-T04)</h3>
+<p>The API runs <strong>ffmpeg</strong> as a child process (D-037). ffmpeg reads the <code>live</code> stream over RTSP, keeps <code>SAMPLE_FPS</code> frames per second (default 1) and writes them to its stdout as JPEGs, one right after another. The API cuts that byte stream back into single JPEGs and sends each one through <code>ingestFrame()</code>, the same path as an uploaded frame (vision → dedupe → files + row). When nobody publishes, ffmpeg cannot open the stream and exits at once; the API tries again after a wait that grows 2 → 4 → 8 → 10 s (D-042). One ffmpeg run that delivers frames = one <strong>session</strong> (<code>source = &#39;webrtc&#39;</code>, D-041). When vision is slower than the camera, only the newest frame waits (&quot;latest-frame slot&quot;, D-038). Eco mode and the fps can be changed at runtime with <code>POST /api/stream/settings</code>; that restarts ffmpeg but keeps the session.</p>
+<pre class="mermaid">sequenceDiagram
+  participant M as MediaMTX
+  participant F as ffmpeg (child process)
+  participant S as sampler.js
+  participant J as jpegSplitter.js
+  participant I as ingestFrame()
+  participant DB as Postgres + frames volume
+  S-&gt;&gt;F: spawn ffmpeg -rtsp_transport tcp -timeout 5000000 -threads 1 -flags low_delay -i rtsp://mediamtx:8554/live -an -vf fps=1 -f image2pipe -c:v mjpeg -q:v 3 pipe:1
+  F-&gt;&gt;M: RTSP DESCRIBE / PLAY
+  alt nobody publishes
+    M--&gt;&gt;F: 404 Not Found
+    F--&gt;&gt;S: exits → state offline, retry after 2/4/8/10 s
+  else stream is live
+    loop about once per second
+      M--&gt;&gt;F: H264 video
+      F--&gt;&gt;J: JPEG bytes on stdout (chunks of any size)
+      J--&gt;&gt;S: one complete JPEG (FF D8 … FF D9)
+      alt a frame is still in ingest
+        S-&gt;&gt;S: put it in the slot (an older waiting frame is replaced → dropped_busy)
+      else
+        S-&gt;&gt;DB: first frame only: INSERT session (source 'webrtc')
+        S-&gt;&gt;I: ingestFrame(session, now, jpeg)
+        I-&gt;&gt;DB: stored / dropped / already_stored
+        S-&gt;&gt;I: then the frame waiting in the slot, if any
+      end
+    end
+    Note over M,F: publisher stops → RTSP stream ends (or 5 s without data)
+    F--&gt;&gt;S: exits
+    S-&gt;&gt;S: throw away the frame in the slot, wait for the one in ingest
+    S-&gt;&gt;DB: UPDATE sessions SET ended_at = now()
+    S-&gt;&gt;S: state offline, retry in 2 s
+  end</pre>
+<p>The sampler&#39;s state, as <code>GET /api/stream</code> reports it:</p>
+<pre class="mermaid">stateDiagram-v2
+  [*] --&gt; connecting: API starts → spawn ffmpeg
+  connecting --&gt; live: first JPEG arrives (session opened)
+  connecting --&gt; offline: ffmpeg exits (nobody publishes)
+  live --&gt; offline: ffmpeg exits (session ended)
+  live --&gt; connecting: POST /api/stream/settings (ffmpeg restarted, same session)
+  offline --&gt; connecting: after the backoff wait (2 s, 4 s, 8 s, then 10 s)</pre>
+<h3 id="live-events-p3-t05"><a class="anchor" href="#live-events-p3-t05" aria-hidden="true">#</a>Live events (P3-T05)</h3>
+<p>The dashboard (Phase 5) and later the phone (alerts, Phase 7–8) must see what happens <strong>as it happens</strong>, without asking <code>GET /api/stream</code> every second. The API pushes events over a <strong>WebSocket at <code>/ws</code></strong> on its own port 3000 (D-039, D-043). Inside the API the sampler and ingest only <code>emit</code> on a shared <code>EventEmitter</code> (<code>events/bus.js</code>); <code>events/socket.js</code> is the only file that knows about sockets. Every message is <code>{ type, at, data }</code> and is checked with <code>wsMessageSchema</code> (<code>packages/shared/src/events.js</code>) before it is sent.</p>
+<pre class="mermaid">sequenceDiagram
+  participant D as Dashboard / phone
+  participant W as events/socket.js (ws on /ws)
+  participant B as events/bus.js (EventEmitter)
+  participant S as sampler.js
+  participant I as ingestFrame()
+  D-&gt;&gt;W: WebSocket upgrade ws://host:3000/ws
+  W--&gt;&gt;D: stream_status (snapshot of GET /api/stream)
+  S-&gt;&gt;B: emit('stream_status') on every change (connecting, live, counts, offline, retry delay, settings)
+  B-&gt;&gt;W: listener
+  W--&gt;&gt;D: { type: 'stream_status', at, data: status } to every client
+  I-&gt;&gt;B: emit('frame_stored') when a frame is kept (stream or upload)
+  B-&gt;&gt;W: listener
+  W--&gt;&gt;D: { type: 'frame_stored', at, data: { frame_id, session_id, captured_at, ocr_text, labels, thumb_url } }
+  Note over B,W: also qa_answered (P6, assistant.md) and alert (P7-T09: POST /api/alerts/test now, Phase 8 later)
+  B-&gt;&gt;W: emit('alert') → { type: 'alert', at, data: { kind, message_en, message_fr, frame_id } }
+  loop every 30 s
+    W-&gt;&gt;D: ping
+    D--&gt;&gt;W: pong (no pong by the next ping → connection dropped)
+  end</pre>
+<h3 id="proactive-warnings-p8-t02-d-075"><a class="anchor" href="#proactive-warnings-p8-t02-d-075" aria-hidden="true">#</a>Proactive warnings (P8-T02, D-075)</h3>
+<p>Vision scores every kept frame for <code>closed_door</code>, <code>stairs</code> and <code>obstacle</code> (<code>services/vision/app/hazards.py</code>, see <code>vision.md</code>) and marks a kind <strong>likely</strong> above its threshold. <code>apps/api/src/alerts/hazardAlerts.js</code> turns &quot;likely&quot; into a spoken warning only when four rules agree:</p>
+<ol>
+<li><strong>Live stream only.</strong> The sampler calls <code>ingestFrame({ …, checkHazards: true })</code>; uploads through <code>POST /api/frames</code> never speak.</li>
+<li><strong>Confirmation.</strong> The kind is likely in at least <strong>2 of the last 3 frames</strong>. A frame dropped as a duplicate (or with the same bytes) shows the same scene as the last kept frame, so it repeats that frame&#39;s hazards: a phone held still in front of a door confirms on the next frame, although vision scored only the first one.</li>
+<li><strong>Cooldown.</strong> The same kind is not repeated for <code>HAZARD_COOLDOWN_SECONDS</code> (30 s).</li>
+<li><strong>Global gap.</strong> At most one warning every 8 s, whatever the kind.</li>
+</ol>
+<p>The sentence is fixed and hedged per kind (&quot;There may be a closed door ahead.&quot; / &quot;Il y a peut-être une porte fermée devant vous.&quot;), checked with <code>containsBannedPhrase()</code> when the file loads. <code>alerts/recentAlerts.js</code> sends it on the socket (<code>alert</code>) and keeps the last 20 in memory for <code>GET /api/alerts/recent</code>. All of this state is in memory and is reset when a new stream session starts.</p>
+<pre class="mermaid">sequenceDiagram
+  participant S as sampler.js
+  participant I as ingestFrame()
+  participant V as vision /analyze
+  participant H as hazardAlerts.js
+  participant R as recentAlerts.js
+  participant P as phone + dashboard
+  S-&gt;&gt;I: frame (checkHazards: true)
+  I-&gt;&gt;V: JPEG
+  V--&gt;&gt;I: keep + hazards [{kind, score, likely}]
+  I-&gt;&gt;H: noteKeptFrame (or noteRepeatedFrame for a duplicate)
+  H-&gt;&gt;H: window of 3, 2 needed? cooldown? 8 s gap?
+  H-&gt;&gt;R: sendAlert({kind, message_en, message_fr, frame_id})
+  R--&gt;&gt;P: socket `alert` (phone: cue + vibration + speech; dashboard: Alerts panel)</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>infra/mediamtx/mediamtx.yml</code></td>
+<td>MediaMTX settings: which protocols are on, which ports, who may publish/read, the paths</td>
+<td>Only RTSP + WebRTC are on; one path <code>live</code>; user #0 = anyone may read, user #1 = the publisher, user #2 = control API from inside the container only. No secret is written in this file.</td>
+</tr>
+<tr>
+<td><code>docker-compose.yml</code></td>
+<td>Runs MediaMTX <code>1.21.2</code>, opens its ports, passes secrets from <code>.env</code></td>
+<td><code>MTX_AUTHINTERNALUSERS_1_USER/_PASS</code> replace the placeholder publisher of the yml; <code>MTX_WEBRTCADDITIONALHOSTS</code> = <code>LAN_IP</code>.</td>
+</tr>
+<tr>
+<td><code>scripts/lan-ip.sh</code></td>
+<td>Prints the Mac&#39;s Wi-Fi address</td>
+<td>The value to put in <code>.env</code> as <code>LAN_IP</code>; it changes when you change network.</td>
+</tr>
+<tr>
+<td><code>apps/api/public/dev/publish.html</code></td>
+<td>Browser publisher page: WHIP URL, user, password fields, Start/Stop, preview, status line</td>
+<td>No secret in the file: the developer types the password (D-040). Status line is <code>aria-live</code> so a screen reader announces changes.</td>
+</tr>
+<tr>
+<td><code>apps/api/public/dev/publish.js</code></td>
+<td>Camera → <code>RTCPeerConnection</code> → SDP offer → WHIP POST → answer; Stop sends <code>DELETE</code></td>
+<td>Non-trickle ICE (one POST), H264 preferred so the sampler sees the same codec as from the phone, 401 → &quot;wrong password&quot; message.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/index.js</code> (4 lines)</td>
+<td>Serves <code>public/dev</code> at <code>/dev</code>, mounts <code>/api/stream</code>, calls <code>startSampler()</code> after migrations, <code>attachEventSocket(server)</code></td>
+<td><code>extensions: [&#39;html&#39;]</code> makes <code>/dev/publish</code> find <code>publish.html</code>; the socket shares the API&#39;s HTTP server, so one port (3000) serves both.</td>
+</tr>
+<tr>
+<td><code>apps/api/Dockerfile</code> (one <code>RUN</code>)</td>
+<td>Installs Debian&#39;s ffmpeg (5.1) in the API image</td>
+<td>Installed before the npm step so the slow download stays cached.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/stream/ffmpegArgs.js</code></td>
+<td>The ffmpeg command line, one commented flag per line</td>
+<td>TCP transport, 5 s socket timeout (= &quot;offline&quot; signal), one decoder thread + <code>low_delay</code> (−0.5 s delay, D-044), <code>fps</code> filter, JPEG to stdout, no audio.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/stream/jpegSplitter.js</code></td>
+<td>Cuts ffmpeg&#39;s stdout into single JPEGs</td>
+<td>Search for start marker <code>FF D8</code>, then end marker <code>FF D9</code>; keep an unfinished image until the next chunk.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/stream/sampler.js</code></td>
+<td>Spawns ffmpeg, counts frames, opens/ends sessions, calls <code>ingestFrame()</code>, retries</td>
+<td>Latest-frame slot (one in ingest + one waiting, older waiting frame → <code>dropped_busy</code>); backoff 2→4→8→10 s; eco/fps settings restart ffmpeg and keep the session; session created on the first frame; FK error → new session next frame.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/stream.js</code></td>
+<td><code>GET /api/stream</code> → status; <code>POST /api/stream/settings</code> → change fps/eco</td>
+<td>Validated with <code>streamStatusSchema</code> / <code>streamSettingsSchema</code> (strict, at least one key) from <code>packages/shared/src/stream.js</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/sessionsRepo.js</code> (<code>endSession</code>)</td>
+<td>Sets <code>ended_at</code> when a stream connection ends</td>
+<td><code>WHERE ended_at IS NULL</code>: only the first end counts.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/events/bus.js</code></td>
+<td>One shared <code>EventEmitter</code></td>
+<td>The &quot;notice board&quot;: sampler and ingest emit, the socket listens; neither side imports the other.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/events/socket.js</code></td>
+<td>WebSocket server at <code>/ws</code>: snapshot on connect, broadcast, heartbeat</td>
+<td>Message built and checked with <code>wsMessageSchema</code> once, sent to every open client; errors are caught so a bad event never breaks frame storage; ping every 30 s, silent clients are terminated.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/events.js</code></td>
+<td>Zod schemas <code>frameStoredSchema</code>, <code>alertSchema</code>, <code>wsMessageSchema</code></td>
+<td><code>stream_status.data</code> reuses <code>streamStatusSchema</code>, so the socket and <code>GET /api/stream</code> can never disagree on the shape.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/alerts/hazardAlerts.js</code></td>
+<td>P8-T02: decides when a likely hazard becomes a spoken warning</td>
+<td>Confirmation (2 of the last 3 frames, duplicates repeat the last kept frame), per-kind cooldown, 8 s global gap, fixed hedged EN/FR sentences checked for banned words at load.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/alerts/recentAlerts.js</code></td>
+<td>P8-T02: <code>sendAlert()</code> (socket + last 20 in memory) and <code>recentAlerts()</code></td>
+<td>One door for every warning, test ones included, so the dashboard list and the phone always agree.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/alerts.js</code></td>
+<td><code>POST /api/alerts/test</code> → one fixed test alert on the socket (P7-T09); <code>GET /api/alerts/recent</code> → last 20 (P8-T02)</td>
+<td>Hedged EN/FR wording (&quot;there may be…&quot;), checked with the assistant&#39;s <code>containsBannedPhrase()</code> when the API starts. The phone (<code>apps/mobile/src/alerts.js</code>) speaks it; Phase 8 sends real alerts through the same <code>alert</code> type (D-066).</td>
+</tr>
+<tr>
+<td><code>apps/api/src/stream/sampler.js</code> (<code>notify()</code>)</td>
+<td>Emits <code>stream_status</code> after every status change</td>
+<td>One call after each change (connecting, frame received, ingest outcome, offline, new retry delay, settings).</td>
+</tr>
+<tr>
+<td><code>apps/api/src/ingest/ingestFrame.js</code> (step 6)</td>
+<td>Emits <code>frame_stored</code> after a frame row is inserted</td>
+<td>In ingest, not in the sampler, so uploads (<code>POST /api/frames</code>) are announced too.</td>
+</tr>
+<tr>
+<td><code>scripts/smoke/phase3.js</code></td>
+<td>Scripted checks (<code>mediamtx</code>, <code>publisher</code>, <code>sampler</code>, <code>resilience</code>, <code>events</code>, <code>load</code> sections)</td>
+<td>Host ffmpeg plays the phone: publishes a test pattern over RTSP with good/bad passwords, ffprobe reads it back, fake SDP offers test the WHIP/WHEP doors; <code>sampler</code> streams a slideshow of vision fixtures and checks the stored frames.</td>
+</tr>
+<tr>
+<td><code>scripts/smoke/streamHelpers.js</code></td>
+<td>Helpers shared by the smoke check and the load measurement</td>
+<td>Start/stop a host ffmpeg publisher, slideshow and rotating-sign inputs, poll <code>GET /api/stream</code>, listen on <code>/ws</code>; moved out of <code>phase3.js</code> unchanged in P3-T06.</td>
+</tr>
+<tr>
+<td><code>scripts/demo/slideshow.js</code></td>
+<td>Demo fallback (P10-T06): the Mac plays the phone</td>
+<td>Publishes six real phone frames from the evaluation recording to <code>live</code> with the publish password (<code>slideshowInput(names, dir)</code>, <code>--loop</code>); the API treats it like the phone.</td>
+</tr>
+<tr>
+<td><code>scripts/demo/preflight.sh</code></td>
+<td>Read-only &quot;ready for the demo?&quot; check (P10-T06)</td>
+<td>Containers healthy, <code>LAN_IP</code> = the Mac&#39;s address, provider, stream state, ffmpeg, the iPhone profile&#39;s real expiry date (read from Xcode&#39;s profile), Metro. <code>--no-phone</code> for the fallback demo.</td>
+</tr>
+<tr>
+<td><code>scripts/smoke/loadStats.js</code></td>
+<td>Measuring tools (P3-T06, D-044)</td>
+<td>Percentiles, <code>docker stats</code> sampling (async, so timers keep running), Mac VM CPU, the black/white stream-delay test, one scenario = settings → publish → sample → counters + delays, vision stage timings read from Postgres.</td>
+</tr>
+<tr>
+<td><code>scripts/measure/stream-load.js</code></td>
+<td>Full load measurement (~6 min)</td>
+<td>Runs 5 scenarios + the stream-delay test, prints the tables below, writes <code>docs/services/streaming-load.json</code>, deletes its test sessions.</td>
+</tr>
+<tr>
+<td><code>docs/services/streaming-load.json</code></td>
+<td>The raw numbers of the last full measurement</td>
+<td>Read by <code>make verify</code> (must have 5+ scenarios) and reusable in Phase 9.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="algorithms-explained-simply"><a class="anchor" href="#algorithms-explained-simply" aria-hidden="true">#</a>Algorithms explained simply</h2>
+<h3 id="why-the-lan-ip-must-be-announced-ice-candidates"><a class="anchor" href="#why-the-lan-ip-must-be-announced-ice-candidates" aria-hidden="true">#</a>Why the LAN IP must be announced (ICE candidates)</h3>
+<p>WebRTC peers exchange a list of addresses where they can be reached (&quot;ICE candidates&quot;). MediaMTX runs inside Docker&#39;s virtual network, so on its own it would only announce addresses like <code>172.18.0.5</code>, which the phone cannot reach. <code>webrtcAdditionalHosts</code> makes it also announce the Mac&#39;s Wi-Fi address (<code>LAN_IP</code>). Docker forwards port 8189 of the Mac to the container, so packets sent to <code>LAN_IP:8189</code> arrive. If UDP is blocked (some Wi-Fi networks, some Docker setups), the TCP listener on the same port is the fallback.</p>
+<h3 id="how-the-password-check-works"><a class="anchor" href="#how-the-password-check-works" aria-hidden="true">#</a>How the password check works</h3>
+<p><code>authInternalUsers</code> is a list of users; each has a name, a password, allowed IPs and allowed actions on paths. A request is allowed if at least one user in the list matches it. <code>user: any</code> means &quot;no password needed&quot;. So reading <code>live</code> matches user #0 for everyone, while publishing only matches user #1, whose name and password come from <code>.env</code>. A wrong password → <code>401 Unauthorized</code> (RTSP and WHIP alike).</p>
+<h3 id="how-one-jpeg-is-cut-out-of-ffmpegs-output-jpegsplitter"><a class="anchor" href="#how-one-jpeg-is-cut-out-of-ffmpegs-output-jpegsplitter" aria-hidden="true">#</a>How one JPEG is cut out of ffmpeg&#39;s output (jpegSplitter)</h3>
+<p>ffmpeg writes JPEG after JPEG into one pipe with no separator, and the pipe delivers the bytes in chunks of arbitrary size (half an image, or the end of one image plus the start of the next). Every JPEG begins with the two bytes <code>FF D8</code> and ends with <code>FF D9</code>. The splitter appends each chunk to a buffer, looks for <code>FF D8</code>, then for the next <code>FF D9</code> after it: everything in between (markers included) is one image. Whatever is left (an unfinished image) waits for the next chunk. This is safe because inside the compressed picture data a real <code>FF</code> byte is always written as <code>FF 00</code> (&quot;byte stuffing&quot;), so <code>FF D9</code> cannot appear by accident in the middle; and ffmpeg&#39;s encoder never embeds a thumbnail (which would contain a second <code>FF D9</code>).</p>
+<h3 id="why-ffmpeg-exited-means-the-stream-is-offline"><a class="anchor" href="#why-ffmpeg-exited-means-the-stream-is-offline" aria-hidden="true">#</a>Why &quot;ffmpeg exited&quot; means &quot;the stream is offline&quot;</h3>
+<p>ffmpeg exits in exactly the cases we care about: it cannot open <code>live</code> (nobody publishes → MediaMTX answers 404), the publisher stops (the RTSP stream ends), or no data comes for 5 s (<code>-timeout</code>, a frozen connection). So no separate health-check service is needed: the sampler waits and starts ffmpeg again. The session is created only when the <strong>first frame</strong> arrives, so retries while nobody publishes leave no empty sessions behind.</p>
+<h3 id="how-long-the-sampler-waits-before-trying-again-backoff"><a class="anchor" href="#how-long-the-sampler-waits-before-trying-again-backoff" aria-hidden="true">#</a>How long the sampler waits before trying again (backoff)</h3>
+<p>After a live stream drops, the first wait is 2 s (the phone may just have had a Wi-Fi hiccup). Each try that gets no frame doubles the wait: 4 s, 8 s, then it stays at 10 s. As soon as one frame arrives, the wait goes back to 2 s. Why: trying every 2 s forever while nobody streams is wasted work (and log noise), but the wait must stay short, because when the user picks the phone up again the stream should be seen within ~10 s. In code: <code>wait = min(2 s × 2^failedRuns, 10 s)</code>, where <code>failedRuns</code> counts ffmpeg runs in a row with no frame. <code>GET /api/stream</code> shows the current wait as <code>retry_delay_ms</code>.</p>
+<h3 id="eco-mode-and-changing-the-settings"><a class="anchor" href="#eco-mode-and-changing-the-settings" aria-hidden="true">#</a>Eco mode and changing the settings</h3>
+<p><code>POST /api/stream/settings</code> with <code>{ &quot;eco&quot;: true }</code> makes the sampler take 0.33 frames per second (one every ~3 s) instead of <code>SAMPLE_FPS</code>; <code>{ &quot;fps&quot;: 2 }</code> changes the normal rate (max 5). The fps is a flag on ffmpeg&#39;s command line, so the sampler stops ffmpeg (<code>SIGTERM</code>) and starts it again at once — no backoff wait, no &quot;offline&quot;, and the new run <strong>continues the same session</strong> (D-042), so switching eco on in the middle of a walk does not cut the walk in two. Settings are kept in memory only: restarting the API goes back to <code>.env</code> (<code>SAMPLE_FPS</code> and <code>ECO_MODE</code>, D-059). The dashboard&#39;s Settings tab sends the same request. Eco mode means fewer vision runs, so the Mac stays cooler and the phone&#39;s stream is analysed less often.</p>
+<h3 id="what-happens-when-vision-is-slower-than-the-camera"><a class="anchor" href="#what-happens-when-vision-is-slower-than-the-camera" aria-hidden="true">#</a>What happens when vision is slower than the camera</h3>
+<p>Vision needs up to ~1 s for a frame it keeps (OCR dominates), so at 2–5 fps — or on a slow Mac — frames can arrive faster than they are analysed. A queue would grow without end and every answer would be about the past. Instead the sampler has <strong>one &quot;latest frame&quot; slot</strong> (D-038): one frame is in <code>ingestFrame()</code>; a frame that arrives meanwhile waits in the slot; if another frame arrives before the slot is emptied, it <strong>replaces</strong> the waiting one (counted as <code>dropped_busy</code>). When ingest finishes, it takes whatever is in the slot. So at most two frames exist at once, and the next frame analysed is always the newest. When ffmpeg exits, the waiting frame is thrown away (the stream is gone, it is stale) and the session is ended only after the frame in ingest is done, so no frame lands in a session that already has its end time. Measured in the <code>resilience</code> smoke: at 5 fps with OCR on every frame, about half the frames are replaced and never more than 2 are outstanding. Frames of a scene that does not change come out of ffmpeg as <strong>byte-identical</strong> JPEGs, so ingest answers <code>already_stored</code> from the hash without calling vision; near-identical ones are dropped by vision&#39;s perceptual-hash dedupe.</p>
+<h3 id="why-an-eventemitter-between-the-sampler-and-the-websocket"><a class="anchor" href="#why-an-eventemitter-between-the-sampler-and-the-websocket" aria-hidden="true">#</a>Why an EventEmitter between the sampler and the WebSocket</h3>
+<p>The sampler&#39;s job is &quot;turn the stream into stored frames&quot;; the socket&#39;s job is &quot;tell clients&quot;. If the sampler called the socket directly, it would have to know about clients, sockets and JSON. With an <code>EventEmitter</code> the sampler just says &quot;the status changed&quot; (<code>events.emit(&#39;stream_status&#39;, …)</code>), and whoever cares listens. A later listener (e.g. Phase 8 alerts) can subscribe without touching the sampler. <code>emit</code> calls the listeners right away, in the same call, so the socket catches its own errors: a failed message is logged, never thrown back into ingest.</p>
+<h3 id="snapshot-then-changes"><a class="anchor" href="#snapshot-then-changes" aria-hidden="true">#</a>Snapshot, then changes</h3>
+<p>A client that connects gets one <code>stream_status</code> with the current state at once, then one message per change. So a dashboard that opens mid-walk shows the right state immediately instead of &quot;unknown&quot; until the next frame. <code>frame_stored</code> events missed while a client was disconnected are <strong>not</strong> replayed: a reconnecting dashboard reloads the list with <code>GET /api/search/time</code> and then follows the events.</p>
+<h3 id="heartbeat-finding-dead-connections"><a class="anchor" href="#heartbeat-finding-dead-connections" aria-hidden="true">#</a>Heartbeat (finding dead connections)</h3>
+<p>A phone that locks or loses Wi-Fi often does not close its socket properly; the server would keep sending into the void. Every 30 s the server sends a WebSocket <code>ping</code>; browsers and phones answer <code>pong</code> automatically. A client that has not answered since the previous ping is terminated. So a dead connection is cleaned up within ~60 s.</p>
+<h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WHIP publish (phone, browser page)</td>
+<td><code>POST http://&lt;LAN_IP&gt;:8889/live/whip</code>, body = SDP offer, <code>Authorization: Basic</code> publish creds</td>
+</tr>
+<tr>
+<td>WHEP play (dashboard)</td>
+<td><code>POST http://&lt;LAN_IP&gt;:8889/live/whep</code>, body = SDP offer, no password</td>
+</tr>
+<tr>
+<td>Browser publisher page (dev tool)</td>
+<td><code>http://localhost:3000/dev/publish</code> (on the Mac only: the camera needs localhost or HTTPS)</td>
+</tr>
+<tr>
+<td>Built-in player page (manual tests)</td>
+<td><code>http://localhost:8889/live/</code></td>
+</tr>
+<tr>
+<td>RTSP read (sampler, ffprobe)</td>
+<td><code>rtsp://mediamtx:8554/live</code> inside Docker, <code>rtsp://localhost:8554/live</code> from the Mac</td>
+</tr>
+<tr>
+<td>WebRTC media</td>
+<td>port 8189, UDP and TCP</td>
+</tr>
+<tr>
+<td>Control API</td>
+<td>port 9997, only from inside the container (401 from the Mac is expected)</td>
+</tr>
+<tr>
+<td><code>.env</code>: <code>LAN_IP</code></td>
+<td>the Mac&#39;s Wi-Fi address (<code>scripts/lan-ip.sh</code>); after changing it: <code>docker compose up -d mediamtx</code></td>
+</tr>
+<tr>
+<td><code>.env</code>: <code>PUBLISH_USER</code>, <code>PUBLISH_PASS</code></td>
+<td>the publish password; change <code>PUBLISH_PASS</code> from the default</td>
+</tr>
+<tr>
+<td>Sampler status</td>
+<td><code>GET http://localhost:3000/api/stream</code> → <code>{ state, session_id, fps, eco, retry_delay_ms, connected_at, last_frame_at, counts, last_error }</code> (D-041, D-042)</td>
+</tr>
+<tr>
+<td>Sampler settings</td>
+<td><code>POST http://localhost:3000/api/stream/settings</code> body <code>{ &quot;fps&quot;?: 0 &lt; n ≤ 5, &quot;eco&quot;?: true/false }</code> → the status; bad body → 400</td>
+</tr>
+<tr>
+<td><code>.env</code>: <code>SAMPLE_FPS</code></td>
+<td>starting frames per second (default 1, max 5); change it at runtime with <code>POST /api/stream/settings</code> (back to this on restart)</td>
+</tr>
+<tr>
+<td><code>.env</code>: <code>ECO_MODE</code></td>
+<td><code>true</code> or <code>false</code> (default <code>false</code>; anything else stops the API at startup): whether the sampler starts in eco mode (D-059); back to this on restart</td>
+</tr>
+<tr>
+<td>Live events</td>
+<td><code>ws://&lt;host&gt;:3000/ws</code>, server → client JSON <code>{ type, at, data }</code> (D-043); anything clients send is ignored; any other path is refused</td>
+</tr>
+<tr>
+<td>↳ <code>stream_status</code></td>
+<td><code>data</code> = the <code>GET /api/stream</code> object; sent on connect and after every change</td>
+</tr>
+<tr>
+<td>↳ <code>frame_stored</code></td>
+<td><code>data</code> = <code>{ frame_id, session_id, captured_at, ocr_text, labels, thumb_url }</code>; sent when ingest keeps a frame (stream or upload)</td>
+</tr>
+<tr>
+<td>↳ <code>alert</code></td>
+<td><code>data</code> = <code>{ kind, message_en, message_fr, frame_id }</code>; test alert or a hazard warning from the stream (P8-T02)</td>
+</tr>
+<tr>
+<td>Recent warnings</td>
+<td><code>GET http://localhost:3000/api/alerts/recent</code> → <code>{ alerts: [{ kind, message_en, message_fr, frame_id, at }] }</code>, newest first, ≤ 20, in memory</td>
+</tr>
+<tr>
+<td><code>.env</code>: <code>HAZARD_ALERTS</code></td>
+<td><code>true</code> or <code>false</code> (default <code>true</code>; anything else stops the API): speak hazard warnings while streaming (D-075)</td>
+</tr>
+<tr>
+<td><code>.env</code>: <code>HAZARD_COOLDOWN_SECONDS</code></td>
+<td>default 30: the same kind of warning is not repeated sooner</td>
+</tr>
+<tr>
+<td>API env: <code>MEDIAMTX_RTSP_URL</code></td>
+<td><code>rtsp://mediamtx:8554</code> (set in <code>docker-compose.yml</code>); the sampler appends <code>/live</code></td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
+<pre><code class="language-bash">scripts/lan-ip.sh                       # put the result in .env as LAN_IP
+docker compose up -d mediamtx           # (re)start with the new settings
+node scripts/smoke/phase3.js mediamtx   # 14 checks; needs ffmpeg on the Mac (brew install ffmpeg)
+node scripts/smoke/phase3.js publisher  # 7 checks: page served, no secret inside, WHIP CORS preflight allowed
+node scripts/smoke/phase3.js sampler    # 14 checks: fixture slideshow → session, OCR/objects in the DB, offline after stop
+node scripts/smoke/phase3.js resilience # 28 checks (~100 s): kill/restart stream, backoff, MediaMTX restart, 5 fps overload, eco
+node scripts/smoke/phase3.js events     # 14 checks: 2 WebSocket clients get live / frame_stored / offline, upload announced, schema-valid
+node scripts/smoke/phase3.js load       # 15 checks (~1 min): stream + pipeline delay under the D-044 limits, every container within its caps
+node scripts/measure/stream-load.js     # ~6 min: full measurement, prints the tables, rewrites docs/services/streaming-load.json
+node -e &quot;const w=new WebSocket(&#39;ws://localhost:3000/ws&#39;);w.onmessage=e=&gt;console.log(e.data)&quot;  # watch events by hand
+curl localhost:3000/api/stream          # sampler status (offline / connecting / live + counters)
+curl -X POST -H &#39;content-type: application/json&#39; -d &#39;{&quot;eco&quot;:true}&#39; localhost:3000/api/stream/settings
+make verify PHASE=3                     # everything, phases 0–3
+</code></pre>
+<p>Manual look: publish a test pattern and open the built-in player:</p>
+<pre><code class="language-bash">ffmpeg -re -f lavfi -i testsrc=size=640x480:rate=15 -c:v libx264 -preset ultrafast -tune zerolatency \
+  -f rtsp -rtsp_transport tcp rtsp://phone:change-me@localhost:8554/live
+# then open http://localhost:8889/live/ in a browser
+</code></pre>
+<h3 id="how-to-test-it-by-hand-browser-webcam--whep"><a class="anchor" href="#how-to-test-it-by-hand-browser-webcam--whep" aria-hidden="true">#</a>How to test it by hand (browser webcam → WHEP)</h3>
+<ol>
+<li><code>make up</code>, then open <code>http://localhost:3000/dev/publish</code> in Chrome, Safari or Brave <strong>on the Mac</strong> (not via the LAN IP: the camera is refused outside localhost/HTTPS).</li>
+<li>Type the publish password from <code>.env</code> (<code>PUBLISH_PASS</code>) and press <strong>Start</strong>; allow the camera. Status goes <code>opening camera… → sending offer… → connecting… → connected</code>.</li>
+<li>Open <code>http://localhost:8889/live/</code> in another tab: your webcam plays.</li>
+<li>Optional, from a terminal: <code>ffprobe -v error -rtsp_transport tcp -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 rtsp://localhost:8554/live</code> → <code>h264,640,480</code> (what the sampler will read).</li>
+<li>Press <strong>Stop</strong>: the player loses the stream, and ffprobe answers <code>404 Not Found</code>.</li>
+<li>With a wrong password, Start shows <code>error: wrong publish user or password (401)</code>.</li>
+</ol>
+<p>Done on 2026-11-07 with headless Brave and Chromium&#39;s fake camera (<code>--use-fake-device-for-media-stream</code>), driven over the DevTools protocol: status <code>connected</code>, ffprobe <code>h264,640,480</code>, the WHEP player&#39;s <code>&lt;video&gt;</code> decoded 640×480 with its time advancing, Stop → 404, wrong password → the 401 message.</p>
+<h2 id="latency-and-cpu-under-load"><a class="anchor" href="#latency-and-cpu-under-load" aria-hidden="true">#</a>Latency and CPU under load</h2>
+<p>Measured on 2026-11-07 (P3-T06, D-044) on the M3 MacBook (16 GB), Docker Desktop VM with 8 CPUs and 7.7 GB, CPU-only vision, <strong>with the caps below in place</strong>. Re-run with <code>node scripts/measure/stream-load.js</code> (~6 min); the raw numbers are in <code>docs/services/streaming-load.json</code>. Host ffmpeg plays the phone (RTSP publish of 640×480 at 15 fps); the phone&#39;s own encoding and the Wi-Fi hop are measured in Phase 9.</p>
+<h3 id="what-is-measured-and-with-which-clock"><a class="anchor" href="#what-is-measured-and-with-which-clock" aria-hidden="true">#</a>What is measured, and with which clock</h3>
+<p>A delay needs two timestamps. Taking both from <strong>one clock</strong> avoids any clock synchronisation:</p>
+<pre class="mermaid">sequenceDiagram
+  participant P as Publisher (host ffmpeg)
+  participant M as MediaMTX
+  participant F as Sampler ffmpeg (API)
+  participant I as ingest + vision + DB
+  participant W as /ws client
+  Note over P,F: 1. stream delay — Mac clock (black/white test)
+  P-&gt;&gt;M: frame turns white (time logged by showinfo)
+  M-&gt;&gt;F: same frame over RTSP (time the reader sees brightness jump)
+  Note over F,W: 2. pipeline delay — API clock
+  F-&gt;&gt;I: JPEG out of ffmpeg = captured_at
+  I-&gt;&gt;W: frame_stored event, its `at` = stored and announced
+  Note over I: 3. vision stages — measured inside vision, saved per frame</pre>
+<ol>
+<li><strong>Stream delay</strong> (publisher → MediaMTX → RTSP reader). The test picture switches between black and white every 1.5 s. The publisher logs the moment each frame leaves its filter (<code>showinfo</code>); a reader on the same Mac prints each decoded frame&#39;s brightness (<code>signalstats</code>). Delay = when the reader sees the switch − when the publisher sent it. The first switch is skipped (reader warm-up).</li>
+<li><strong>Pipeline delay</strong> (JPEG out of the sampler&#39;s ffmpeg → frame stored and announced) = <code>frame_stored.at − data.captured_at</code>. Includes waiting in the latest-frame slot, the vision call and the database insert. Only stored frames have it.</li>
+<li><strong>Vision stages</strong>: the per-stage timings vision returns, saved in <code>frames.vision_timings_ms</code>.</li>
+<li><strong>CPU and memory</strong>: <code>docker stats</code> every ~2 s; CPU % is &quot;percent of one CPU&quot; (200 % = two CPUs busy). &quot;Mac VM&quot; = the Docker Desktop virtual machine process as macOS sees it (all containers + the VM&#39;s own overhead).</li>
+</ol>
+<h3 id="results"><a class="anchor" href="#results" aria-hidden="true">#</a>Results</h3>
+<p>Stream delay (10 switches each):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Sampler&#39;s ffmpeg decoder</th>
+<th>p50</th>
+<th>p95</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>default (frame-threaded H.264)</td>
+<td>659 ms</td>
+<td>679 ms</td>
+</tr>
+<tr>
+<td><code>-threads 1 -flags low_delay</code> (<strong>what the sampler now uses</strong>)</td>
+<td>134 ms</td>
+<td>142 ms</td>
+</tr>
+</tbody></table>
+</div>
+<p>The default decoder spreads frames over several threads and holds about 8 frames back before handing the first one out (~0.5 s at 15 fps). One thread decodes 640×480 easily, so the sampler now uses it (D-044): every live frame reaches vision ~0.5 s fresher.</p>
+<p>Frames and delays per scenario (~60 s each, idle 30 s):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>received / stored / dropped / dropped_busy</th>
+<th>pipeline ms p50 / p95</th>
+<th>vision total ms p50 / p95</th>
+<th>OCR ms p50 / p95</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>idle (nothing published)</td>
+<td>0 / 0 / 0 / 0</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>1 fps, realistic walk (fixture slideshow)</td>
+<td>60 / 5 / 46 / 0</td>
+<td>652 / 942</td>
+<td>628 / 919</td>
+<td>368 / 606</td>
+</tr>
+<tr>
+<td>1 fps, worst case (rotating sign, OCR every frame)</td>
+<td>65 / 45 / 20 / 0</td>
+<td>453 / 956</td>
+<td>439 / 968</td>
+<td>223 / 733</td>
+</tr>
+<tr>
+<td>eco 0.33 fps, rotating sign</td>
+<td>22 / 15 / 4 / 1</td>
+<td>304 / 1041</td>
+<td>278 / 1003</td>
+<td>2 / 708</td>
+</tr>
+<tr>
+<td>5 fps overload, rotating sign</td>
+<td>316 / 97 / 84 / 135</td>
+<td>491 / 1171</td>
+<td>443 / 1158</td>
+<td>216 / 857</td>
+</tr>
+</tbody></table>
+</div>
+<p>CPU % (average / peak) and memory peak per container:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>vision</th>
+<th>api</th>
+<th>mediamtx</th>
+<th>postgres</th>
+<th>vision memory</th>
+<th>Mac VM CPU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>idle</td>
+<td>2 / 7</td>
+<td>3 / 12</td>
+<td>0 / 0</td>
+<td>1 / 4</td>
+<td>1957 MB</td>
+<td>16 / 48</td>
+</tr>
+<tr>
+<td>1 fps, realistic walk</td>
+<td>26 / 144</td>
+<td>4 / 11</td>
+<td>1 / 4</td>
+<td>1 / 4</td>
+<td>1957 MB</td>
+<td>35 / 147</td>
+</tr>
+<tr>
+<td>1 fps, worst case</td>
+<td>65 / 248</td>
+<td>5 / 14</td>
+<td>1 / 4</td>
+<td>1 / 4</td>
+<td>1986 MB</td>
+<td>76 / 226</td>
+</tr>
+<tr>
+<td>eco 0.33 fps</td>
+<td>22 / 100</td>
+<td>4 / 10</td>
+<td>2 / 4</td>
+<td>1 / 6</td>
+<td>1959 MB</td>
+<td>41 / 120</td>
+</tr>
+<tr>
+<td>5 fps overload</td>
+<td>148 / 222</td>
+<td>5 / 12</td>
+<td>1 / 3</td>
+<td>1 / 3</td>
+<td>1987 MB</td>
+<td>166 / 293</td>
+</tr>
+</tbody></table>
+</div>
+<p>Memory peaks of the others: api ≤ 124 MB, mediamtx ≤ 27 MB, postgres ≤ 90 MB.</p>
+<h3 id="what-the-numbers-mean"><a class="anchor" href="#what-the-numbers-mean" aria-hidden="true">#</a>What the numbers mean</h3>
+<ul>
+<li><strong>End to end, a live frame is in the database typically 0.45–0.8 s after the publisher sent it</strong> (≤ 1.3 s at p95): ~0.13 s stream + 0.3–0.65 s pipeline (p95 ≤ 1.17 s). The Phase 6 assistant can rely on &quot;the last second or two&quot; being searchable.</li>
+<li><strong>Vision is the whole pipeline cost</strong>: pipeline delay ≈ vision total, and inside vision OCR is the biggest stage when it runs. The database insert adds only a few ms.</li>
+<li><strong>Back-pressure works</strong>: at 5 fps (5× what vision can do on OCR-heavy frames) 135 frames were thrown away from the slot instead of queued, and the p95 delay stayed at 1.2 s — about the same as at 1 fps. A queue would have grown without limit.</li>
+<li><strong>Eco mode</strong> cuts vision&#39;s average CPU to a third of the worst case (22 % vs 65 %). Its OCR p50 of 2 ms means the text gate skipped OCR on at least half of the eco frames (the sign sat at different angles than in the 1 fps run); when OCR did run it cost the same (p95 708 ms).</li>
+<li><strong>Streaming itself is cheap</strong>: MediaMTX and the API (with ffmpeg decoding) never went above 14 % of one CPU. The Mac&#39;s load comes from vision.</li>
+<li><strong>Idle costs nothing</strong>: with no stream, every container is near 0 % (the Mac VM&#39;s ~16 % is Docker Desktop&#39;s own overhead).</li>
+<li>Realistic walk: most frames are dropped <em>before</em> the heavy models run (grey lead-in, blurry, dark and duplicate pictures), so vision averages only 26 %.</li>
+</ul>
+<h3 id="caps-d-044"><a class="anchor" href="#caps-d-044" aria-hidden="true">#</a>Caps (D-044)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Container</th>
+<th>CPU cap</th>
+<th>Memory cap</th>
+<th>Measured peak (CPU / memory)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>vision</td>
+<td>4 CPUs</td>
+<td>6 GB</td>
+<td>248 % / 2.0 GB</td>
+</tr>
+<tr>
+<td>api</td>
+<td>1.5 CPUs</td>
+<td>256 MB</td>
+<td>14 % / 124 MB (61 % once, uncapped, during an ffmpeg restart)</td>
+</tr>
+<tr>
+<td>mediamtx</td>
+<td>0.5 CPU</td>
+<td>128 MB</td>
+<td>4 % / 27 MB</td>
+</tr>
+</tbody></table>
+</div>
+<p>The api and mediamtx caps are about 2× the highest peak seen without caps, so normal work never touches them, but a runaway process cannot take over the Mac. <code>make verify PHASE=3</code> runs <code>phase3.js load</code> (1 fps worst case for 30 s + stream-delay test) and fails if the stream delay p95 ≥ 500 ms, the pipeline p95 ≥ 2500 ms, or any container goes above its cap.</p>
+<h2 id="decisions"><a class="anchor" href="#decisions" aria-hidden="true">#</a>Decisions</h2>
+<p>Full text in <code>docs/DECISIONS.md</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>In one line</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>D-035</td>
+<td>MediaMTX pinned to <code>1.21.2</code>; one path, <code>live</code>.</td>
+</tr>
+<tr>
+<td>D-036</td>
+<td>Publish needs <code>PUBLISH_USER</code>/<code>PUBLISH_PASS</code> (via <code>MTX_…</code> env overrides); read is open on the LAN; UDP+TCP 8189; <code>LAN_IP</code> announced.</td>
+</tr>
+<tr>
+<td>D-037</td>
+<td>The sampler is an ffmpeg child process inside the API (RTSP → JPEGs on stdout; ffmpeg exit = offline); publisher page served by the API.</td>
+</tr>
+<tr>
+<td>D-038</td>
+<td>Back-pressure = one &quot;latest frame&quot; slot, no queue; eco mode = 0.33 fps.</td>
+</tr>
+<tr>
+<td>D-039</td>
+<td>Live events over <code>ws</code> at <code>/ws</code> on the API&#39;s port.</td>
+</tr>
+<tr>
+<td>D-040</td>
+<td><code>/dev/publish</code>: the developer types the password (nothing secret in the page); H264 preferred; non-trickle ICE.</td>
+</tr>
+<tr>
+<td>D-041</td>
+<td>Stream sessions use <code>source = &#39;webrtc&#39;</code>, one per connection, created on the first frame; <code>GET /api/stream</code>.</td>
+</tr>
+<tr>
+<td>D-042</td>
+<td>Retry backoff 2→4→8→10 s; <code>POST /api/stream/settings</code> restarts ffmpeg and keeps the session.</td>
+</tr>
+<tr>
+<td>D-043</td>
+<td>Every <code>/ws</code> message is <code>{ type, at, data }</code> checked with <code>wsMessageSchema</code>; snapshot on connect; heartbeat 30 s.</td>
+</tr>
+<tr>
+<td>D-044</td>
+<td>Load measured; sampler decodes with <code>-threads 1 -flags low_delay</code>; caps api 1.5 CPU/256 MB, mediamtx 0.5/128 MB.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="known-limits"><a class="anchor" href="#known-limits" aria-hidden="true">#</a>Known limits</h2>
+<ul>
+<li><strong>Anyone on the same Wi-Fi can watch the stream</strong> (read is open, D-036). Acceptable for a demo on our own hotspot; a real product would add a read password or a token.</li>
+<li>The publish password travels in plain HTTP on the local network (no TLS). Same reason: local demo network only.</li>
+<li>The publisher page only works from <code>http://localhost</code> on the Mac: browsers allow the camera only in a &quot;secure context&quot; (localhost or HTTPS). Phones use the native app (Phase 4), not this page.</li>
+<li>The page asks for H264, but a browser without H264 would fall back to VP8; MediaMTX and ffmpeg handle VP8 too, the sampler would just decode a different codec.</li>
+<li>Sampler settings live in memory: an API restart goes back to <code>SAMPLE_FPS</code> from <code>.env</code> with eco off.</li>
+<li>After the stream returns, the sampler may need up to 10 s (the longest backoff wait) to notice it.</li>
+<li><code>capturedAt</code> is the time the API received the JPEG, not the time the camera took it: off by the stream delay, measured at ~134 ms p50 from publisher to RTSP reader on the Mac (P3-T06). The phone&#39;s own encode and the Wi-Fi hop add to that and are not measured here (Phase 9).</li>
+<li><code>/ws</code> has no password either: anyone on the Wi-Fi can follow the events (OCR text included), same trade-off as the open stream read.</li>
+<li>Events missed while disconnected are not replayed; the client reloads with the search endpoints.</li>
+<li><code>LAN_IP</code> must be updated by hand when the Mac joins another network; <code>make verify PHASE=3</code> warns when it no longer matches.</li>
+</ul>
+<h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
+<p>See <code>docs/DEFENSE.md</code> → &quot;Streaming&quot;.</p>
+</article>
+<footer>Generated from <code>docs/services/streaming.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

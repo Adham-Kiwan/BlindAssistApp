@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database &amp;amp; search (multimedia memory) · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/services/database.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html" aria-current="page">Database &amp; search</a>
+<ul class="toc">
+<li><a href="#what-it-does-23-sentences">What it does (2–3 sentences)</a></li>
+<li><a href="#where-it-sits-diagram">Where it sits (diagram)</a></li>
+<li><a href="#schema-er-diagram">Schema (ER diagram)</a></li>
+<li><a href="#main-flow-sequence-diagram">Main flow (sequence diagram)</a></li>
+<li><a href="#file-by-file-walkthrough">File-by-file walkthrough</a></li>
+<li><a href="#search-at-a-glance">Search at a glance</a></li>
+<li><a href="#algorithms-explained-simply">Algorithms explained simply</a></li>
+<li><a href="#known-limits">Known limits</a></li>
+<li><a href="#inputs-outputs-config">Inputs, outputs, config</a></li>
+<li><a href="#how-to-run-and-check-it">How to run and check it</a></li>
+<li><a href="#likely-instructor-questions">Likely instructor questions</a></li>
+</ul>
+</li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="database--search-multimedia-memory"><a class="anchor" href="#database--search-multimedia-memory" aria-hidden="true">#</a>Database &amp; search (multimedia memory)</h1>
+<blockquote>
+<p>Phase 2. Plain-language explanation of how frames are stored and found again. Decisions: D-006, D-021…D-024, D-026…D-028, D-030…D-034 in <code>docs/DECISIONS.md</code>.</p>
+</blockquote>
+<h2 id="what-it-does-23-sentences"><a class="anchor" href="#what-it-does-23-sentences" aria-hidden="true">#</a>What it does (2–3 sentences)</h2>
+<p>PostgreSQL (with the pgvector extension) is the system&#39;s memory. Every frame the vision service decides to <strong>keep</strong> becomes one row in <code>frames</code>: when it was seen, its quality numbers, the text read on it, the objects detected, and a 512-number CLIP vector that describes what it looks like. The image itself and a small thumbnail are files on the <code>frames</code> Docker volume, and the row stores their paths. One database answers all three kinds of search: by <strong>time</strong>, by <strong>text</strong> (full-text index on the OCR text), and by <strong>meaning</strong> (vector index on the CLIP embedding). <strong>Hybrid</strong> search runs text and meaning together and merges them by rank.</p>
+<h2 id="where-it-sits-diagram"><a class="anchor" href="#where-it-sits-diagram" aria-hidden="true">#</a>Where it sits (diagram)</h2>
+<pre class="mermaid">flowchart LR
+  S[Frame source&lt;br/&gt;upload / Phase 3 sampler] --&gt; API[Express API&lt;br/&gt;ingest]
+  API -- &quot;image + last 20 hashes&quot; --&gt; V[Vision service&lt;br/&gt;POST /analyze]
+  V -- &quot;keep? + OCR, objects, embedding&quot; --&gt; API
+  API -- &quot;row&quot; --&gt; PG[(PostgreSQL + pgvector)]
+  API -- &quot;image + thumbnail files&quot; --&gt; FS[(frames volume&lt;br/&gt;/data/frames)]
+  Q[Search / assistant] --&gt; API
+  API -- &quot;SQL: time, full-text, vector&quot; --&gt; PG</pre>
+<h2 id="schema-er-diagram"><a class="anchor" href="#schema-er-diagram" aria-hidden="true">#</a>Schema (ER diagram)</h2>
+<pre class="mermaid">erDiagram
+  sessions ||--o{ frames : &quot;contains&quot;
+  sessions ||--o{ qa_log : &quot;contains&quot;
+  sessions ||--o{ alerts : &quot;contains&quot;
+  frames   |o--o{ alerts : &quot;evidence for&quot;
+
+  sessions {
+    bigint id PK
+    text label
+    text source &quot;upload | webrtc | smoke&quot;
+    timestamptz started_at
+    timestamptz ended_at &quot;NULL while running&quot;
+  }
+  frames {
+    bigint id PK
+    bigint session_id FK
+    timestamptz captured_at &quot;search + retention&quot;
+    timestamptz ingested_at &quot;when the API stored it&quot;
+    char64 content_sha256 UK &quot;idempotent ingest&quot;
+    text image_path
+    text thumb_path
+    integer width
+    integer height
+    integer bytes
+    char16 phash &quot;dedupe&quot;
+    smallint nearest_distance &quot;NULL = no history&quot;
+    real sharpness
+    real brightness
+    real contrast
+    boolean enhanced
+    text ocr_text
+    real ocr_conf
+    jsonb objects &quot;YOLO labels&quot;
+    vector512 embedding &quot;CLIP, HNSW index&quot;
+    tsvector tsv &quot;generated from ocr_text&quot;
+  }
+  qa_log {
+    bigint id PK
+    bigint session_id FK
+    timestamptz asked_at
+    text language &quot;en | fr&quot;
+    text question &quot;text only, no audio&quot;
+    text answer
+    real confidence
+    bigint_array evidence_frame_ids &quot;no FK on purpose&quot;
+    text provider &quot;gemini | claude | openai | mock&quot;
+    jsonb latency_ms
+    smallint feedback &quot;-1 | 1&quot;
+  }
+  alerts {
+    bigint id PK
+    bigint session_id FK
+    bigint frame_id FK &quot;SET NULL if frame expires&quot;
+    timestamptz created_at
+    text kind
+    text message &quot;hedged, never safe&quot;
+    real confidence
+  }</pre>
+<p>The diagram shows the key columns. Every <code>frames</code> column is in the mapping table below and in <code>apps/api/migrations/002_frames.sql</code>. <code>qa_log</code> is filled by the assistant since Phase 6 (every answer, see <code>docs/services/assistant.md</code>; migration 005 adds <code>intent</code> and <code>guard</code>) and <code>alerts</code> in Phase 8; their tables already exist so the schema is complete from the start.</p>
+<p>How <code>/analyze</code> fields map to <code>frames</code> columns (full list in <code>apps/api/migrations/002_frames.sql</code>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>/analyze</code> field</th>
+<th>Column(s)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>phash</code>, <code>nearest_distance</code></td>
+<td><code>phash</code> (16 hex chars), <code>nearest_distance</code></td>
+</tr>
+<tr>
+<td><code>quality.*</code></td>
+<td><code>sharpness</code>, <code>brightness</code>, <code>contrast</code>, <code>clipped_dark</code>, <code>clipped_bright</code>, <code>quality_labels</code></td>
+</tr>
+<tr>
+<td><code>enhancement</code> (null = nothing to fix)</td>
+<td><code>enhanced</code> (true/false), <code>enhancement_applied</code></td>
+</tr>
+<tr>
+<td><code>ocr.ran</code>, <code>ocr.text</code>, <code>ocr.mean_confidence</code>, <code>ocr.words</code></td>
+<td><code>ocr_ran</code>, <code>ocr_text</code>, <code>ocr_conf</code>, <code>ocr_words</code></td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td><code>objects</code> (jsonb)</td>
+</tr>
+<tr>
+<td><code>embedding</code> (512 floats)</td>
+<td><code>embedding vector(512)</code></td>
+</tr>
+<tr>
+<td><code>timings_ms</code></td>
+<td><code>vision_timings_ms</code></td>
+</tr>
+<tr>
+<td>(computed by the API)</td>
+<td><code>content_sha256</code>, <code>captured_at</code>, <code>image_path</code>, <code>thumb_path</code>, <code>width</code>, <code>height</code>, <code>bytes</code></td>
+</tr>
+<tr>
+<td>(computed by Postgres)</td>
+<td><code>tsv</code> = <code>to_tsvector(&#39;simple_unaccent&#39;, ocr_text)</code> (D-087)</td>
+</tr>
+</tbody></table>
+</div>
+<p>Indexes, and the question each one answers fast:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Index</th>
+<th>Kind</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>frames_session_time</code></td>
+<td>B-tree</td>
+<td>&quot;frames of this session between 10:01 and 10:03&quot;, &quot;last 20 hashes&quot;</td>
+</tr>
+<tr>
+<td><code>frames_captured_at</code></td>
+<td>B-tree</td>
+<td>retention: &quot;frames older than 60 minutes&quot;</td>
+</tr>
+<tr>
+<td><code>frames_tsv</code></td>
+<td>GIN</td>
+<td>&quot;frames whose text contains <em>sortie</em>&quot;</td>
+</tr>
+<tr>
+<td><code>frames_embedding_hnsw</code></td>
+<td>HNSW (cosine)</td>
+<td>&quot;frames that look most like <em>une fleur</em>&quot;</td>
+</tr>
+<tr>
+<td><code>frames_objects</code></td>
+<td>GIN (jsonb)</td>
+<td>&quot;frames with a bus&quot;</td>
+</tr>
+<tr>
+<td><code>content_sha256</code> UNIQUE</td>
+<td>B-tree (unique)</td>
+<td>&quot;did we already store these exact bytes?&quot;</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="main-flow-sequence-diagram"><a class="anchor" href="#main-flow-sequence-diagram" aria-hidden="true">#</a>Main flow (sequence diagram)</h2>
+<p>Ingest of one frame (<code>apps/api/src/ingest/ingestFrame.js</code>), called by <code>POST /api/frames</code> and by the live stream sampler (<code>apps/api/src/stream/sampler.js</code>, P3-T03):</p>
+<pre class="mermaid">sequenceDiagram
+  participant C as Client / sampler
+  participant API as Express API
+  participant PG as PostgreSQL
+  participant V as Vision service
+  participant FS as frames volume
+  C-&gt;&gt;API: POST /api/frames (image, session_id, captured_at)
+  API-&gt;&gt;API: multer (≤10 MB, JPEG/PNG) + Zod fields, session exists?
+  API-&gt;&gt;API: sha256(image bytes)
+  API-&gt;&gt;PG: SELECT id WHERE content_sha256 = ?
+  alt same bytes already stored
+    PG--&gt;&gt;API: id
+    API--&gt;&gt;C: 200 {status: already_stored, frame_id}  (vision not called)
+  else new bytes
+    API-&gt;&gt;PG: last 20 phash of this session (newest first)
+    API-&gt;&gt;V: POST /analyze (image, recent_hashes)
+    V--&gt;&gt;API: AnalyzeResponse (Zod-validated)
+    alt keep = false
+      API--&gt;&gt;C: 200 {status: dropped, drop_reason}  (nothing stored)
+    else keep = true
+      API-&gt;&gt;FS: write image + thumbnail (tmp + rename)
+      API-&gt;&gt;PG: INSERT ... ON CONFLICT (content_sha256) DO NOTHING
+      API--&gt;&gt;C: 201 {status: stored, frame_id, timings_ms}
+    end
+  end</pre>
+<h2 id="file-by-file-walkthrough"><a class="anchor" href="#file-by-file-walkthrough" aria-hidden="true">#</a>File-by-file walkthrough</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/api/migrations/001_sessions.sql</code></td>
+<td><code>sessions</code> table</td>
+<td>Everything belongs to a session; deleting it cascades.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/002_frames.sql</code></td>
+<td><code>frames</code> table + its 5 indexes</td>
+<td>One row per kept frame; <code>tsv</code> is generated, <code>embedding</code> is <code>vector(512)</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/003_qa_log.sql</code></td>
+<td><code>qa_log</code> table (used in Phase 6)</td>
+<td>Stores the question <em>text</em>, never audio.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/005_qa_log_assistant.sql</code></td>
+<td>Adds <code>intent</code> and <code>guard</code> to <code>qa_log</code> (P6-T10)</td>
+<td>Why each answer is what it is; see <code>docs/services/assistant.md</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/006_qa_log_daily_limit.sql</code></td>
+<td>Allows <code>guard = &#39;daily_limit&#39;</code> (D-064)</td>
+<td>The AI&#39;s daily quota was used up; see <code>docs/services/assistant.md</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/007_unaccent_search.sql</code></td>
+<td>Accent-insensitive text search (D-087)</td>
+<td><code>simple_unaccent</code> = <code>simple</code> + the <code>unaccent</code> dictionary; the <code>tsv</code> column and its GIN index are rebuilt with it, so « réunion » finds OCR&#39;s &quot;REUNION&quot;.</td>
+</tr>
+<tr>
+<td><code>apps/api/migrations/004_alerts.sql</code></td>
+<td><code>alerts</code> table (used in Phase 8)</td>
+<td><code>frame_id</code> becomes NULL when retention deletes the frame.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/config.js</code></td>
+<td>Reads and checks env variables with Zod</td>
+<td>Bad config stops the API at startup with a clear message.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/pool.js</code></td>
+<td>The one <code>pg</code> connection pool</td>
+<td>Reuses a few connections instead of reconnecting per query.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/migrate.js</code></td>
+<td>Migration runner</td>
+<td>Runs each <code>.sql</code> file once, in order, in a transaction, under a lock.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/index.js</code></td>
+<td>Starts the API</td>
+<td>Runs migrations <strong>before</strong> listening, so requests always see the schema.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/storage/thumbnail.js</code></td>
+<td>Image size/format + 320 px JPEG thumbnail (<code>sharp</code>)</td>
+<td>Reads only the header for the size; thumbnails keep the aspect ratio.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/storage/frameFiles.js</code></td>
+<td>Write / read / delete frame files</td>
+<td>Paths come only from the session id + sha256; tmp file + rename = atomic.</td>
+</tr>
+<tr>
+<td><code>apps/api/scripts/check-storage.js</code></td>
+<td>Storage smoke check (runs in the api container)</td>
+<td>Write → read back → thumbnail size → path escape refused → delete.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/vision.js</code></td>
+<td>Zod copy of the vision <code>/analyze</code> and <code>/embed-text</code> replies</td>
+<td>A shape change on the Python side fails loudly at the API boundary.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/frames.js</code></td>
+<td>Zod: upload fields, ingest result, public frame</td>
+<td>Ingest result = one of <code>stored</code> / <code>already_stored</code> / <code>dropped</code>.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/sessions.js</code></td>
+<td>Zod: create-session body, session reply</td>
+<td><code>source</code> is <code>upload</code>, <code>webrtc</code> or <code>smoke</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/sessionsRepo.js</code></td>
+<td>SQL for <code>sessions</code></td>
+<td>Deleting a session cascades to frames, questions, alerts.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/framesRepo.js</code></td>
+<td>SQL for <code>frames</code> (find by sha, recent hashes, insert, get)</td>
+<td>The vector is sent as text <code>&#39;[...]&#39;</code> and cast with <code>::vector</code>.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/vision/visionClient.js</code></td>
+<td>Calls <code>POST /analyze</code> and <code>POST /embed-text</code> with <code>fetch</code></td>
+<td>30 s / 10 s timeouts; vision down → 502; bad input → 400.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/ingest/ingestFrame.js</code></td>
+<td>The ingest decision (diagram above)</td>
+<td>sha first (skip vision), files before row, undo files if the insert fails.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/http/errors.js</code></td>
+<td>Turns errors into JSON replies</td>
+<td>Zod → 400, too big → 413, <code>HttpError</code> → its status, else 500.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/sessions.js</code></td>
+<td><code>/api/sessions</code> endpoints</td>
+<td>Delete = rows first, then the folder.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/frames.js</code></td>
+<td><code>/api/frames</code> endpoints (upload, read, image, thumb)</td>
+<td>The public frame never includes file paths or the embedding.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/search.js</code></td>
+<td>Zod: search queries + the common <code>{results}</code> reply</td>
+<td><code>from &gt; to</code> is refused by a <code>refine</code>; query text is coerced to numbers.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/db/searchRepo.js</code></td>
+<td>SQL for searches (time range, OCR text, vector)</td>
+<td>Missing bound = NULL, and <code>$1 IS NULL OR …</code> turns that condition off.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/search/fuseRanks.js</code></td>
+<td>Reciprocal-rank fusion for hybrid search (no SQL)</td>
+<td>Score = Σ 1/(60+rank); recency only re-orders frames already found.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/http/frameJson.js</code></td>
+<td>Row → public frame JSON</td>
+<td>One mapping for <code>GET /api/frames/:id</code> and every search hit.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/search.js</code></td>
+<td><code>/api/search/*</code> endpoints (D-030)</td>
+<td>Zod query → session exists? → repo → Zod reply.</td>
+</tr>
+<tr>
+<td><code>packages/shared/src/retention.js</code></td>
+<td>Zod: retention status/run reply, delete-all reply</td>
+<td><code>last_run</code> is <code>null</code> until the first run finishes.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/retention/retention.js</code></td>
+<td>The retention job: run once, run on a timer</td>
+<td>Rows first, then files; a second call while running waits for the first.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/retention.js</code></td>
+<td><code>GET /api/retention</code>, <code>POST /api/retention/run</code></td>
+<td>Status for the dashboard; &quot;run now&quot; for the smoke check.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/data.js</code></td>
+<td><code>DELETE /api/data</code> (&quot;delete all now&quot;)</td>
+<td>One transaction for the rows, then empty the frames folder.</td>
+</tr>
+<tr>
+<td><code>scripts/smoke/phase2.js</code> + <code>phase2-expected.json</code></td>
+<td>Host smoke check through the real API</td>
+<td>Expected keep/drop per fixture, written down before running.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="search-at-a-glance"><a class="anchor" href="#search-at-a-glance" aria-hidden="true">#</a>Search at a glance</h2>
+<p>Four ways to find a frame again. Each one uses its own index on the same <code>frames</code> table.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Search</th>
+<th>Example question</th>
+<th>Endpoint</th>
+<th>Index used</th>
+<th>Order</th>
+<th>Can return nothing?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Time</td>
+<td>&quot;What did I see between 10:01 and 10:03?&quot;</td>
+<td><code>/api/search/time</code></td>
+<td>B-tree <code>frames_session_time</code> / <code>frames_captured_at</code></td>
+<td>newest first</td>
+<td>yes, if the window is empty</td>
+</tr>
+<tr>
+<td>Text</td>
+<td>&quot;Where did I see the word <em>sortie</em>?&quot;</td>
+<td><code>/api/search/text</code></td>
+<td>GIN <code>frames_tsv</code> (inverted word index)</td>
+<td><code>ts_rank</code>, then newest</td>
+<td>yes, if no frame has all the words</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>&quot;When did I see a flower / une fleur?&quot;</td>
+<td><code>/api/search/semantic</code></td>
+<td>HNSW <code>frames_embedding_hnsw</code> (cosine)</td>
+<td>most similar first</td>
+<td>yes, below the 0.24 similarity cutoff</td>
+</tr>
+<tr>
+<td>Hybrid</td>
+<td>&quot;Il y avait un panneau sortie ?&quot;</td>
+<td><code>/api/search/hybrid</code></td>
+<td>GIN + HNSW (both lists), then fusion in JavaScript</td>
+<td>RRF score <code>Σ 1/(60+rank)</code>, recency breaks ties</td>
+<td>yes, if neither list finds anything (D-033)</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>Which one the assistant uses (Phase 6), and why:</strong> hybrid. A spoken question can be about words on a sign (text finds them even when CLIP does not) or about a scene with no text (CLIP finds it). Hybrid runs both and merges them by rank. It keeps the right to say &quot;I&#39;m not sure&quot;: the picture list keeps its cutoff and recency never adds a frame, so a question about something never seen still returns <code>[]</code>. Time search narrows the window when the question says &quot;two minutes ago&quot;.</p>
+<h2 id="algorithms-explained-simply"><a class="anchor" href="#algorithms-explained-simply" aria-hidden="true">#</a>Algorithms explained simply</h2>
+<h3 id="migration-runner-d-027"><a class="anchor" href="#migration-runner-d-027" aria-hidden="true">#</a>Migration runner (D-027)</h3>
+<ul>
+<li><strong>Problem:</strong> the database schema must be created on a fresh machine and updated on an old one, without anyone typing SQL.</li>
+<li><strong>How:</strong> the schema is a list of numbered files. A table <code>schema_migrations</code> lists the files that already ran. At startup the API takes a lock (<code>pg_advisory_lock</code>, so two API processes cannot migrate at the same time), lists the files in name order, and runs only the ones not yet listed, each inside <code>BEGIN … COMMIT</code>. If a file fails, <code>ROLLBACK</code> undoes it and the API refuses to start.</li>
+<li><strong>Why forward-only:</strong> to change the schema we add a new file (<code>005_...sql</code>); old files are never edited, so every database ends up in the same state.</li>
+</ul>
+<h3 id="generated-tsvector-full-text-d-021"><a class="anchor" href="#generated-tsvector-full-text-d-021" aria-hidden="true">#</a>Generated tsvector (full-text, D-021)</h3>
+<ul>
+<li>A <code>tsvector</code> is the text turned into a sorted list of words (<code>&quot;EXIT  Open&quot;</code> → <code>&#39;exit&#39; &#39;open&#39;</code>). <code>GENERATED ALWAYS AS (...) STORED</code> means Postgres recomputes it whenever <code>ocr_text</code> changes, so the API can never forget to update it.</li>
+<li>The <code>simple</code> config only lower-cases and splits words. We do not use the English or French dictionaries because the OCR text mixes both languages and a stemmer for one language damages words of the other. Since D-087 accents are removed too, with a text-search configuration (<code>simple_unaccent</code> = <code>simple</code> + the <code>unaccent</code> dictionary) rather than the <code>unaccent()</code> function: a generated column only accepts IMMUTABLE expressions, and <code>to_tsvector(config, text)</code> with a fixed configuration is one.</li>
+</ul>
+<h3 id="vector-index-semantic-hnsw--cosine"><a class="anchor" href="#vector-index-semantic-hnsw--cosine" aria-hidden="true">#</a>Vector index (semantic, HNSW + cosine)</h3>
+<ul>
+<li>Each frame has a 512-number CLIP vector; a question is turned into a vector in the same space. &quot;Most similar&quot; = smallest <strong>cosine distance</strong> (<code>&lt;=&gt;</code> in pgvector), i.e. the smallest angle between the two arrows. CLIP vectors are compared by direction, not length, so cosine is the right measure.</li>
+<li>Checking every row works for hundreds of frames but not for many thousands. <strong>HNSW</strong> builds a layered &quot;small-world&quot; graph in which each vector is linked to its near neighbours, so the search hops from neighbour to neighbour towards the query instead of scanning everything. It is approximate (it may very rarely miss the true best match) but fast, and needs no training step (unlike IVFFlat).</li>
+</ul>
+<h3 id="frame-files-on-disk-p2-t02-d-022"><a class="anchor" href="#frame-files-on-disk-p2-t02-d-022" aria-hidden="true">#</a>Frame files on disk (P2-T02, D-022)</h3>
+<ul>
+<li><strong>Layout:</strong> <code>/data/frames/&lt;session id&gt;/&lt;sha256&gt;.jpg</code> and <code>&lt;sha256&gt;.thumb.jpg</code>. The database stores the part after <code>/data/frames/</code>. One folder per session means deleting a session (or retention) is one folder removal.</li>
+<li><strong>Why the sha256 as file name:</strong> the same bytes always get the same name, so a repeated upload can never create a second copy, and the name contains only <code>0-9a-f</code> (no user text in paths). <code>frameFiles.js</code> also checks every resolved path stays inside <code>FRAMES_DIR</code>, so <code>../../etc/passwd</code> is refused.</li>
+<li><strong>Atomic write:</strong> the file is written to <code>name.tmp-xxxx</code> and then renamed. Inside one folder a rename is atomic: anyone reading sees no file or the full file, never half an image, even if the API crashes mid-write.</li>
+<li><strong>Thumbnail:</strong> <code>sharp</code> (libvips) shrinks to 320 px wide, JPEG quality 70 (~10 KB instead of ~50 KB). It is made once at ingest, not on every dashboard request.</li>
+</ul>
+<h3 id="idempotent-ingest-and-per-session-dedupe-p2-t03-d-026"><a class="anchor" href="#idempotent-ingest-and-per-session-dedupe-p2-t03-d-026" aria-hidden="true">#</a>Idempotent ingest and per-session dedupe (P2-T03, D-026)</h3>
+<ul>
+<li><strong>Idempotent</strong> = sending the same frame twice has the same effect as sending it once. The API computes the sha256 of the uploaded bytes (a fingerprint that changes completely if one byte changes). If a row with that fingerprint exists, it answers <code>already_stored</code> with the old id and does not even call the vision service. The <code>UNIQUE</code> constraint on <code>content_sha256</code> is the safety net if two identical uploads arrive at the same moment: the second <code>INSERT</code> does nothing (<code>ON CONFLICT DO NOTHING</code>) and the API returns the existing id.</li>
+<li><strong>sha256 vs pHash:</strong> sha256 answers &quot;exactly the same file?&quot; (re-sent upload). The perceptual hash answers &quot;the same <em>scene</em>?&quot; (the camera did not move; sensor noise and JPEG differences are ignored). Both are needed.</li>
+<li><strong>Dedupe history:</strong> the vision service is stateless (D-020), so the API sends it the pHash of the session&#39;s last 20 kept frames, newest first. Only the <em>same session</em> counts: frames from yesterday&#39;s walk never make today&#39;s frames look like duplicates. The smoke check proves it: <code>dark.jpg</code> is a duplicate in session A (the EN sign was kept just before; the hash ignores brightness), but it is stored, with enhancement, as the first frame of session B.</li>
+<li><strong>Only kept frames are stored:</strong> a dropped frame (duplicate or unrecoverable) leaves nothing on disk or in the database; the reply still tells the caller why it was dropped.</li>
+<li><strong>Crash safety:</strong> files are written before the row, so a row never points at a missing file. If the <code>INSERT</code> fails, the files are deleted again. <code>make verify</code> checks that the number of files is exactly 2 × the number of rows.</li>
+<li><strong>Known limit:</strong> two uploads to the same session at the same moment cannot see each other&#39;s hash, so both could be kept. The Phase 3 sampler sends one frame at a time, so this does not happen in practice.</li>
+</ul>
+<h3 id="search-by-time-range-p2-t04-d-030"><a class="anchor" href="#search-by-time-range-p2-t04-d-030" aria-hidden="true">#</a>Search by time range (P2-T04, D-030)</h3>
+<p><code>GET /api/search/time?from=…&amp;to=…&amp;session_id=…&amp;limit=…</code> answers &quot;what did the camera see between 10:01 and 10:03?&quot;. It feeds the dashboard timeline, the Phase 6 time parser (&quot;two minutes ago&quot;) and the recency list of hybrid search.</p>
+<pre class="mermaid">sequenceDiagram
+  participant C as Client
+  participant R as routes/search.js
+  participant Z as Zod (timeSearchQuerySchema)
+  participant DB as searchRepo.js → PostgreSQL
+  C-&gt;&gt;R: GET /api/search/time?from&amp;to&amp;session_id&amp;limit
+  R-&gt;&gt;Z: parse query (dates ISO-8601, from ≤ to, 1 ≤ limit ≤ 100)
+  Z--&gt;&gt;R: ok, or ZodError → 400
+  R-&gt;&gt;DB: session exists? (only if session_id given) → else 404
+  R-&gt;&gt;DB: framesInTimeRange(from, to, sessionId, limit)
+  DB--&gt;&gt;R: rows, newest first
+  R--&gt;&gt;C: 200 {results: Frame[]} (each row → toApiFrame, checked by searchResultSchema)</pre>
+<p>The SQL, line by line:</p>
+<pre><code class="language-sql">SELECT &lt;FRAME_COLUMNS&gt; FROM frames                      -- same columns as GET /api/frames/:id, no embedding
+WHERE ($1::timestamptz IS NULL OR captured_at &gt;= $1)    -- no &quot;from&quot; → this line is always true
+  AND ($2::timestamptz IS NULL OR captured_at &lt;= $2)    -- no &quot;to&quot;   → always true
+  AND ($3::bigint IS NULL OR session_id = $3)           -- no session → every session
+ORDER BY captured_at DESC, id DESC                      -- newest first; id breaks ties
+LIMIT $4
+</code></pre>
+<ul>
+<li><strong>Optional bounds with one query:</strong> a missing value is sent as <code>NULL</code>, and <code>NULL IS NULL</code> is true, so the condition disappears. One query covers &quot;between&quot;, &quot;since&quot;, &quot;until&quot; and &quot;latest N&quot;, without building SQL strings by hand.</li>
+<li><strong>Inclusive bounds:</strong> a frame captured exactly at <code>to</code> is in the window; the smoke check asks for 30 s..60 s and expects both the frame at 30 s and the one at 60 s.</li>
+<li><strong>Tie-breaker:</strong> two frames can share a timestamp; ordering by <code>id</code> too makes the answer the same every time (tests and the dashboard need a stable order).</li>
+<li><strong>Indexes:</strong> <code>frames_session_time (session_id, captured_at DESC)</code> serves one session, <code>frames_captured_at</code> serves all sessions. Check with <code>EXPLAIN</code> in psql; on a table with a handful of rows Postgres rightly prefers a plain scan, the index pays off once thousands of frames exist.</li>
+<li><strong>Checked by:</strong> <code>node scripts/smoke/phase2.js time</code> seeds 6 frames at known offsets in two sessions and compares six windows (cut on both sides, inclusive bounds, all sessions vs one, latest N, empty) plus the 400/404 boundary cases.</li>
+</ul>
+<h3 id="search-by-ocr-text-p2-t05-d-031"><a class="anchor" href="#search-by-ocr-text-p2-t05-d-031" aria-hidden="true">#</a>Search by OCR text (P2-T05, D-031)</h3>
+<p><code>GET /api/search/text?q=…&amp;session_id=…&amp;from=…&amp;to=…&amp;limit=…</code> answers &quot;where did I see the word <em>sortie</em>?&quot;. It reads the text the vision service found on each frame (Tesseract, P1-T04). It feeds the dashboard search box and the full-text list of hybrid search (P2-T07).</p>
+<pre class="mermaid">sequenceDiagram
+  participant C as Client
+  participant R as routes/search.js
+  participant Z as Zod (textSearchQuerySchema)
+  participant DB as searchRepo.js → PostgreSQL
+  C-&gt;&gt;R: GET /api/search/text?q&amp;session_id&amp;limit
+  R-&gt;&gt;Z: parse query (q trimmed, 1–200 chars; 1 ≤ limit ≤ 100)
+  Z--&gt;&gt;R: ok, or ZodError → 400
+  R-&gt;&gt;DB: session exists? (only if session_id given) → else 404
+  R-&gt;&gt;DB: framesMatchingText(q, sessionId, limit)
+  DB--&gt;&gt;R: rows, best match first
+  R--&gt;&gt;C: 200 {results: Frame[]} (each row → toApiFrame, checked by searchResultSchema)</pre>
+<p>The SQL, line by line:</p>
+<pre><code class="language-sql">SELECT &lt;FRAME_COLUMNS&gt;
+FROM frames, websearch_to_tsquery(&#39;simple_unaccent&#39;, $1) AS query   -- turn the user&#39;s text into a search query, once
+WHERE tsv @@ query                                         -- &quot;does this frame&#39;s word list match?&quot; (GIN index)
+  AND ($2::bigint IS NULL OR session_id = $2)              -- no session → every session
+ORDER BY ts_rank(tsv, query) DESC, captured_at DESC, id DESC  -- best match, then newest, then id
+LIMIT $3
+</code></pre>
+<ul>
+<li><strong>Two sides, same rules:</strong> when a frame is stored, Postgres fills <code>tsv = to_tsvector(&#39;simple_unaccent&#39;, ocr_text)</code> by itself: <code>&quot;EXIT OPEN&quot;</code> becomes <code>&#39;exit&#39;:1 &#39;open&#39;:2</code> (lower-cased words with their positions). The query goes through the same config, so <code>EXIT</code>, <code>Exit</code> and <code>exit</code> all find it (D-021). Since D-087 the config also removes accents on both sides (<code>simple_unaccent</code>): Tesseract often drops the accent of capital letters (« RÉUNION » → &quot;REUNION&quot;), and the real capture showed the French question « À quelle heure était la réunion ? » never matching.</li>
+<li><strong><code>websearch_to_tsquery</code></strong> reads text the way a search engine does: <code>exit sortie</code> → <code>&#39;exit&#39; &amp; &#39;sortie&#39;</code> (both words), <code>exit or sortie</code> → either, <code>exit -open</code> → <code>&#39;exit&#39; &amp; !&#39;open&#39;</code>, <code>&quot;sortie de secours&quot;</code> → the words next to each other. Unlike <code>to_tsquery</code> it never fails on odd input, so any text a user types is safe. Text with no word at all (<code>!!!</code>) becomes an empty query that matches nothing (Postgres logs a harmless NOTICE) → <code>{results: []}</code>.</li>
+<li><strong><code>@@</code> + GIN index:</strong> <code>frames_tsv</code> is an inverted index — for each word, the list of rows containing it — like the index at the back of a book. Postgres looks the words up instead of reading every frame&#39;s text.</li>
+<li><strong><code>ts_rank</code></strong> gives a score: higher when more of the query&#39;s words appear, and more often. On equal scores (common for short signs: <code>exit or sortie</code> scores 0.0304 on both sign frames) the newest frame wins, then the id, so the order is always the same.</li>
+<li><strong>Limits:</strong> accents still matter (<code>sécurité</code> does not find <code>SECURITE</code>; <code>unaccent</code> is postponed, D-021), and words that OCR misread cannot be found by text — semantic search (P2-T06) covers that.</li>
+<li><strong>Checked by:</strong> <code>node scripts/smoke/phase2.js text</code> seeds the EN sign, the FR sign and the flower in one session and the bus in another, then checks 10 queries (EN word, upper case, FR word, AND, AND across frames, <code>or</code> with the tie-break order, <code>-word</code>, a word that is not there, session filter both ways) plus the 400/404 cases and <code>q=!!!</code> → 200 with no results.</li>
+</ul>
+<h3 id="semantic-search-p2-t06-d-032"><a class="anchor" href="#semantic-search-p2-t06-d-032" aria-hidden="true">#</a>Semantic search (P2-T06, D-032)</h3>
+<p><code>GET /api/search/semantic?q=…&amp;session_id=…&amp;from=…&amp;to=…&amp;limit=…&amp;min_similarity=…</code> answers &quot;when did I see a flower?&quot; — in English <strong>or French</strong> — even when the frame has no text on it. It feeds the dashboard search box and the vector list of hybrid search (P2-T07).</p>
+<pre class="mermaid">sequenceDiagram
+  participant C as Client
+  participant R as routes/search.js
+  participant V as vision /embed-text (CLIP text model)
+  participant DB as searchRepo.js → PostgreSQL (HNSW)
+  C-&gt;&gt;R: GET /api/search/semantic?q=une fleur
+  R-&gt;&gt;R: Zod: q 1–200 chars, 1 ≤ limit ≤ 100, -1 ≤ min_similarity ≤ 1 (else 400)
+  R-&gt;&gt;DB: session exists? (only if session_id given) → else 404
+  R-&gt;&gt;V: POST {text: &quot;une fleur&quot;}
+  V--&gt;&gt;R: {embedding: 512 numbers, length 1}
+  R-&gt;&gt;DB: framesSimilarTo(vector, sessionId, cutoff, limit)
+  DB--&gt;&gt;R: rows + similarity, most similar first
+  R--&gt;&gt;C: 200 {results: [Frame + similarity]}</pre>
+<p>The SQL, line by line:</p>
+<pre><code class="language-sql">SELECT &lt;FRAME_COLUMNS&gt;, 1 - (embedding &lt;=&gt; $1::vector) AS similarity  -- cosine similarity, 1 = same direction
+FROM frames
+WHERE ($2::bigint IS NULL OR session_id = $2)                         -- no session → every session
+  AND 1 - (embedding &lt;=&gt; $1::vector) &gt;= $3                            -- weak matches are not evidence
+ORDER BY embedding &lt;=&gt; $1::vector, captured_at DESC, id DESC          -- closest picture first (HNSW index)
+LIMIT $4
+</code></pre>
+<ul>
+<li><p><strong>One space for pictures and words:</strong> when a frame is stored, CLIP turns the picture into 512 numbers. At search time the multilingual CLIP <em>text</em> model turns <code>une fleur</code> into 512 numbers in the same space, close to the English <code>a flower</code> (P1-T06). So one image vector serves both languages.</p>
+</li>
+<li><p><strong>Cosine:</strong> <code>&lt;=&gt;</code> is pgvector&#39;s cosine distance; <code>1 - distance</code> is the cosine similarity. Both vectors have length 1, so it is just the dot product. The API returns it as <code>similarity</code>, so the dashboard and the assistant (P6) can show and threshold it.</p>
+</li>
+<li><p><strong>The cutoff (<code>SEMANTIC_MIN_SIMILARITY</code>, default 0.24):</strong> vector search always has a &quot;nearest&quot; frame, even for a question about something never seen. Without a cutoff, &quot;an elephant&quot; would return the flower. Below the cutoff → no result → the assistant says &quot;I&#39;m not sure&quot;. <code>min_similarity=-1</code> switches it off (used by the smoke check).</p>
+</li>
+<li><p><strong>How 0.24 was chosen</strong> (fixtures, all EN/FR queries against flower, temple, both signs, bus):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Query</th>
+<th>Right frame (score)</th>
+<th>Best wrong frame (score)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>a flower / une fleur</td>
+<td>flower 0.296 / 0.288</td>
+<td>bus 0.193 / 0.203</td>
+</tr>
+<tr>
+<td>a temple / un temple</td>
+<td>temple 0.264 / 0.261</td>
+<td>flower 0.216 / 0.218</td>
+</tr>
+<tr>
+<td>a bus / un bus</td>
+<td>bus 0.277 / 0.274</td>
+<td>FR sign 0.199 / 0.201</td>
+</tr>
+<tr>
+<td>an exit sign</td>
+<td>EN sign 0.288</td>
+<td>FR sign 0.216</td>
+</tr>
+<tr>
+<td>an elephant, un piano, a swimming pool, a cat, une voiture rouge… (nothing like it)</td>
+<td>—</td>
+<td>at most 0.216</td>
+</tr>
+</tbody></table>
+</div>
+<p>Right matches score 0.261–0.296, wrong ones at most 0.218: 0.24 sits in the middle of that gap. CLIP scores are small numbers (0.3 is a strong match), so the gap is narrow; Phase 9 recalibrates on real phone footage.</p>
+</li>
+<li><p><strong>Known weakness:</strong> <code>un panneau sortie</code> scores ~0.21 against everything (the French text model does not place that phrase near the sign picture), so it returns nothing. OCR text search finds <code>sortie</code> directly; hybrid search (below) combines both lists.</p>
+</li>
+<li><p><strong>HNSW limit:</strong> the index examines <code>hnsw.ef_search</code> (default 40) candidates, so at most ~40 frames come back per query, and the cutoff can only remove from those. Enough for &quot;show me the best few&quot;; raise <code>ef_search</code> if a page of 100 is ever needed.</p>
+</li>
+<li><p><strong>Checked by:</strong> <code>node scripts/smoke/phase2.js semantic</code> seeds flower, temple and EN sign in one session and the bus in another, then checks 11 queries (EN + FR for flower/temple/bus, an exit sign, two &quot;nothing like it&quot; queries, session filter both ways), that <code>min_similarity=-1</code> returns all 4 frames sorted with the flower first, and the 400/404 cases.</p>
+</li>
+</ul>
+<h3 id="hybrid-search-p2-t07-d-023-d-033"><a class="anchor" href="#hybrid-search-p2-t07-d-023-d-033" aria-hidden="true">#</a>Hybrid search (P2-T07, D-023, D-033)</h3>
+<p><code>GET /api/search/hybrid?q=…&amp;session_id=…&amp;from=…&amp;to=…&amp;limit=…&amp;min_similarity=…</code> is the search the assistant (Phase 6) will use: one question, both kinds of evidence. It runs the <strong>OCR text</strong> list and the <strong>picture</strong> list at the same time, then merges them with <strong>reciprocal-rank fusion (RRF)</strong>.</p>
+<pre class="mermaid">flowchart LR
+  Q[&quot;q = un panneau sortie&quot;] --&gt; W[&quot;words ≥ 3 chars:&lt;br/&gt;panneau, sortie&quot;]
+  W --&gt; T[&quot;framesMatchingText(mode any)&lt;br/&gt;'panneau' | 'sortie' → ranked by ts_rank&quot;]
+  Q --&gt; E[&quot;vision /embed-text&quot;] --&gt; P[&quot;framesSimilarTo&lt;br/&gt;cosine ≥ 0.24 → ranked by similarity&quot;]
+  T --&gt; F[&quot;fuseRanks&lt;br/&gt;+ recency over the frames found&lt;br/&gt;score = Σ 1/(60+rank)&quot;]
+  P --&gt; F
+  F --&gt; R[&quot;results: Frame + score,&lt;br/&gt;similarity|null, matched_by&quot;]</pre>
+<ul>
+<li><p><strong>Why ranks, not scores:</strong> <code>ts_rank</code> (e.g. 0.06) and cosine similarity (e.g. 0.29) are on different scales, so adding them means nothing. RRF only looks at each frame&#39;s position in each list: <code>score = Σ 1/(60 + rank)</code>, rank 1 = best. k = 60 is the standard value: rank 1 (1/61) is only slightly ahead of rank 2 (1/62), so being found by <strong>two</strong> lists beats being first in one.</p>
+</li>
+<li><p><strong>Worked example</strong> (<code>exit or sortie</code>, fixtures): both signs are in the text list and in the picture list.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Frame</th>
+<th>text rank</th>
+<th>picture rank</th>
+<th>recency rank</th>
+<th>score</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>FR sign</td>
+<td>1</td>
+<td>2</td>
+<td>1 (newer)</td>
+<td>1/61 + 1/62 + 1/61 = 0.0489</td>
+</tr>
+<tr>
+<td>EN sign</td>
+<td>2</td>
+<td>1</td>
+<td>2</td>
+<td>1/62 + 1/61 + 1/62 = 0.0487</td>
+</tr>
+</tbody></table>
+</div>
+<p>The two lists disagree, so the newer frame wins: recency breaks the tie.</p>
+</li>
+<li><p><strong>Recency only among frames already found (D-033):</strong> D-023 listed recency as a third list. If that list held every recent frame, hybrid would return something for <strong>any</strong> question, and the assistant could never say &quot;I&#39;m not sure&quot;. So recency only ranks frames that text or picture search already found: it can move a newer match up, never add a new frame. Nothing found → <code>[]</code>.</p>
+</li>
+<li><p><strong>Any word, not all words:</strong> <code>/text</code> ANDs the words (precise for a person typing). Hybrid ORs them, because spoken questions contain extra words (<code>un panneau sortie</code>: only <code>SORTIE</code> is on the sign). <code>ts_rank</code> still puts frames that match more words first.</p>
+</li>
+<li><p><strong>Short words are ignored in any-word mode:</strong> OCR misreads leave stray letters on frames (the bus fixture reads <code>cero. =. SRR a.</code>). Without this rule, <code>a door</code> matched the bus through <code>a</code>. Words under 3 characters are dropped unless they contain a digit (<code>15</code> for a bus number). The words are split on anything that is not a letter or digit, so <code>-</code> or quotes cannot become search operators.</p>
+</li>
+<li><p><strong>Each list&#39;s size:</strong> up to 50 rows per list (<code>HYBRID_POOL</code>, more if <code>limit</code> is bigger). Rank 50+ adds less than 1/110 to a score, and the HNSW index returns about 40 rows anyway.</p>
+</li>
+<li><p><strong>Reply fields:</strong> <code>score</code> (at most 3/61 ≈ 0.049: rank 1 in all three lists), <code>similarity</code> (CLIP score, <code>null</code> if the picture list did not find the frame), <code>matched_by</code> (<code>text</code>, <code>semantic</code> or both). Phase 6 uses these to decide whether the evidence is strong enough.</p>
+</li>
+<li><p><strong>Time window:</strong> optional <code>from</code>/<code>to</code> (inclusive) apply to both lists, so &quot;il y a deux minutes&quot; (Phase 6 parser) narrows the search.</p>
+</li>
+<li><p><strong>Checked by:</strong> <code>node scripts/smoke/phase2.js hybrid</code> seeds both signs, flower and temple in one session and the bus in another, then checks 10 queries: <code>un panneau sortie</code> (text alone saves the semantic miss), <code>exit</code>, <code>an exit sign</code> (both lists), <code>une fleur</code> (picture only), <code>an elephant</code> and <code>a door</code> (nothing, so abstention survives), <code>exit or sortie</code> (both signs), a time window, and the session filter both ways. It also checks fused order, <code>similarity</code>/<code>matched_by</code> consistency with the cutoff off, and the 400/404 cases.</p>
+</li>
+</ul>
+<h3 id="retention-and-delete-all-now-p2-t08-d-024-d-034"><a class="anchor" href="#retention-and-delete-all-now-p2-t08-d-024-d-034" aria-hidden="true">#</a>Retention and &quot;delete all now&quot; (P2-T08, D-024, D-034)</h3>
+<p>&quot;Keep only what is needed&quot;: a frame is deleted once it is older than <code>RETENTION_MINUTES</code> (default 60). Old means <strong>captured</strong> long ago (<code>captured_at</code>), not uploaded long ago — that is what the user means by &quot;an hour ago&quot;.</p>
+<pre class="mermaid">sequenceDiagram
+  participant T as Timer (in the API)
+  participant R as retention.js
+  participant DB as Postgres
+  participant FS as /data/frames
+  Note over T: at startup, then every RETENTION_INTERVAL_SECONDS
+  T-&gt;&gt;R: runRetention()
+  R-&gt;&gt;DB: DELETE FROM frames WHERE captured_at &lt; now() − 60 min RETURNING image_path, thumb_path
+  DB--&gt;&gt;R: cutoff + paths of the deleted rows
+  R-&gt;&gt;FS: rm each image + thumbnail
+  R--&gt;&gt;T: { at, cutoff, deleted }</pre>
+<ul>
+<li><strong>One SQL statement:</strong> a CTE computes the cutoff with Postgres&#39; own clock (<code>now() - make_interval(mins =&gt; $1)</code>), the <code>DELETE … RETURNING</code> hands back the file paths, and <code>json_agg</code> packs them into one row. The <code>frames_captured_at</code> index turns the <code>WHERE</code> into a range scan.</li>
+<li><strong>Rows first, files second</strong> (same as session delete): if the API crashes in between, only orphan files are left, never a row pointing at a missing image. <code>make verify</code> counts files vs. rows and would catch orphans.</li>
+<li><strong>What is kept:</strong> sessions, <code>qa_log</code> (its <code>evidence_frame_ids</code> has no foreign key on purpose) and <code>alerts</code> (<code>frame_id</code> becomes NULL). Empty session folders are left; they hold no data.</li>
+<li><strong>When it runs:</strong> once at startup (catches up after the API was down) and then every <code>RETENTION_INTERVAL_SECONDS</code> (60), so a frame lives at most 60 min + 60 s. A run that is already going is reused instead of started twice (timer and &quot;run now&quot; at the same moment).</li>
+<li><strong>Delete all now (<code>DELETE /api/data</code>):</strong> one transaction deletes every session (cascade: frames, questions, alerts) and the questions/alerts with no session, then every file and folder inside <code>/data/frames</code> (the folder itself is the volume&#39;s mount point and stays). User decision: &quot;delete all&quot; really means all. The smoke check calls it, so <code>make verify PHASE=2</code> empties the dev database.</li>
+<li><strong>Checked by:</strong> <code>node scripts/smoke/phase2.js retention</code> checks the timer ran within the last interval, uploads 2 frames captured 90 min ago and 2 captured 1 min ago, runs retention, then expects the old frames&#39; row/image/thumb → 404 and the new ones → 200; then delete-all → no sessions left, a second delete-all → 0/0. The verify orphan-file check confirms the files really left the disk.</li>
+</ul>
+<h2 id="known-limits"><a class="anchor" href="#known-limits" aria-hidden="true">#</a>Known limits</h2>
+<p>Collected from the sections above, with what deals with each one:</p>
+<ul>
+<li><strong>Thresholds come from synthetic fixtures.</strong> The 0.24 similarity cutoff and the vision thresholds were set on a handful of generated images. Phase 9 recalibrates them on real phone footage.</li>
+<li><strong>Accents matter in text search.</strong> <code>securite</code> does not find <code>SÉCURITÉ</code>: <code>unaccent</code> cannot be used in a generated column (D-021). Semantic and hybrid search cover some of this.</li>
+<li><strong>Words OCR misread cannot be found by text.</strong> Semantic search covers the scene, not the exact word.</li>
+<li><strong>Semantic search misses some French phrases</strong> (<code>un panneau sortie</code> scores ~0.21). Hybrid search falls back on the OCR word <code>sortie</code>.</li>
+<li><strong>HNSW returns about 40 candidates per query</strong> (<code>hnsw.ef_search</code> = 40). Enough for &quot;the best few&quot;; raise <code>ef_search</code> if a page of 100 is ever needed.</li>
+<li><strong>Two uploads to the same session at the same moment</strong> cannot see each other&#39;s hash, so both could be kept. The Phase 3 sampler sends one frame at a time.</li>
+<li><strong>No paging.</strong> <code>limit</code> is at most 100. A long timeline would page by time (&quot;frames before X&quot;, keyset), not with <code>OFFSET</code>.</li>
+<li><strong>One Postgres, one disk.</strong> Fine for one user and an hour of frames (~3,600 rows at 1 fps at most, far fewer after dedupe). Many users would need more storage and possibly IVFFlat or partitioning; not needed here.</li>
+</ul>
+<h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
+<p>All bodies are validated with the Zod schemas in <code>packages/shared/src/</code>; errors come back as <code>{ &quot;error&quot;: &quot;...&quot; }</code> (400 invalid input, 404 unknown id, 413 too large, 502 vision unreachable).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Input</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>POST /api/sessions</code></td>
+<td>JSON <code>{label?, source?: upload|webrtc|smoke}</code></td>
+<td>201 session <code>{id, label, source, started_at, ended_at, frame_count}</code></td>
+</tr>
+<tr>
+<td><code>GET /api/sessions</code>, <code>GET /api/sessions/:id</code></td>
+<td>—</td>
+<td>session(s), newest first</td>
+</tr>
+<tr>
+<td><code>DELETE /api/sessions/:id</code></td>
+<td>—</td>
+<td>204; rows (cascade) then the session&#39;s folder are deleted</td>
+</tr>
+<tr>
+<td><code>POST /api/frames</code></td>
+<td>multipart: <code>image</code> (JPEG/PNG ≤ 10 MB), <code>session_id</code>, <code>captured_at?</code> (ISO-8601, default now)</td>
+<td>201 <code>{status: &quot;stored&quot;, frame_id, phash, nearest_distance, timings_ms: {vision, store, total}}</code> · 200 <code>{status: &quot;already_stored&quot;, frame_id}</code> · 200 <code>{status: &quot;dropped&quot;, drop_reason, phash, nearest_distance, timings_ms}</code></td>
+</tr>
+<tr>
+<td><code>GET /api/frames/:id</code></td>
+<td>—</td>
+<td>frame: time, size, quality numbers, <code>enhanced</code>, <code>ocr_text</code>, <code>ocr_conf</code>, <code>objects</code>, <code>image_url</code>, <code>thumb_url</code> (no embedding, no file paths)</td>
+</tr>
+<tr>
+<td><code>GET /api/frames/:id/image</code>, <code>/thumb</code></td>
+<td>—</td>
+<td>the JPEG/PNG file, the 320-px JPEG thumbnail</td>
+</tr>
+<tr>
+<td><code>GET /api/search/time</code></td>
+<td>query: <code>from?</code>, <code>to?</code> (ISO-8601, inclusive), <code>session_id?</code> (missing = all sessions), <code>limit?</code> (1–100, default 20)</td>
+<td>200 <code>{results: Frame[]}</code> newest first · 400 bad date / <code>from &gt; to</code> / bad limit · 404 unknown session</td>
+</tr>
+<tr>
+<td><code>GET /api/search/text</code></td>
+<td>query: <code>q</code> (1–200 chars; words ANDed, <code>or</code>, <code>-word</code>, <code>&quot;phrase&quot;</code>), <code>session_id?</code>, <code>from?</code>, <code>to?</code> (D-058), <code>limit?</code> (1–100, default 20)</td>
+<td>200 <code>{results: Frame[]}</code> best match first (ties → newest) · 400 missing/blank/too long <code>q</code>, bad limit · 404 unknown session</td>
+</tr>
+<tr>
+<td><code>GET /api/search/semantic</code></td>
+<td>query: <code>q</code> (1–200 chars, EN or FR), <code>session_id?</code>, <code>from?</code>, <code>to?</code> (D-058), <code>limit?</code> (1–100, default 20), <code>min_similarity?</code> (-1–1)</td>
+<td>200 <code>{results: (Frame &amp; {similarity})[]}</code> most similar first, only ≥ cutoff · 400 bad <code>q</code>/limit/cutoff · 404 unknown session · 502 vision unreachable</td>
+</tr>
+<tr>
+<td><code>GET /api/search/hybrid</code></td>
+<td>query: <code>q</code> (1–200 chars, EN or FR), <code>session_id?</code>, <code>from?</code>, <code>to?</code> (ISO-8601, inclusive), <code>limit?</code> (1–100, default 20), <code>min_similarity?</code> (-1–1)</td>
+<td>200 <code>{results: (Frame &amp; {score, similarity|null, matched_by})[]}</code> best fused score first; <code>[]</code> when neither list finds anything · 400 bad <code>q</code>/dates/<code>from &gt; to</code>/limit/cutoff · 404 unknown session · 502 vision unreachable</td>
+</tr>
+<tr>
+<td><code>GET /api/retention</code></td>
+<td>—</td>
+<td>200 <code>{retention_minutes, interval_seconds, last_run: {at, cutoff, deleted}|null}</code></td>
+</tr>
+<tr>
+<td><code>POST /api/retention/run</code></td>
+<td>—</td>
+<td>200 <code>{at, cutoff, deleted}</code> (frames captured before <code>cutoff</code> are gone, rows + files)</td>
+</tr>
+<tr>
+<td><code>POST /api/retention/settings</code></td>
+<td>JSON <code>{retention_minutes: 1–1440}</code> (strict)</td>
+<td>200 the same object as <code>GET /api/retention</code>. Runs retention at once with the new limit, which lasts until the API restarts (D-059); bad body → 400</td>
+</tr>
+<tr>
+<td><code>DELETE /api/data</code></td>
+<td>—</td>
+<td>200 <code>{sessions, frames}</code>: <strong>everything</strong> deleted (sessions, frames, questions, alerts, files)</td>
+</tr>
+</tbody></table>
+</div>
+<ul>
+<li>Env (validated in <code>apps/api/src/config.js</code>): <code>DATABASE_URL</code>, <code>VISION_URL</code>, <code>FRAMES_DIR</code> (default <code>/data/frames</code>), <code>RETENTION_MINUTES</code> (default 60), <code>RETENTION_INTERVAL_SECONDS</code> (default 60, D-034), <code>SEMANTIC_MIN_SIMILARITY</code> (default 0.24, D-032), <code>PORT</code>.</li>
+<li>Migrations: <code>npm run migrate -w apps/api</code> (needs <code>DATABASE_URL</code>); the API also runs them at startup.</li>
+</ul>
+<h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
+<pre><code class="language-bash">make up
+make verify PHASE=2        # doc checks + migration checks + storage + ingest + search + retention smoke (wipes the dev DB)
+docker compose exec -T api node apps/api/scripts/check-storage.js   # storage check alone
+node scripts/smoke/phase2.js ingest   # upload the fixtures through the API, compare with phase2-expected.json
+node scripts/smoke/phase2.js time     # seed frames at known times, check the time-range search
+curl &#39;localhost:3000/api/search/time?limit=5&#39;   # latest 5 frames, all sessions
+node scripts/smoke/phase2.js text     # seed the sign frames, check the OCR full-text search
+curl &#39;localhost:3000/api/search/text?q=sortie&#39;  # frames whose OCR text contains &quot;sortie&quot;
+node scripts/smoke/phase2.js semantic # seed flower/temple/sign/bus, check EN + FR semantic search
+curl &#39;localhost:3000/api/search/semantic?q=une%20fleur&#39;  # frames that look like a flower, with similarity
+node scripts/smoke/phase2.js hybrid   # seed signs/flower/temple/bus, check text + picture fusion
+curl &#39;localhost:3000/api/search/hybrid?q=un%20panneau%20sortie&#39;  # OCR + CLIP fused, with score and matched_by
+curl -F image=@services/vision/fixtures/bus.jpg -F session_id=&lt;id&gt; localhost:3000/api/frames   # one frame by hand
+node scripts/smoke/phase2.js retention  # old frames deleted, new kept, then DELETE ALL (erases everything!)
+curl localhost:3000/api/retention     # settings + last run
+docker compose exec postgres psql -U blindassist -c &#39;\d frames&#39;   # look at the table yourself
+</code></pre>
+<p><code>make verify PHASE=2</code> also checks this document (no Docker needed for that part): the required sections and endpoints are present, and every apps/, packages/, scripts/ or services/ path written here in backticks exists, so a renamed file fails verify until the doc is fixed.</p>
+<h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
+<p>Mirrored in <code>docs/DEFENSE.md</code> → &quot;Database &amp; search&quot;.</p>
+</article>
+<footer>Generated from <code>docs/services/database.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

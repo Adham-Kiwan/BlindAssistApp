@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team responsibilities · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/TEAM.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html" aria-current="page">Team</a>
+<ul class="toc">
+<li><a href="#who-did-what">Who did what</a></li>
+<li><a href="#ethics-and-data">Ethics and data</a></li>
+<li><a href="#tools-used">Tools used</a></li>
+</ul>
+</li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="team-responsibilities"><a class="anchor" href="#team-responsibilities" aria-hidden="true">#</a>Team responsibilities</h1>
+<p>BlindAssist was built by <strong>one developer, Adham Kiwan</strong>, from 2026-10-22 to 2026-12 (11 phases, one git tag per phase). There is no other team member: every area below, from design to testing, is the same person&#39;s work and responsibility.</p>
+<h2 id="who-did-what"><a class="anchor" href="#who-did-what" aria-hidden="true">#</a>Who did what</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What was built</th>
+<th>Main files</th>
+<th>Phases</th>
+<th>Key decisions</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Product &amp; architecture</td>
+<td>Requirements from the brief, the architecture, the phase plan, the safety and privacy rules</td>
+<td><code>docs/PLAN.md</code>, <code>docs/DECISIONS.md</code>, <code>CLAUDE.md</code></td>
+<td>0</td>
+<td>D-001…D-016</td>
+</tr>
+<tr>
+<td>Vision &amp; image processing</td>
+<td>Quality checks, repair of dark/blurry frames, perceptual-hash dedupe, OCR gate + Tesseract EN/FR, YOLO objects, CLIP vectors, zero-shot hazard scores, OCR showcase</td>
+<td><code>services/vision/app/</code></td>
+<td>1, 8</td>
+<td>D-018…D-020, D-029, D-076…D-078, D-086</td>
+</tr>
+<tr>
+<td>Multimedia database &amp; search</td>
+<td>Schema and migrations, frame storage, ingest, time / text / semantic / hybrid search with rank fusion, retention and delete-all</td>
+<td><code>apps/api/migrations/</code>, <code>apps/api/src/db/</code>, <code>apps/api/src/search/</code>, <code>apps/api/src/ingest/</code></td>
+<td>2</td>
+<td>D-021…D-024, D-026…D-028, D-030…D-034, D-087</td>
+</tr>
+<tr>
+<td>Streaming</td>
+<td>MediaMTX (WHIP/WHEP/RTSP), webcam publisher page, ffmpeg sampler with back-pressure and eco mode, WebSocket events, load measurement</td>
+<td><code>infra/mediamtx/</code>, <code>apps/api/src/stream/</code>, <code>apps/api/src/events/</code></td>
+<td>3</td>
+<td>D-035…D-044</td>
+</tr>
+<tr>
+<td>Mobile app</td>
+<td>Expo dev build on iPhone, WebRTC publishing with reconnect, hands-free voice session with wake word, spoken answers and warnings, EN/FR, VoiceOver labels</td>
+<td><code>apps/mobile/</code>, <code>docs/MOBILE_SETUP.md</code></td>
+<td>4, 7</td>
+<td>D-045…D-052, D-066, D-067, D-069, D-071…D-073</td>
+</tr>
+<tr>
+<td>Web dashboard</td>
+<td>Live video, status, timeline, search, assistant tab, warnings panel, settings</td>
+<td><code>apps/web/src/</code></td>
+<td>5, 8</td>
+<td>D-053…D-059</td>
+</tr>
+<tr>
+<td>AI assistant</td>
+<td>Time phrases, live/memory intent, retrieval with abstain-before-call, one prompt for all providers, guardrails, provider interface (Gemini, Claude, OpenAI-compatible, mock), rate limits</td>
+<td><code>apps/api/src/assistant/</code></td>
+<td>6</td>
+<td>D-060…D-064, D-068, D-070, D-088, D-089</td>
+</tr>
+<tr>
+<td>Proactive warnings</td>
+<td>Confirmation, cooldown and hedged EN/FR warnings from the hazard scores</td>
+<td><code>apps/api/src/alerts/</code></td>
+<td>8</td>
+<td>D-075, D-090</td>
+</tr>
+<tr>
+<td>Evaluation</td>
+<td>Filmed and labelled dataset, replay, search/OCR/answer/safety/speed measurements, hand grading, fixes and before/after</td>
+<td><code>scripts/eval/</code>, <code>docs/eval/</code></td>
+<td>9</td>
+<td>D-079…D-091</td>
+</tr>
+<tr>
+<td>Quality &amp; testing</td>
+<td>Shared Zod contracts, lint, fixtures with expected results, <code>make verify</code> smoke checks per phase, planted-fault tests</td>
+<td><code>packages/shared/</code>, <code>scripts/verify.sh</code>, <code>scripts/smoke/</code></td>
+<td>all</td>
+<td>D-003, D-025</td>
+</tr>
+<tr>
+<td>Documentation &amp; demo</td>
+<td>Per-service docs, instructor Q&amp;A, offline HTML explainers, README, demo script and fallback plan, presentation</td>
+<td><code>docs/</code>, <code>scripts/site/</code>, <code>scripts/demo/</code></td>
+<td>all, 10</td>
+<td>D-092, D-093</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="ethics-and-data"><a class="anchor" href="#ethics-and-data" aria-hidden="true">#</a>Ethics and data</h2>
+<p>The developer was also responsible for consent and privacy: the evaluation was filmed in one room with no people (D-081), every frame was reviewed for faces before it was committed, and no outside tester data was collected (D-085). See <code>docs/eval/consent.md</code>.</p>
+<h2 id="tools-used"><a class="anchor" href="#tools-used" aria-hidden="true">#</a>Tools used</h2>
+<p>The code was written with <strong>Claude Code</strong> (an AI coding assistant) under a written session protocol (<code>CLAUDE.md</code>): one task at a time, a scripted check before a task counts as done, every decision logged with its reason, and a commit at the end of every task. The developer chose the design, reviewed and ran every change, did all the physical testing (iPhone builds, filming, listening to the answers), graded the evaluation answers by hand, and is able to explain every file (<code>docs/DEFENSE.md</code> → &quot;Explain this file&quot;).</p>
+</article>
+<footer>Generated from <code>docs/TEAM.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

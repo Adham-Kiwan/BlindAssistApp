@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline explainers (docs/site/) · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/services/site.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html">Dashboard</a></li>
+<li><a href="site.html" aria-current="page">This site</a>
+<ul class="toc">
+<li><a href="#what-it-does-23-sentences">What it does (2–3 sentences)</a></li>
+<li><a href="#where-it-sits-diagram">Where it sits (diagram)</a></li>
+<li><a href="#main-flow-sequence-diagram">Main flow (sequence diagram)</a></li>
+<li><a href="#file-by-file-walkthrough">File-by-file walkthrough</a></li>
+<li><a href="#algorithms-explained-simply">Algorithms explained simply</a></li>
+<li><a href="#inputs-outputs-config">Inputs, outputs, config</a></li>
+<li><a href="#how-to-run-and-check-it">How to run and check it</a></li>
+<li><a href="#likely-instructor-questions">Likely instructor questions</a></li>
+</ul>
+</li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="offline-explainers-docssite"><a class="anchor" href="#offline-explainers-docssite" aria-hidden="true">#</a>Offline explainers (<code>docs/site/</code>)</h1>
+<blockquote>
+<p>Phase 10 (P10-T02, D-093). The HTML pages in <code>docs/site/</code> are made from the Markdown docs by one script. Nothing in this folder is edited by hand except <code>style.css</code>.</p>
+</blockquote>
+<h2 id="what-it-does-23-sentences"><a class="anchor" href="#what-it-does-23-sentences" aria-hidden="true">#</a>What it does (2–3 sentences)</h2>
+<p><code>make site</code> turns the Markdown docs (README, every service doc, the results, the Q&amp;A, the decisions, the demo script) into linked HTML pages with a menu, readable tables and drawn Mermaid diagrams. The pages open with a double-click from the repo folder and need no server and no internet, so they work in a classroom without Wi-Fi. Because they are generated, they can never say something different from the Markdown the instructor reviews.</p>
+<h2 id="where-it-sits-diagram"><a class="anchor" href="#where-it-sits-diagram" aria-hidden="true">#</a>Where it sits (diagram)</h2>
+<pre class="mermaid">flowchart LR
+  MD[&quot;Markdown docs&lt;br/&gt;README.md, docs/services/*.md,&lt;br/&gt;docs/eval/results.md, DEFENSE, DECISIONS…&quot;] --&gt; B[&quot;scripts/site/build.js&lt;br/&gt;(make site)&quot;]
+  B --&gt; H[&quot;docs/site/*.html&quot;]
+  CSS[&quot;docs/site/style.css&lt;br/&gt;(hand-written)&quot;] --&gt; H
+  V[&quot;docs/site/vendor/mermaid.min.js&lt;br/&gt;(vendored copy)&quot;] --&gt; H
+  IMG[&quot;images where they already are&lt;br/&gt;docs/eval/img, docs/services/img&quot;] -. linked, not copied .-&gt; H</pre>
+<h2 id="main-flow-sequence-diagram"><a class="anchor" href="#main-flow-sequence-diagram" aria-hidden="true">#</a>Main flow (sequence diagram)</h2>
+<pre class="mermaid">sequenceDiagram
+  participant Dev as make site
+  participant Build as build.js
+  participant Marked as marked
+  participant Browser
+  Dev-&gt;&gt;Build: node scripts/site/build.js
+  loop each page in PAGES
+    Build-&gt;&gt;Marked: Markdown text
+    Note over Build,Marked: walkTokens rewrites links:&lt;br/&gt;vision.md → vision.html, img/x.svg → ../eval/img/x.svg
+    Marked--&gt;&gt;Build: HTML (mermaid blocks kept as text, headings with ids)
+    Build-&gt;&gt;Build: wrap in the page: menu, sections, footer
+  end
+  Browser-&gt;&gt;Browser: opens docs/site/index.html (file://)
+  Browser-&gt;&gt;Browser: vendor/mermaid.min.js draws every pre.mermaid as SVG</pre>
+<h2 id="file-by-file-walkthrough"><a class="anchor" href="#file-by-file-walkthrough" aria-hidden="true">#</a>File-by-file walkthrough</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>scripts/site/build.js</code></td>
+<td>Markdown → HTML pages</td>
+<td><code>PAGES</code> lists every page (source, output name, menu group, card text). <code>marked</code> does the Markdown; three small overrides: Mermaid blocks stay as text, headings get GitHub-style ids, tables scroll.</td>
+</tr>
+<tr>
+<td><code>docs/site/style.css</code></td>
+<td>Look of every page</td>
+<td>Light and dark follow the computer&#39;s setting; sidebar menu with the current page&#39;s sections; one column under 900 px; a print style without the menu.</td>
+</tr>
+<tr>
+<td><code>docs/site/vendor/mermaid.min.js</code></td>
+<td>Draws the diagrams in the browser</td>
+<td>A copy of Mermaid 12.4.1 (<code>dist/mermaid.min.js</code>), loaded with a plain <code>&lt;script&gt;</code>, so diagrams draw from <code>file://</code> with no internet.</td>
+</tr>
+<tr>
+<td><code>docs/site/*.html</code></td>
+<td>The generated pages (committed)</td>
+<td>Each starts with a comment naming its Markdown source. Never edit them: edit the Markdown and run <code>make site</code>.</td>
+</tr>
+<tr>
+<td><code>Makefile</code> → <code>site</code></td>
+<td><code>make site</code> = <code>node scripts/site/build.js</code></td>
+<td></td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="algorithms-explained-simply"><a class="anchor" href="#algorithms-explained-simply" aria-hidden="true">#</a>Algorithms explained simply</h2>
+<ul>
+<li><strong>Link rewriting.</strong> A link in a Markdown file is relative to that file (<code>../eval/results.md</code> from <code>docs/services/</code>). The script joins it with the source file&#39;s folder to get a repo path (<code>docs/eval/results.md</code>). If that path is one of the pages, the link becomes the page (<code>results.html</code>); otherwise it becomes a path from <code>docs/site/</code> to the real file (<code>../eval/img/ocr.svg</code>). So images and source files are linked where they are, not copied.</li>
+<li><strong>Heading ids.</strong> GitHub&#39;s rule: lower case, drop punctuation, spaces become <code>-</code>; a repeated heading gets <code>-1</code>, <code>-2</code>. Links such as <code>streaming.md#the-frame-sampler</code> in the docs therefore land on the right section of the page.</li>
+<li><strong>Up-to-date check.</strong> The output depends only on the Markdown (no date, no random value). <code>make verify PHASE=10</code> runs <code>make site</code> and then <code>git diff --exit-code docs/site</code>: any difference means a doc was edited without rebuilding the site.</li>
+<li><strong>Offline check.</strong> <code>make verify PHASE=10</code> fails if any page has a <code>&lt;script src&gt;</code> or <code>&lt;link href&gt;</code> that starts with <code>http</code>. Web links inside the text are allowed (they are references, not needed to show the page).</li>
+</ul>
+<h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
+<ul>
+<li>In: the Markdown files listed in <code>PAGES</code> (a missing one stops the build with its name).</li>
+<li>Out: one <code>.html</code> per entry in <code>docs/site/</code>.</li>
+<li>Library: <code>marked</code> 18.4.0 (root devDependency, exact version). Mermaid 12.4.1 is a committed file, not an npm package.</li>
+</ul>
+<h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
+<pre><code class="language-bash">make site                     # rebuild every page (prints &quot;docs/site/x.html ← source.md&quot;)
+open docs/site/index.html     # Mac: opens in the default browser, works offline
+git diff --stat docs/site     # what changed since the last commit
+</code></pre>
+<p>To add a page: add a line to <code>PAGES</code> in <code>scripts/site/build.js</code> and run <code>make site</code>.</p>
+<h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
+<ul>
+<li><strong>Why generate the pages instead of writing them?</strong> The Markdown is the documentation that is kept current with the code; hand-written HTML would be a second copy that drifts. One script keeps them identical, and the verify step proves it.</li>
+<li><strong>Why a vendored Mermaid instead of a CDN?</strong> The demo room may have no internet. The 5.7 MB file is committed once and loaded locally.</li>
+<li><strong>Why <code>marked</code>?</strong> Markdown has many edge cases (tables, nested lists, code blocks); writing a parser would be a project of its own. <code>marked</code> is a widely used, single-purpose library called once per page.</li>
+</ul>
+</article>
+<footer>Generated from <code>docs/services/site.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>

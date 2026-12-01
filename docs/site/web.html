@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web dashboard · BlindAssist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Generated from docs/services/web.md by scripts/site/build.js (make site). Edit the Markdown, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<aside class="sidebar">
+<a class="brand" href="index.html">BlindAssist <span>docs</span></a>
+<nav aria-label="Pages">
+<p class="nav-group">Start</p>
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="demo.html">Demo script</a></li>
+<li><a href="team.html">Team</a></li>
+</ul>
+<p class="nav-group">Services</p>
+<ul>
+<li><a href="streaming.html">Streaming</a></li>
+<li><a href="vision.html">Vision</a></li>
+<li><a href="database.html">Database &amp; search</a></li>
+<li><a href="assistant.html">Assistant</a></li>
+<li><a href="mobile.html">Phone app</a></li>
+<li><a href="web.html" aria-current="page">Dashboard</a>
+<ul class="toc">
+<li><a href="#what-it-does-23-sentences">What it does (2–3 sentences)</a></li>
+<li><a href="#where-it-sits-diagram">Where it sits (diagram)</a></li>
+<li><a href="#dashboard-at-a-glance">Dashboard at a glance</a></li>
+<li><a href="#from-camera-to-screen">From camera to screen</a></li>
+<li><a href="#main-flow-sequence-diagram">Main flow (sequence diagram)</a></li>
+<li><a href="#file-by-file-walkthrough">File-by-file walkthrough</a></li>
+<li><a href="#algorithms-explained-simply">Algorithms explained simply</a></li>
+<li><a href="#inputs-outputs-config">Inputs, outputs, config</a></li>
+<li><a href="#how-to-run-and-check-it">How to run and check it</a></li>
+<li><a href="#decisions">Decisions</a></li>
+<li><a href="#known-limits">Known limits</a></li>
+<li><a href="#likely-instructor-questions">Likely instructor questions</a></li>
+</ul>
+</li>
+<li><a href="site.html">This site</a></li>
+</ul>
+<p class="nav-group">Results</p>
+<ul>
+<li><a href="evaluation.html">Evaluation method</a></li>
+<li><a href="results.html">Results</a></li>
+</ul>
+<p class="nav-group">Reference</p>
+<ul>
+<li><a href="defense.html">Instructor Q&amp;A</a></li>
+<li><a href="decisions.html">Decisions</a></li>
+<li><a href="mobile-setup.html">Phone setup</a></li>
+</ul>
+</nav>
+</aside>
+<main id="main">
+<article>
+<h1 id="web-dashboard"><a class="anchor" href="#web-dashboard" aria-hidden="true">#</a>Web dashboard</h1>
+<blockquote>
+<p>Status: <strong>Phase 5 complete</strong> (page frame, API client, live socket, live video, status panel, timeline, search, settings). <strong>Phase 6 adds the Assistant tab</strong> (question box, Q&amp;A history with evidence and 👍/👎; P6-T13, P6-T14, D-053), verified in the Phase 6 final test (D-060).</p>
+</blockquote>
+<h2 id="what-it-does-23-sentences"><a class="anchor" href="#what-it-does-23-sentences" aria-hidden="true">#</a>What it does (2–3 sentences)</h2>
+<p>The dashboard is the sighted person&#39;s view of the system: an instructor, a tester or the developer. It shows the live video, whether the stream is live, the stored frames with a search over them, the assistant&#39;s questions and answers (with a box to type a question), and the settings. The blind user never needs it, because the phone is the product.</p>
+<h2 id="where-it-sits-diagram"><a class="anchor" href="#where-it-sits-diagram" aria-hidden="true">#</a>Where it sits (diagram)</h2>
+<pre class="mermaid">flowchart LR
+  B[Browser page] --&gt;|same address: page, /api, /ws| V[Vite server, container web, port 5173]
+  V --&gt;|forwards /api and /ws| A[Express API, container api, port 3000]
+  A --&gt; D[(PostgreSQL)]
+  S[Sampler and ingest inside the API] --&gt;|stream_status, frame_stored| A
+  V --&gt;|forwards /live/whep| M[MediaMTX, port 8889]
+  M -.-&gt;|video packets, port 8189, not through Vite| B</pre>
+<p>The browser knows one address only. Vite serves the page and forwards the API paths and the video&#39;s signalling (D-054, D-055). Only the short offer and answer pass through Vite. The video itself goes straight from MediaMTX to the browser.</p>
+<h2 id="dashboard-at-a-glance"><a class="anchor" href="#dashboard-at-a-glance" aria-hidden="true">#</a>Dashboard at a glance</h2>
+<p>Every fixed value in the page, and the file to open to change it.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Value</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Page address</td>
+<td>Port 5190 on the Mac (5173 inside the container, D-082)</td>
+<td><code>docker-compose.yml</code>, <code>apps/web/vite.config.js</code></td>
+</tr>
+<tr>
+<td>Paths forwarded by Vite</td>
+<td><code>/api</code>, <code>/ws</code>, <code>/live/whep</code></td>
+<td><code>apps/web/vite.config.js</code></td>
+</tr>
+<tr>
+<td>Waits between socket or video tries</td>
+<td>2, 4, 8, then 10 s; back to 2 s after a success</td>
+<td><code>apps/web/src/api/useLiveEvents.js</code>, <code>apps/web/src/api/useWhepPlayer.js</code></td>
+</tr>
+<tr>
+<td>Wait for ICE addresses</td>
+<td>At most 3 s</td>
+<td><code>apps/web/src/api/whep.js</code></td>
+</tr>
+<tr>
+<td>Video connection counted lost</td>
+<td>Not <code>connected</code> for 8 s, or <code>failed</code></td>
+<td><code>apps/web/src/api/useWhepPlayer.js</code></td>
+</tr>
+<tr>
+<td>Stored-frame events held in the page</td>
+<td>100</td>
+<td><code>apps/web/src/api/useLiveEvents.js</code></td>
+</tr>
+<tr>
+<td>Fps window</td>
+<td>10 s</td>
+<td><code>apps/web/src/api/liveStats.js</code></td>
+</tr>
+<tr>
+<td>Pipeline delay</td>
+<td>Median of the last 20 frames of the current session</td>
+<td><code>apps/web/src/api/liveStats.js</code></td>
+</tr>
+<tr>
+<td>Status panel totals</td>
+<td>Reload on each stored frame and every 10 s</td>
+<td><code>apps/web/src/components/StatusPanel.jsx</code></td>
+</tr>
+<tr>
+<td>Timeline</td>
+<td>Newest 50 frames, reload on each stored frame and every 10 s</td>
+<td><code>apps/web/src/components/Timeline.jsx</code></td>
+</tr>
+<tr>
+<td>Search results</td>
+<td>At most 50 rows</td>
+<td><code>apps/web/src/api/searchRequest.js</code></td>
+</tr>
+<tr>
+<td>Session list in the search filter</td>
+<td>Reload on each stored frame and every 10 s</td>
+<td><code>apps/web/src/components/SearchPanel.jsx</code></td>
+</tr>
+<tr>
+<td>Retention limit</td>
+<td>1 to 1440 minutes, whole numbers</td>
+<td><code>packages/shared/src/retention.js</code></td>
+</tr>
+<tr>
+<td>&quot;Last run&quot; line</td>
+<td>Reload every 10 s</td>
+<td><code>apps/web/src/components/RetentionSetting.jsx</code></td>
+</tr>
+<tr>
+<td>Layout</td>
+<td>One column below 800 px</td>
+<td><code>apps/web/src/styles.css</code></td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="from-camera-to-screen"><a class="anchor" href="#from-camera-to-screen" aria-hidden="true">#</a>From camera to screen</h2>
+<p>The page gets two different things by two different roads. The picture you watch comes straight from MediaMTX. The rows and numbers come from the API, after each frame has been analysed. The phone&#39;s part is explained in <code>docs/services/mobile.md</code> → &quot;From tap to stored frame&quot;, and the server&#39;s part in <code>docs/services/streaming.md</code> → &quot;One picture&#39;s journey&quot;.</p>
+<pre class="mermaid">sequenceDiagram
+  participant Phone as iPhone app
+  participant M as MediaMTX
+  participant A as API sampler and ingest
+  participant V as Vision service
+  participant D as Postgres and files
+  participant P as Dashboard page
+  Phone-&gt;&gt;M: H264 video over WebRTC (WHIP)
+  A-&gt;&gt;M: read the stream over RTSP
+  A--&gt;&gt;P: stream_status, state is live
+  Note over M,P: Road 1, the picture
+  P-&gt;&gt;M: POST /live/whep through Vite
+  M--&gt;&gt;P: answer, then video packets on port 8189
+  Note over M,P: Road 2, the rows and numbers
+  A-&gt;&gt;V: analyse about one JPEG per second
+  V--&gt;&gt;A: quality, text, objects, vector
+  A-&gt;&gt;D: store a kept frame
+  A--&gt;&gt;P: frame_stored on /ws
+  P-&gt;&gt;A: GET /api/search/time?limit=50
+  A--&gt;&gt;P: the newest 50 frames
+  P-&gt;&gt;A: GET the thumbnail of each new row</pre>
+<p>Because the roads are separate, slow analysis never delays the picture, and an API restart leaves the picture playing. The start depends on road 2 for one thing only: the player waits for the socket to say <code>live</code> (D-055).</p>
+<h2 id="main-flow-sequence-diagram"><a class="anchor" href="#main-flow-sequence-diagram" aria-hidden="true">#</a>Main flow (sequence diagram)</h2>
+<p>What happens when the page opens, and when the API goes away:</p>
+<pre class="mermaid">sequenceDiagram
+  participant P as Page (useLiveEvents)
+  participant V as Vite proxy
+  participant A as API /ws
+  P-&gt;&gt;V: open ws://page-address/ws
+  V-&gt;&gt;A: forward the connection
+  A--&gt;&gt;P: stream_status (snapshot)
+  Note over P: Socket connected, Stream offline or live
+  A--&gt;&gt;P: stream_status on every change
+  A--&gt;&gt;P: frame_stored for every kept frame
+  A--xP: API restarts, socket closes
+  Note over P: Socket reconnecting, Stream unknown
+  P-&gt;&gt;V: new try after 2 s, then 4, 8, 10 s
+  V-&gt;&gt;A: forward the connection
+  A--&gt;&gt;P: stream_status (fresh snapshot)
+  Note over P: wait goes back to 2 s</pre>
+<p>How the video starts and stops (D-055):</p>
+<pre class="mermaid">sequenceDiagram
+  participant S as stream_status on /ws
+  participant H as useWhepPlayer and whep.js
+  participant V as Vite proxy
+  participant M as MediaMTX
+  S-&gt;&gt;H: state is live
+  H-&gt;&gt;H: make the offer, wait up to 3 s for addresses
+  H-&gt;&gt;V: POST /live/whep with the offer
+  V-&gt;&gt;M: forward
+  M--&gt;&gt;H: answer and Location of this session
+  M--&gt;&gt;H: video packets on port 8189
+  Note over H: connected, the picture shows
+  S-&gt;&gt;H: state is offline
+  H-&gt;&gt;V: DELETE the Location
+  V-&gt;&gt;M: forward
+  Note over H: back to Waiting for the camera</pre>
+<p>When the timeline asks for its list (D-057). The socket never carries the rows, it only says when to ask:</p>
+<pre class="mermaid">sequenceDiagram
+  participant P as Timeline
+  participant A as API
+  participant D as Postgres
+  Note over P: the socket connects or reconnects
+  P-&gt;&gt;A: GET /api/search/time?limit=50
+  A-&gt;&gt;D: newest 50 frames
+  A--&gt;&gt;P: frames, newest first
+  Note over A: a new frame is saved
+  A--&gt;&gt;P: frame_stored on /ws
+  P-&gt;&gt;A: GET /api/search/time?limit=50
+  A--&gt;&gt;P: the list with the new frame on top
+  Note over A: retention or a delete, no event
+  Note over P: the 10 s timer fires
+  P-&gt;&gt;A: GET /api/search/time?limit=50
+  A--&gt;&gt;P: the list without the deleted frames</pre>
+<p>What one search does (D-058). It runs only when Search is pressed, and the search itself does not use the socket:</p>
+<pre class="mermaid">sequenceDiagram
+  participant F as Search form (useSearch)
+  participant B as buildSearchRequest
+  participant A as API
+  participant V as Vision service
+  participant D as Postgres
+  F-&gt;&gt;B: mode, words, session, from, to
+  alt blank words, or from after to
+    B--&gt;&gt;F: a plain message, nothing is sent
+  else the form is fine
+    B--&gt;&gt;F: path, schema and query, times in UTC
+    F-&gt;&gt;A: GET /api/search/semantic?q&amp;session_id&amp;from&amp;to&amp;limit=50
+    A-&gt;&gt;V: turn the words into a vector
+    V--&gt;&gt;A: 512 numbers
+    A-&gt;&gt;D: closest pictures above the cutoff, with the filters
+    D--&gt;&gt;A: rows and their similarity
+    A--&gt;&gt;F: frames with similarity
+    Note over F: shown only if no newer search started
+  end</pre>
+<p>Time and text search follow the same path without the vision service.</p>
+<p>Changing a setting, and deleting everything (P5-T07, D-059):</p>
+<pre class="mermaid">sequenceDiagram
+  participant P as Settings tab
+  participant A as API
+  participant D as Postgres and frame files
+  participant S as Status panel and Search tab
+  Note over P,A: Retention limit
+  P-&gt;&gt;P: check the number (1 to 1440), or show a message and send nothing
+  P-&gt;&gt;A: POST /api/retention/settings
+  A-&gt;&gt;D: delete frames older than the new limit
+  A--&gt;&gt;P: limit and last run
+  P-&gt;&gt;S: status panel reloads its totals
+  Note over P,A: Eco mode
+  P-&gt;&gt;A: POST /api/stream/settings
+  A--&gt;&gt;P: stream_status on the socket
+  Note over P: the box shows what the socket said
+  Note over P,A: Delete all
+  P-&gt;&gt;P: first press asks, second press confirms
+  P-&gt;&gt;A: DELETE /api/data
+  A-&gt;&gt;D: delete all rows, then all files
+  A--&gt;&gt;P: how many sessions and frames
+  P-&gt;&gt;S: status panel reloads, search rows are cleared</pre>
+<h2 id="file-by-file-walkthrough"><a class="anchor" href="#file-by-file-walkthrough" aria-hidden="true">#</a>File-by-file walkthrough</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/web/index.html</code></td>
+<td>The empty page the browser loads first: one <code>root</code> element and the script that starts React.</td>
+</tr>
+<tr>
+<td><code>apps/web/Dockerfile</code></td>
+<td>Installs the web and shared packages and runs the Vite development server on port 5173.</td>
+</tr>
+<tr>
+<td><code>apps/web/vite.config.js</code></td>
+<td>Starts the dev server, forwards <code>/api</code> and <code>/ws</code> to <code>API_PROXY_TARGET</code> and <code>/live/whep</code> to <code>MEDIAMTX_PROXY_TARGET</code>.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/main.jsx</code></td>
+<td>Puts <code>App</code> on the page and loads the stylesheet.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/App.jsx</code></td>
+<td>The page frame: header with the two badges, the left column that always stays, the tab bar and the one selected tab. Decides that the stream state is <code>unknown</code> while the socket is down.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/client.js</code></td>
+<td>The only place that calls <code>fetch</code>. <code>apiGet</code>, <code>apiPost</code> and <code>apiDelete</code> check each reply with a Zod schema and throw <code>ApiError</code> with the server&#39;s message.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/useLiveEvents.js</code></td>
+<td>React hook that keeps the socket open, checks each message and retries after a drop. Returns <code>connection</code>, <code>streamStatus</code>, <code>recentFrames</code> (each with <code>stored_at</code>), the measured <code>fps</code> and <code>latestQaId</code> (from <code>qa_answered</code>, P6-T13).</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/liveStats.js</code></td>
+<td>The status panel&#39;s sums as plain functions with no React: <code>nextFpsSamples</code>, <code>measuredFps</code>, <code>medianDelayMs</code>, <code>totalStoredFrames</code>.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/whep.js</code></td>
+<td>One WHEP connection, with no React: makes the offer, POSTs it, applies the answer. Its <code>stop()</code> sends <code>DELETE</code> and closes the connection.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/useWhepPlayer.js</code></td>
+<td>React hook that decides when the video should run: starts on <code>live</code>, stops on <code>offline</code>, restarts a connection that is lost. Returns <code>phase</code>, <code>stream</code> and <code>error</code>.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/LiveVideo.jsx</code></td>
+<td>The <code>&lt;video&gt;</code> element and the message over it. The element stays on the page in every phase.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/Panel.jsx</code></td>
+<td>A titled box, built on a labelled <code>&lt;section&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/StatusBadge.jsx</code></td>
+<td>&quot;Label: value&quot; pill. The word is always written, colour only supports it.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/TabBar.jsx</code></td>
+<td>Tab buttons; <code>aria-current</code> marks the selected one.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/StatusPanel.jsx</code></td>
+<td>The status box: stream state, measured fps, frames stored, saved sessions, pipeline delay and AI provider. Shows &quot;—&quot; for anything unknown or out of date (D-056).</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/useLoadedValue.js</code></td>
+<td>React hook that loads one API value while the socket is up, again when <code>reloadKey</code> changes and on a timer. A reply from before a <code>reloadKey</code> change is ignored; two timer loads with the same key are not compared. Used by the status box, the timeline, the session list and the retention setting.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/frameChips.js</code></td>
+<td><code>objectChips</code>: one entry per object class with its count, as a plain function with no React.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/Timeline.jsx</code></td>
+<td>The Timeline tab: the newest 50 stored frames, with loading, empty, error and &quot;may be out of date&quot; messages (D-057).</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/FrameRow.jsx</code></td>
+<td>One stored frame: thumbnail, time, session, OCR text, object chips and, on semantic results, the similarity. Takes the API&#39;s <code>Frame</code> shape.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/searchRequest.js</code></td>
+<td><code>buildSearchRequest</code>: turns the form into the path, schema and query of one API call, or a plain message when the form cannot be sent. Converts the local times to UTC. No React.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/useSearch.js</code></td>
+<td>React hook called from <code>App</code>: the form values, <code>run()</code>, <code>clear()</code> (used after a delete-all) and the last result. Ignores a reply that a newer search has replaced.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/SearchForm.jsx</code></td>
+<td>The mode, words, session and time fields. Holds no state of its own. Sessions with no frames are left out of the list, and a chosen session that has gone keeps its own entry.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/SearchPanel.jsx</code></td>
+<td>The Search tab: the form, the loading, error and &quot;nothing found&quot; messages, and the result rows. Loads the session list for the filter.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/SettingsPanel.jsx</code></td>
+<td>The Settings tab: places the three settings below and turns the socket state into &quot;online&quot;.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/RetentionSetting.jsx</code></td>
+<td>The minutes field and Save. Loads <code>GET /api/retention</code>, keeps what is being typed apart from the loaded value, and shows the last run.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/EcoSetting.jsx</code></td>
+<td>The eco checkbox. Shows <code>streamStatus.eco</code> from the socket, never a local guess.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/DeleteAllSetting.jsx</code></td>
+<td>Delete all with a two-step confirm on the page. Reports the counts, and says when the stream is still saving frames.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/AssistantPanel.jsx</code></td>
+<td>The Assistant tab (P6-T13, P6-T14): the question box above, the history below.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/AskBox.jsx</code></td>
+<td>Typed question + EN/FR choice → <code>POST /api/ask</code>, the same call the phone makes. Shows the answer, why it is what it is (guard), the evidence thumbnails and the time taken. The answer area is <code>aria-live</code>.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/QaHistory.jsx</code></td>
+<td>The newest 20 questions from <code>GET /api/qa</code>. Reloads on <code>qa_answered</code>, after a feedback click, on reconnect and every 15 s (delete-all sends no event). Like the timeline, the list is always the API&#39;s reply.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/AlertsPanel.jsx</code></td>
+<td>P8-T03: the <strong>Warnings</strong> box under the status panel: the last 20 warnings from <code>GET /api/alerts/recent</code> (kind, time, English sentence, frame thumbnail via <code>EvidenceThumb</code>). Reloads on each <code>alert</code> socket message (<code>latestAlertAt</code> from <code>useLiveEvents</code>), on reconnect and every 30 s. The row that just arrived flashes yellow for 3 s (an outline instead when the system asks for reduced motion).</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/QaRow.jsx</code></td>
+<td>One question: time, language, intent, provider, total time, the question, the answer, the guard reason, evidence thumbnails and 👍/👎 (<code>aria-pressed</code>; clicking the active one clears it).</td>
+</tr>
+<tr>
+<td><code>apps/web/src/components/EvidenceThumb.jsx</code></td>
+<td>One evidence thumbnail. A frame deleted by retention answers 404, and the <code>&lt;img&gt;</code> error swaps in a grey &quot;Frame N expired&quot; box of the same size, so the row still works.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/api/qaLabels.js</code></td>
+<td>Plain-words labels for the guard reasons, and <code>formatMs</code>. No React.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/routes/provider.js</code></td>
+<td><code>GET /api/provider</code>: which AI service <code>VLM_PROVIDER</code> in <code>.env</code> selects, its model name and <code>VLM_MAX_RPM</code> (the last two added in P9 so the evaluation can name and pace the model). The value is checked in <code>apps/api/src/config.js</code> with the schema in <code>packages/shared/src/provider.js</code>.</td>
+</tr>
+<tr>
+<td><code>apps/web/src/styles.css</code></td>
+<td>Colour values for light and dark, the two-column grid, one column below 800 px.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="algorithms-explained-simply"><a class="anchor" href="#algorithms-explained-simply" aria-hidden="true">#</a>Algorithms explained simply</h2>
+<p><strong>Reconnect wait.</strong> When the socket closes, wait, try again, and double the wait each time up to a limit: 2, 4, 8, then 10 s. A successful connection resets it to 2 s. The API is back within seconds after a restart, and a page left open during a long outage only tries every 10 s. The sampler and the phone use the same numbers.</p>
+<p><strong>Recent frames list.</strong> Each <code>frame_stored</code> goes to the front of a list that is cut at 100 entries, so a page left open for hours cannot use more and more memory. React&#39;s function form of <code>setState</code> is used so that two messages arriving together both count.</p>
+<p><strong>What happens to a bad message.</strong> It is logged in the browser console and ignored. One wrong message must not take down the page.</p>
+<p><strong>When the video runs.</strong> The hook keeps one yes/no value, &quot;wanted&quot;. <code>live</code> sets it to yes and <code>offline</code> sets it to no. Every other state changes nothing: <code>connecting</code> repeats on each sampler retry while nobody streams, and <code>unknown</code> only means the API socket is down, while the video does not use the API at all. So an API restart leaves the picture running.</p>
+<p><strong>Noticing a lost video.</strong> WebRTC can take about 30 s to report <code>failed</code> by itself. So a connection that is not <code>connected</code> 8 s after the answer, or that stays <code>disconnected</code> for 8 s, is closed and started again, with the same 2, 4, 8, 10 s wait as the socket. Reaching <code>connected</code> resets the wait.</p>
+<p><strong>A stream that ends during the POST.</strong> The cleanup runs while the request is still waiting, so it has nothing to close yet. When the request returns, the code sees that the player was stopped and closes the new connection at once. React&#39;s StrictMode, which mounts everything twice in development, goes through this path on every load.</p>
+<p><strong>Measured frames per second.</strong> <code>GET /api/stream</code> reports <code>fps</code>, but that is only the rate ffmpeg was asked for. Each <code>stream_status</code> message carries a running count of frames received and the time of the last one. The page keeps the arrivals of the last 10 s and divides: frames between the first and last arrival, over the seconds between them. A message that did not add a frame is skipped, because <code>stream_status</code> is also sent for other changes. The list empties when the stream is not <code>live</code>, or when the count goes backwards, which means the API restarted. 10 s still holds about 3 frames in eco mode.</p>
+<p><strong>Frames stored.</strong> The sum of <code>frame_count</code> over <code>GET /api/sessions</code>, which counts rows in the database. <code>counts.stored</code> would be wrong: it only counts stream frames and starts at zero on every API restart. The list reloads on each stored frame and every 10 s, because the retention job and deletes change the total without sending an event.</p>
+<p><strong>Pipeline delay.</strong> For each stored frame, <code>frame_stored.at</code> minus <code>captured_at</code>: the time from the API receiving the picture to the frame being analysed and saved, including any wait in the latest-frame slot. The panel shows the median of the last 20 frames of the current session. The median is used because one slow OCR run would pull an average up. Other sessions are left out because an upload can carry a <code>captured_at</code> from long ago. Both times come from the API&#39;s clock, so a wrong clock on the viewer&#39;s computer changes nothing.</p>
+<p><strong>&quot;—&quot; instead of an old number.</strong> While the socket is down, every measurement shows &quot;—&quot;, the same rule as the stream state (D-054). Fps and delay also show &quot;—&quot; when the stream is not <code>live</code>. A failed reload clears the number and shows the error.</p>
+<p><strong>Timeline reload.</strong> The list on screen is always the API&#39;s reply to <code>GET /api/search/time?limit=50</code>. It is fetched again in three cases: the socket connects or reconnects, a <code>frame_stored</code> arrives, or 10 s pass. The first case recovers frames stored while the socket was down, because missed events are not replayed. The second makes new frames appear at once. The third removes frames that retention or a delete took away, since those send no event. The socket is already open when a reload starts, so a frame saved after that point triggers another reload and none can fall in a gap. Rows keep their <code>key</code>, so a reload does not fetch thumbnails that are already on the page.</p>
+<p><strong>Rows while the socket is down.</strong> No loads run, and the rows stay with a message that they may be out of date. A number such as fps becomes &quot;—&quot; because it claims to describe now. A row describes something that was seen earlier, so it stays useful, though it may since have been deleted.</p>
+<p><strong>Object chips.</strong> A frame&#39;s objects are grouped by class, in the order each class first appears, so three people make one chip, &quot;person ×3&quot;. Only the class name is shown. Nothing identifies who a person is.</p>
+<p><strong>Local time to UTC.</strong> A date field holds the viewer&#39;s local time with no zone, for example <code>2026-11-08T14:05:00</code>. <code>new Date(value)</code> reads that as local time, and <code>toISOString()</code> writes the same moment in UTC, which is what the API stores and compares. The seconds can be set, because otherwise a &quot;to&quot; of 14:05 would mean 14:05:00 and drop the rest of that minute.</p>
+<p><strong>Only the newest search counts.</strong> Every search takes the next number from a counter that is kept outside React&#39;s state. When a reply arrives, its number is compared with the counter, and a reply that is no longer the latest is thrown away. Without this, a slow semantic search could replace the result of a quicker search started after it. Changing the mode also moves the counter, because a reply on its way belongs to the old mode.</p>
+<p><strong>Filters.</strong> Session and time range are sent the same way in every mode, and the SQL applies them in the database. Filtering in the browser would be wrong, because the 50 rows have already been picked by then.</p>
+<p><strong>Similarity on a row.</strong> A number from -1 to 1 saying how close the picture&#39;s CLIP vector is to the words&#39; vector. It is shown with two decimals on semantic results only. Frames under the cutoff (0.24, D-032) are not returned, so &quot;No frame looks close enough&quot; can appear even though a nearest frame always exists.</p>
+<p><strong>What the typed value is compared against.</strong> The minutes field keeps <code>draft</code>, which stays <code>null</code> until someone edits it. The page shows <code>draft</code> if there is one and the loaded value if not. The value reloads every 10 s for the &quot;last run&quot; line, and this keeps a reload from replacing what someone is typing.</p>
+<p><strong>Why a setting needs two kinds of memory.</strong> The retention limit and eco mode start from <code>.env</code> and live in the API&#39;s memory until it restarts (D-042, D-059). Nothing is written to the database, so a restart always returns to what <code>.env</code> says, and the page says this next to each control.</p>
+<p><strong>Telling the page that frames are gone.</strong> Deletes send no socket event. <code>App</code> keeps a counter, <code>dataVersion</code>, that goes up after this page deletes something, and the status panel adds it to its reload key, so &quot;Frames stored&quot; changes at once. After a delete-all <code>App</code> also calls <code>search.clear()</code>: search rows are a snapshot (D-058) and would otherwise keep showing the OCR text of erased frames.</p>
+<h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
+<ul>
+<li><strong>Reads:</strong> <code>GET /api/sessions</code>, <code>GET /api/provider</code>, <code>GET /api/search/time</code>, <code>/text</code> and <code>/semantic</code>, <code>GET /api/retention</code>; thumbnails from each frame&#39;s <code>thumb_url</code>; <code>/ws</code> messages <code>stream_status</code> and <code>frame_stored</code> (schemas in <code>packages/shared/src/events.js</code>).</li>
+<li><strong>Changes:</strong> <code>POST /api/retention/settings</code>, <code>POST /api/stream/settings</code> and <code>DELETE /api/data</code>.</li>
+<li><strong>Config:</strong> <code>API_PROXY_TARGET</code>, the real address of the API. <code>docker-compose.yml</code> sets it to <code>http://api:3000</code>; on the Mac it defaults to <code>http://localhost:3000</code>. <code>MEDIAMTX_PROXY_TARGET</code>, the real address of MediaMTX&#39;s WebRTC port: <code>http://mediamtx:8889</code> in Docker, <code>http://localhost:8889</code> on the Mac.</li>
+<li><strong>Video:</strong> <code>POST /live/whep</code> with an SDP offer and <code>DELETE</code> on the returned <code>Location</code>, no password (D-036). The packets use port 8189, which is published by the <code>mediamtx</code> container.</li>
+</ul>
+<h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
+<ul>
+<li>With <code>make up</code>, open <a href="http://localhost:5190">http://localhost:5190</a>, or <code>http://&lt;Mac LAN IP&gt;:5190</code> from another device on the same Wi-Fi (not tested yet, see Known limits).</li>
+<li>The container holds a copy of the code. After an edit, run <code>docker compose build web &amp;&amp; docker compose up -d --no-deps web</code>.</li>
+<li>For fast editing, run <code>npm run dev -w apps/web</code> on the Mac. Vite takes the next free port (5174) and reloads the page by itself.</li>
+<li><code>node scripts/smoke/phase5.js</code> checks the proxy, then drives a real headless Brave or Chrome through <code>scripts/smoke/browser.js</code>: tabs, API client errors, the status panel&#39;s numbers, timeline rows for uploaded fixtures (arrival, content, order, deletion), the search tab (<code>scripts/smoke/phase5-search.js</code>: each mode, both filters, messages, a failed search, a slow older reply, tab changes), the settings tab (<code>scripts/smoke/phase5-settings.js</code>: retention, eco mode, delete all), the video playing a test stream and surviving tab changes and an API restart, a test stream turning the page live and offline, and an API restart that holds the page offline while a frame is stored. It restarts the API container twice and recreates it twice. The stream must be offline when it starts, and a run stopped halfway can leave a session whose fixtures then come back as <code>already_stored</code>: delete that session and run it again.</li>
+<li><code>WEB_URL=http://localhost:5199 node scripts/smoke/phase5.js</code> points the check at another dashboard. Used against a Vite with a wrong <code>API_PROXY_TARGET</code> or <code>MEDIAMTX_PROXY_TARGET</code>, it must fail.</li>
+<li><strong><code>node scripts/smoke/phase5.js</code> ends by pressing Delete all, so it erases every session and frame in the dev database.</strong> The Settings checks are in <code>scripts/smoke/phase5-settings.js</code>.</li>
+</ul>
+<h2 id="decisions"><a class="anchor" href="#decisions" aria-hidden="true">#</a>Decisions</h2>
+<p>Full text in <code>docs/DECISIONS.md</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>In one line</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>D-036</td>
+<td>Publishing needs the password, reading the video does not, so the player sends no credentials.</td>
+</tr>
+<tr>
+<td>D-042</td>
+<td>The sampler&#39;s 2, 4, 8, 10 s wait, and settings that live in memory. The page uses the same wait and the same rule.</td>
+</tr>
+<tr>
+<td>D-043</td>
+<td><code>/ws</code> messages are <code>{ type, at, data }</code>, a snapshot on connect then changes. Missed events are not replayed.</td>
+</tr>
+<tr>
+<td>D-053</td>
+<td>Q&amp;A history and the question box moved to the end of Phase 6, because they need <code>POST /api/ask</code>.</td>
+</tr>
+<tr>
+<td>D-054</td>
+<td>Video and status always on the page, tabs on the right, one address through Vite, every reply checked with the shared schemas.</td>
+</tr>
+<tr>
+<td>D-055</td>
+<td>WHEP signalling through Vite, non-trickle ICE, video follows <code>live</code> and <code>offline</code> only.</td>
+</tr>
+<tr>
+<td>D-056</td>
+<td>Fps is measured, frames stored comes from the database, delay is a median, &quot;—&quot; while the socket is down.</td>
+</tr>
+<tr>
+<td>D-057</td>
+<td>The timeline is always the API&#39;s reply, reloaded on connect, on each stored frame and every 10 s.</td>
+</tr>
+<tr>
+<td>D-058</td>
+<td>Three search modes with the same filters, run only on submit, results are a snapshot. <code>from</code> and <code>to</code> added to text and semantic.</td>
+</tr>
+<tr>
+<td>D-059</td>
+<td><code>ECO_MODE</code> read strictly, retention changeable until the API restarts, delete all with a two-step confirm, also while streaming.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="known-limits"><a class="anchor" href="#known-limits" aria-hidden="true">#</a>Known limits</h2>
+<ul>
+<li>The page is served by Vite&#39;s development server, which is enough for a local demo. A production build would need something else to forward <code>/api</code>, <code>/ws</code> and <code>/live/whep</code>.</li>
+<li>Anyone on the same Wi-Fi can open the dashboard: the API and <code>/ws</code> have no login (D-036, D-043).</li>
+<li>The Assistant history shows the newest 20 questions. A question asked from the phone appears through <code>qa_answered</code>; feedback is saved per question with no undo history.</li>
+<li>The timeline shows the newest 50 frames only. Older ones stay in the database until retention removes them.</li>
+<li>A frame that retention or a delete removed can stay in the list for up to 10 s, and a thumbnail that had not loaded yet shows as broken until the next reload.</li>
+<li>Switching tabs and coming back loads the timeline again and resets its scroll position.</li>
+<li>Measured fps reads high for the first seconds of a stream, because ffmpeg hands over extra frames as it joins (measured with the test stream: 4 frames in the first 1.6 s). The 10 s window clears this by itself.</li>
+<li>During a stall, fps keeps its last value until the next frame or until the state leaves <code>live</code>.</li>
+<li>Frames stored can be up to 10 s behind after the retention timer runs, or after a delete made somewhere other than this page.</li>
+<li>The retention limit and eco mode go back to the <code>.env</code> values when the API restarts (D-059). A limit shortened on the page therefore stops applying after a restart.</li>
+<li>After a delete-all, a second open dashboard keeps its search rows until its next search.</li>
+<li>A delete-all during a stream does not stop the recording: the next stored frame opens a new session (D-041), and the page says so.</li>
+<li>Pipeline delay ends when the frame is saved. It does not include the trip from the camera to the API, or from the API to the screen.</li>
+<li>The AI provider row shows what <code>.env</code> selects. It does not prove that the API key works, and nothing uses the provider until Phase 6.</li>
+<li>The video starts when the sampler reports <code>live</code>, which can be up to about 10 s after the phone starts (retry wait, D-042).</li>
+<li>The video needs <code>LAN_IP</code> in <code>.env</code> to be this Mac&#39;s current address. When it is out of date the signalling works and no video arrives, so the page keeps saying &quot;Trying again&quot; and names <code>LAN_IP</code>.</li>
+<li>Watching from another device on the Wi-Fi has not been tested.</li>
+<li>The session list in the search filter loads only while the socket is connected. If the Search tab is opened with the socket down, the list holds only &quot;All sessions&quot;. A search can still be sent if the API answers.</li>
+<li>Search results are a snapshot (D-058). A frame deleted later stays in the list, and its thumbnail shows as broken if it had not loaded yet, until the next search. New frames appear only on the next search.</li>
+<li>A search returns at most 50 rows. Semantic search usually returns about 40 at most, because the HNSW index looks at about 40 candidates (D-032).</li>
+<li>Those 40 candidates can be picked before the session and time filters apply, so a narrow filter on a semantic search can return fewer matches than really exist.</li>
+<li>Text search needs every word, and accents matter (D-021, D-031): <code>sortie</code> finds SORTIE, but a misread word on the sign will not match.</li>
+</ul>
+<h2 id="likely-instructor-questions"><a class="anchor" href="#likely-instructor-questions" aria-hidden="true">#</a>Likely instructor questions</h2>
+<p>See <code>docs/DEFENSE.md</code> → Dashboard.</p>
+</article>
+<footer>Generated from <code>docs/services/web.md</code> by <code>make site</code>.</footer>
+</main>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+  // Draw the diagrams, in the dark theme when the computer is in dark mode.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+</script>
+</body>
+</html>
