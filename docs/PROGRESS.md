@@ -16,9 +16,11 @@
 | 7     | Mobile voice experience                             | ✅     |
 | 8     | Bonus (proactive warnings, pre-processing showcase) | ✅     |
 | 9     | Evaluation & test results                           | ✅     |
-| 10    | Docs, presentation, demo                            | ⬜     |
+| 10    | Docs, presentation, demo                            | 🟨     |
 
 ## Current focus
+
+Phase 10 (docs, presentation, demo) started 2026-12-01, built first and tested once at the end (D-092). Order: T08 cleanup → T03 DEFENSE → T01 README → T04 team page → T02 offline site (D-093) → T06 demo script → T05 presentation (claude.ai Slides) → `verify_phase_10` → final test (T07 clean-clone rehearsal, `make verify PHASE=10`, 5 planted faults).
 
 Phase 8 (bonus) is complete and tagged `phase-8`: proactive warnings (CLIP zero-shot closed door / stairs / obstacle, 2-of-3 confirmation, 30 s cooldown, hedged EN/FR, phone + dashboard) and the pre-processing showcase (best-of-two OCR, CER 0.121 → 0.102, 0 worse), D-074…D-078. Verified by `make verify PHASE=8` (1002 PASS / 0 FAIL / 0 SKIP), 5 planted faults, and by ear on the iPhone (door warning heard; bed/wall views quiet). The iPhone check found that real phone frames were dropped as "too blurry" (11 of 205 kept); fixed by D-078 (blur alone never drops a frame).
 
