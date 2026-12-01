@@ -71,5 +71,5 @@ Back to the real AI after a mock fallback: `docker compose up -d --no-deps --wai
 
 ## Links
 
-- Slides: (added in P10-T05)
+- Slides (16, claude.ai Slides artifact, private until shared from its Share menu): https://claude.ai/artifact/6jgFueW4eW6Xi1E4M9E3Vb — offline copy: [`docs/presentation/`](presentation/)
 - Offline docs: [`docs/site/index.html`](site/index.html) · Results: [`docs/eval/results.md`](eval/results.md) · Q&A: [`docs/DEFENSE.md`](DEFENSE.md)
