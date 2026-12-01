@@ -53,7 +53,7 @@ How a question is answered: **parse** (time phrase such as "a minute ago", live 
 
 ## Quickstart (one command)
 
-Requirements: **Docker Desktop running**, `make`, and for the checks Node 22 (`nvm use`) and ffmpeg (`brew install ffmpeg`).
+Requirements: **Docker Desktop running** and `make`. For the checks and the demo scripts also Node 22 (`nvm use`), ffmpeg (`brew install ffmpeg`) and, once after cloning, `npm ci` (the scripts import the shared schemas).
 
 ```bash
 git clone https://github.com/Adham-Kiwan/BlindAssistApp.git && cd BlindAssistApp

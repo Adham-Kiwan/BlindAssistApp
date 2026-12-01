@@ -153,7 +153,7 @@
   API -- WebSocket events --&gt; WEB</pre>
 <p>How a question is answered: <strong>parse</strong> (time phrase such as &quot;a minute ago&quot;, live or memory question) → <strong>retrieve</strong> (newest frames, or hybrid search: OCR text + CLIP picture + recency fused by rank; nothing good enough → &quot;I&#39;m not sure&quot; without calling the AI) → <strong>one AI call</strong> → <strong>guardrails</strong> (banned phrases, low confidence, no cited frame → fixed &quot;I&#39;m not sure&quot; sentence) → spoken on the phone.</p>
 <h2 id="quickstart-one-command"><a class="anchor" href="#quickstart-one-command" aria-hidden="true">#</a>Quickstart (one command)</h2>
-<p>Requirements: <strong>Docker Desktop running</strong>, <code>make</code>, and for the checks Node 22 (<code>nvm use</code>) and ffmpeg (<code>brew install ffmpeg</code>).</p>
+<p>Requirements: <strong>Docker Desktop running</strong> and <code>make</code>. For the checks and the demo scripts also Node 22 (<code>nvm use</code>), ffmpeg (<code>brew install ffmpeg</code>) and, once after cloning, <code>npm ci</code> (the scripts import the shared schemas).</p>
 <pre><code class="language-bash">git clone https://github.com/Adham-Kiwan/BlindAssistApp.git &amp;&amp; cd BlindAssistApp
 make up        # creates .env from .env.example, builds and starts postgres, mediamtx, vision, api, web
 </code></pre>

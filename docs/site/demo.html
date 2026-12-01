@@ -66,6 +66,7 @@
 </ol>
 <h2 id="30-minutes-before"><a class="anchor" href="#30-minutes-before" aria-hidden="true">#</a>30 minutes before</h2>
 <pre><code class="language-bash"># Docker Desktop running; Mac and phone on the same Wi-Fi (or the phone&#39;s hotspot)
+npm ci                                # once after cloning: the demo scripts need it
 make up
 scripts/lan-ip.sh                     # put this address in .env as LAN_IP if preflight says it changed
 docker compose up -d mediamtx api     # only after changing .env

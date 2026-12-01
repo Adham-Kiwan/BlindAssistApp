@@ -67,7 +67,8 @@ esac
 stream_state="$(curl -sf --max-time 5 localhost:3000/api/stream | node -pe 'JSON.parse(require("fs").readFileSync(0)).state' 2>/dev/null)"
 [ -n "$stream_state" ] && pass "stream state: $stream_state" || fail "GET /api/stream did not answer"
 
-# 7. Fallback tools.
+# 7. Fallback tools. The slideshow imports the shared schemas, so the root npm packages must be installed.
+[ -d node_modules/@blindassist/shared ] && pass "npm packages installed (needed by the slideshow)" || warn "npm packages missing: the slideshow fallback will not start — run: npm ci"
 command -v ffmpeg >/dev/null 2>&1 && pass "ffmpeg installed (fallback slideshow: node scripts/demo/slideshow.js)" || warn "ffmpeg missing: the slideshow fallback will not work — brew install ffmpeg"
 [ -f docs/site/index.html ] && pass "offline explainers present (docs/site/index.html)" || warn "docs/site/index.html missing — run: make site"
 

@@ -17,6 +17,7 @@ The slides are a claude.ai Slides artifact (link in [Links](#links)). For a room
 
 ```bash
 # Docker Desktop running; Mac and phone on the same Wi-Fi (or the phone's hotspot)
+npm ci                                # once after cloning: the demo scripts need it
 make up
 scripts/lan-ip.sh                     # put this address in .env as LAN_IP if preflight says it changed
 docker compose up -d mediamtx api     # only after changing .env
