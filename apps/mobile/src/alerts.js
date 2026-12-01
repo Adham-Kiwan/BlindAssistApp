@@ -1,5 +1,5 @@
-// Listens for spoken warnings from the Mac (P7-T09, D-066). Phase 8 sends real ones; for now
-// POST /api/alerts/test sends a test alert. A plain WebSocket to /ws, the same socket the dashboard
+// Listens for spoken warnings from the Mac (P7-T09, D-066): the hazard warnings of Phase 8 (D-075),
+// and the test alert that POST /api/alerts/test sends. A plain WebSocket to /ws, the same socket the dashboard
 // uses: every other message type (stream_status, frame_stored, qa_answered) is ignored here.
 // No React Native import, so the Phase 7 smoke check runs this file in Node (it has WebSocket too).
 import { z } from 'zod';
