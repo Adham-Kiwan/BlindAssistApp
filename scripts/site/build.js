@@ -177,4 +177,28 @@ function build() {
   }
 }
 
+/**
+ * Every local link and image in the pages must point at a file that exists, and a `page.html#id`
+ * link at a heading that exists on that page. A doc that links to a renamed file or section
+ * therefore stops `make site` (and `make verify PHASE=10`) instead of shipping a dead link.
+ */
+function checkLinks() {
+  const dir = path.join(ROOT, OUT_DIR);
+  const broken = [];
+  for (const p of PAGES) {
+    const html = readFileSync(path.join(dir, p.out), 'utf8');
+    for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (/^[a-z]+:/i.test(url)) continue; // web links are references, not checked offline
+      const [file, anchor] = url.split('#');
+      const target = path.join(dir, decodeURI(file || p.out));
+      if (!existsSync(target)) broken.push(`${p.out} → ${url} (no such file)`);
+      else if (anchor && target.endsWith('.html') && !readFileSync(target, 'utf8').includes(`id="${anchor}"`))
+        broken.push(`${p.out} → ${url} (no such section)`);
+    }
+  }
+  if (broken.length) throw new Error(`Broken links in the site:\n  ${broken.join('\n  ')}`);
+  console.log('All local links and images in docs/site point at something that exists.');
+}
+
 build();
+checkLinks();

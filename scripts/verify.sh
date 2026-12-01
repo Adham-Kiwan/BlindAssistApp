@@ -588,6 +588,62 @@ verify_phase_9() {
   fi
 }
 
+verify_phase_10() {
+  verify_phase_9
+  echo "== Phase 10: Docs, presentation, demo =="
+  # P10-T01..T08 files (D-092, D-093).
+  for f in README.md docs/TEAM.md docs/DEMO.md docs/services/site.md docs/presentation/README.md \
+    scripts/site/build.js scripts/demo/preflight.sh scripts/demo/slideshow.js \
+    docs/site/index.html docs/site/style.css docs/site/vendor/mermaid.min.js; do check_file "$f"; done
+  bash -n scripts/demo/preflight.sh && pass "preflight.sh parses (bash -n)" || fail "preflight.sh has a syntax error"
+
+  # Every service doc has a page in the site.
+  for md in docs/services/*.md; do
+    [ "$(basename "$md")" = "_TEMPLATE.md" ] && continue
+    page="docs/site/$(basename "$md" .md).html"
+    grep -qF -- "src: '$md'" scripts/site/build.js && [ -f "$page" ] && pass "$md has a site page ($page)" || fail "$md has no site page — add it to PAGES in scripts/site/build.js, then: make site"
+  done
+
+  # The site is generated from the Markdown: rebuilding must change nothing (and finds no broken link).
+  if make --no-print-directory site >/dev/null; then
+    pass "make site (no broken local links)"
+    if [ -z "$(git status --porcelain -- docs/site)" ]; then
+      pass "docs/site is up to date with the Markdown docs"
+    else
+      fail "docs/site was out of date: make site just rebuilt it — review (git diff docs/site) and commit"
+    fi
+  else
+    fail "make site failed — see the error above"
+  fi
+  # Offline: no page loads a script or stylesheet from the internet.
+  if grep -lE '<script[^>]*src="https?:|<link[^>]*href="https?:' docs/site/*.html >/dev/null 2>&1; then
+    fail "a page in docs/site loads something from the internet: $(grep -lE '<script[^>]*src="https?:|<link[^>]*href="https?:' docs/site/*.html | tr '\n' ' ')"
+  else
+    pass "docs/site works offline (no remote script or stylesheet)"
+  fi
+
+  for pair in 'README.md|## Quickstart' 'README.md|## Architecture' 'README.md|## Troubleshooting' 'README.md|## Demo' \
+    'README.md|make up' 'docs/DEMO.md|## The script' 'docs/DEMO.md|## Fallback plan' 'docs/DEMO.md|claude.ai/artifact/' \
+    'docs/TEAM.md|Adham Kiwan' 'docs/DEFENSE.md|## Explain this file' 'docs/DEFENSE.md|- Vision (details' \
+    'docs/DEFENSE.md|- Database & search (details' 'docs/DEFENSE.md|- Streaming (details' 'docs/DEFENSE.md|- Mobile (details' \
+    'docs/DEFENSE.md|- Dashboard (details' 'docs/DEFENSE.md|- Assistant (details' 'docs/DEFENSE.md|- Evaluation (details' \
+    'docs/DECISIONS.md|| D-092 |' 'docs/DECISIONS.md|| D-093 |' 'Makefile|scripts/site/build.js'; do
+    file="${pair%%|*}"; needle="${pair#*|}"
+    grep -qF -- "$needle" "$file" && pass "$file mentions '$needle'" || fail "$file is missing '$needle'"
+  done
+
+  # The demo preflight on the running stack (the phone part is checked by Phase 4's ios-check.sh).
+  if docker info >/dev/null 2>&1 && [ -n "$(docker compose ps -q api 2>/dev/null)" ]; then
+    if scripts/demo/preflight.sh --no-phone; then
+      pass "demo preflight (scripts/demo/preflight.sh --no-phone)"
+    else
+      fail "demo preflight — see the FAIL lines above"
+    fi
+  else
+    skip "containers not running (run: make up) — demo preflight not executed"
+  fi
+}
+
 case "$PHASE" in
   0) verify_phase_0 ;;
   1) verify_phase_1 ;;
@@ -599,6 +655,7 @@ case "$PHASE" in
   7) verify_phase_7 ;;
   8) verify_phase_8 ;;
   9) verify_phase_9 ;;
+  10) verify_phase_10 ;;
   *) echo "No verify script for phase $PHASE yet. Add verify_phase_$PHASE to scripts/verify.sh."; exit 2 ;;
 esac
 

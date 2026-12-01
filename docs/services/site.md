@@ -51,6 +51,7 @@ sequenceDiagram
 - **Link rewriting.** A link in a Markdown file is relative to that file (`../eval/results.md` from `docs/services/`). The script joins it with the source file's folder to get a repo path (`docs/eval/results.md`). If that path is one of the pages, the link becomes the page (`results.html`); otherwise it becomes a path from `docs/site/` to the real file (`../eval/img/ocr.svg`). So images and source files are linked where they are, not copied.
 - **Heading ids.** GitHub's rule: lower case, drop punctuation, spaces become `-`; a repeated heading gets `-1`, `-2`. Links such as `streaming.md#the-frame-sampler` in the docs therefore land on the right section of the page.
 - **Up-to-date check.** The output depends only on the Markdown (no date, no random value). `make verify PHASE=10` runs `make site` and then `git diff --exit-code docs/site`: any difference means a doc was edited without rebuilding the site.
+- **Link check.** After writing the pages, `build.js` reads every local `href`/`src` back and stops with a list if a file is missing or a `page.html#section` has no such heading. A doc that links to a renamed file or section cannot produce a site with a dead link.
 - **Offline check.** `make verify PHASE=10` fails if any page has a `<script src>` or `<link href>` that starts with `http`. Web links inside the text are allowed (they are references, not needed to show the page).
 
 ## Inputs, outputs, config
