@@ -336,3 +336,4 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Checked: `node scripts/smoke/phase2.js ingest` PASS (bus.jpg: 3 heads, mean grey change 37.7 ≥ 15, rest 0.5 ≤ 2; frames without people unchanged); planted "no blur" and "whole picture blurred" each FAIL; saved bus.jpg looked at by eye (3 heads blurred; a 4th person at the edge, not detected by YOLO, not blurred). `npm run lint` clean.
 - Full `make verify PHASE=10` started on commit e45f4f9 and **stopped at the user's request** during Phase 2 (0 FAIL so far); the user tests in the app. PP-T01 stays 🟨.
 - Environment left: API recreated from `.env` (Claude Haiku 5.5), leftover smoke session deleted, containers running.
+- (continued) The user tested the head blur in the app: works. A question about the phone not listening turned out fine (no server fault found). Pushed `feature/face-blur` and opened a PR to `main`; PP-T01 stays 🟨 until `make verify PHASE=10` passes.
