@@ -28,6 +28,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 
 ## Next up (in order)
 
+0. **PP-T01 (user):** test the head blur in the app (point the phone at a consenting person, check the dashboard thumbnail and image). Then run `VLM_PROVIDER=mock make verify PHASE=10` on a committed tree (its site check needs `docs/site` committed) and tick PP-T01.
 1. **Before the demo (user):** French session and VoiceOver pass on the iPhone (D-072, D-073); download the slides as PDF into `docs/presentation/`; run `scripts/demo/preflight.sh` and follow `docs/DEMO.md`.
 2. Optional, later (user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Nothing else is planned: the project is feature-complete.
@@ -218,7 +219,7 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 
 ## After the phases — changes asked for later (PP = post-project)
 
-- [ ] PP-T01 Blur the head area of every detected person before a frame is saved (D-094) — `apps/api/src/storage/blurHeads.js`, called by `ingestFrame()`; docs in `database.md`, DEFENSE, README, consent — verify: `scripts/smoke/phase2.js ingest` (bus.jpg head squares change ≥ 15, rest ≤ 2; frames without people saved unchanged) + `VLM_PROVIDER=mock make verify PHASE=10`
+- [ ] 🟨 PP-T01 (built and committed; the phase-2 ingest check passed on its own with 2 planted faults caught; the full `make verify PHASE=10` was stopped at the user's request, who tests in the app) Blur the head area of every detected person before a frame is saved (D-094) — `apps/api/src/storage/blurHeads.js`, called by `ingestFrame()`; docs in `database.md`, DEFENSE, README, consent — verify: `scripts/smoke/phase2.js ingest` (bus.jpg head squares change ≥ 15, rest ≤ 2; frames without people saved unchanged) + `VLM_PROVIDER=mock make verify PHASE=10`
 
 ## Phase 10 — Docs, presentation, demo
 
