@@ -99,7 +99,7 @@ verify_phase_2() {
   for f in apps/api/migrations/001_sessions.sql apps/api/migrations/002_frames.sql \
     apps/api/migrations/003_qa_log.sql apps/api/migrations/004_alerts.sql \
     apps/api/src/db/migrate.js apps/api/src/storage/frameFiles.js \
-    apps/api/src/storage/thumbnail.js apps/api/scripts/check-storage.js apps/api/src/ingest/ingestFrame.js \
+    apps/api/src/storage/thumbnail.js apps/api/src/storage/blurHeads.js apps/api/scripts/check-storage.js apps/api/src/ingest/ingestFrame.js \
     apps/api/src/retention/retention.js apps/api/src/routes/retention.js apps/api/src/routes/data.js \
     scripts/smoke/phase2.js scripts/smoke/phase2-expected.json docs/services/database.md; do check_file "$f"; done
 

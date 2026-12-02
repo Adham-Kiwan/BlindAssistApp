@@ -216,6 +216,10 @@ See `docs/SESSION_LOG.md` (newest entry at the bottom).
 - [x] P9-T10 Report + `make eval` — `scripts/eval/run.js` (OCR → one replay → search → answers with `ASK=1` → safety → report; `MOCK=1` into a temp folder), `report.js` (refuses stale grades), `charts.js` (hand-written SVG), Makefile `eval`, `verify_phase_9`, `docs/services/evaluation.md`, DEFENSE Q&A; `docs/eval/results.md` + `results.json` + `img/*.svg` — verified by: two real `make eval` runs give identical numbers; stale grades, broken label, ASK+MOCK each refused; `VLM_PROVIDER=mock make verify PHASE=9` **1041 PASS / 0 FAIL / 0 SKIP** (mock run wrote to a temp folder, committed results untouched). Final test after P9-T11 (D-079)
 - [x] P9-T11 Fixes from the real footage (user approved all six) — (1) OCR gate looks inside signs + confidence 70 (D-086): CER 0.643 → 0.488, words read 37 → 55 %; (2) assistant picture cutoff 0.27 (D-088): never-filmed questions abstained by the code 0/6 → 6/6, memory hit@3 70 → 65 %; (3) accent-insensitive text search, migration 007 (D-087); (4)+(6) prompt: French « certain », no advice after the hedge (D-089): French filter replacements 5 → 0; (5) hazards measured with `evalhazards.py`, thresholds kept (D-090: wardrobe doors score like doors; the balcony door was silenced by cooldown). Post-fix answers run `runs/answers-2026-11-30T23-17.json`, safety 24/24; `results-before-fixes.json` kept for the before/after table — user regraded the post-fix run (34 correct, 2 partial, 3 wrong, 1 honest-unsure); final report with before/after
 
+## After the phases — changes asked for later (PP = post-project)
+
+- [ ] PP-T01 Blur the head area of every detected person before a frame is saved (D-094) — `apps/api/src/storage/blurHeads.js`, called by `ingestFrame()`; docs in `database.md`, DEFENSE, README, consent — verify: `scripts/smoke/phase2.js ingest` (bus.jpg head squares change ≥ 15, rest ≤ 2; frames without people saved unchanged) + `VLM_PROVIDER=mock make verify PHASE=10`
+
 ## Phase 10 — Docs, presentation, demo
 
 - [x] P10-T01 README final — verified by the P10 final test (README needles; clean clone followed it; `npm ci` line added after the rehearsal)

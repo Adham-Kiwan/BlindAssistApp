@@ -62,8 +62,9 @@ async function writeAtomic(relativePath, data) {
 /**
  * Save a frame and its thumbnail.
  * @param {number} sessionId
- * @param {string} sha256 hex hash of `image` (also the file name, so the same bytes = the same file)
- * @param {Buffer} image JPEG or PNG bytes
+ * @param {string} sha256 hex hash of the UPLOADED bytes (also the file name, so the same upload =
+ *   the same file). With people in it, `image` is the blurred version (D-094), so its own hash differs.
+ * @param {Buffer} image JPEG or PNG bytes to save
  * @returns {Promise<StoredFiles>}
  */
 export async function writeFrame(sessionId, sha256, image) {

@@ -345,6 +345,7 @@
 <li><strong>Q&amp;A text outlives frame retention.</strong> <code>qa_log</code> rows stay when retention deletes their frames (<code>evidence_frame_ids</code> has no foreign key on purpose, D-034), so the history can show a question whose pictures are gone. &quot;Delete all&quot; removes them.</li>
 <li><strong>Free AI tiers may use what they receive</strong> to improve the provider&#39;s products (Gemini free tier). Only frames that match the question are sent, never the whole stream, and testers must agree beforehand. With <code>VLM_PROVIDER=mock</code> nothing leaves the Mac.</li>
 <li><strong>No face recognition.</strong> The prompt forbids identifying people; the object detector only says &quot;person&quot;.</li>
+<li><strong>Only blurred heads reach the AI.</strong> Frames are saved with the head area of every detected person blurred (D-094, <code>docs/services/database.md</code>), and the assistant sends the saved files, so the provider never receives a recognisable bystander (unless YOLO missed them).</li>
 </ul>
 <h2 id="how-to-run-and-check-it"><a class="anchor" href="#how-to-run-and-check-it" aria-hidden="true">#</a>How to run and check it</h2>
 <pre><code class="language-sh"># typed question (mock provider by default)

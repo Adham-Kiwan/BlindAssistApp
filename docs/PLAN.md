@@ -152,7 +152,7 @@ Accept: fresh clone → `make up` → demo script runs without edits.
 - **Mac heat/RAM (M3, 16 GB)**: gating, 1 fps, container caps, eco mode, no local LLM/Whisper by default.
 - **Hallucination / unsafe wording**: abstention thresholds + prompt + banned-phrase filter + adversarial tests.
 - **Python image size / first build time**: CPU-only torch, models cached in a Docker volume.
-- **Privacy**: no face recognition, no audio stored, retention job, delete-all button, consent for testers.
+- **Privacy**: no face recognition, heads of detected people blurred before saving (D-094), no audio stored, retention job, delete-all button, consent for testers.
 
 ## Verification (end to end)
 
