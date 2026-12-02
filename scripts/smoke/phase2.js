@@ -4,6 +4,7 @@
 // Uploads the vision fixtures through the API and compares every answer with phase2-expected.json.
 // Exit code 1 = at least one check failed. It cleans up the sessions it creates.
 import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
 import {
   ingestResultSchema,
   frameSchema,
@@ -21,6 +22,10 @@ const FIXTURES = new URL('../../services/vision/fixtures/', import.meta.url);
 const expected = JSON.parse(
   await readFile(new URL('./phase2-expected.json', import.meta.url), 'utf8'),
 );
+
+// D-094 thresholds, mean grey difference 0-255 between upload and saved image (measured on bus.jpg).
+const HEAD_MIN_CHANGE = 15; // bus.jpg: 37.7 (3 people)
+const OUTSIDE_MAX_CHANGE = 2; // bus.jpg: 0.5 (JPEG re-encoding only)
 
 let failed = false;
 function check(ok, message) {
@@ -64,6 +69,60 @@ async function upload(sessionId, file, capturedAt, type = 'image/jpeg') {
   form.append('session_id', String(sessionId));
   form.append('captured_at', capturedAt.toISOString());
   return api('POST', '/api/frames', form);
+}
+
+/** Mean of a list of numbers (0 for an empty list). */
+const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
+
+/**
+ * D-094 privacy check. Frame with people: the top of each person box (a square as tall as the box
+ * is wide) must differ a lot from the upload, and the picture outside every person box must stay
+ * almost the same (only JPEG re-encoding). Frame without people: saved byte for byte.
+ * Written separately from apps/api/src/storage/blurHeads.js on purpose (a check must not share
+ * code with what it checks, D-091).
+ */
+async function checkHeadsBlurred(name, file, frame, served) {
+  const uploaded = await readFile(new URL(file, FIXTURES));
+  const people = frame.objects.filter((o) => o.label === 'person');
+  if (people.length === 0) {
+    check(served.equals(uploaded), `${name} has no person → saved unchanged`);
+    return;
+  }
+  const grey = (bytes) =>
+    sharp(bytes).rotate().greyscale().raw().toBuffer({ resolveWithObject: true });
+  const [before, after] = await Promise.all([grey(uploaded), grey(served)]);
+  const { width, height } = before.info;
+  if (after.info.width !== width || after.info.height !== height) {
+    check(false, `${name} saved image has the upload's size`);
+    return;
+  }
+  const boxes = people.map(({ bbox: [x1, y1, x2, y2] }) => ({
+    x1: x1 * width,
+    y1: y1 * height,
+    x2: x2 * width,
+    y2: y2 * height,
+    headBottom: y1 * height + (x2 - x1) * width, // square: as tall as the box is wide
+  }));
+  const head = [];
+  const outside = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const inBoxes = boxes.filter((b) => x >= b.x1 && x < b.x2 && y >= b.y1 && y < b.y2);
+      const difference = Math.abs(before.data[y * width + x] - after.data[y * width + x]);
+      if (inBoxes.some((b) => y < b.headBottom)) head.push(difference);
+      else if (inBoxes.length === 0) outside.push(difference);
+    }
+  }
+  const headChange = mean(head);
+  const outsideChange = mean(outside);
+  check(
+    headChange >= HEAD_MIN_CHANGE,
+    `${name}: ${people.length} head area(s) blurred (mean grey change ${headChange.toFixed(1)} ≥ ${HEAD_MIN_CHANGE})`,
+  );
+  check(
+    outsideChange <= OUTSIDE_MAX_CHANGE,
+    `${name}: rest of the picture kept (mean grey change ${outsideChange.toFixed(1)} ≤ ${OUTSIDE_MAX_CHANGE})`,
+  );
 }
 
 async function sectionIngest(baseTime) {
@@ -117,6 +176,7 @@ async function sectionIngest(baseTime) {
       );
       const image = await api('GET', frame.image_url);
       check(image.ok, `${name} original image served (HTTP ${image.status})`);
+      await checkHeadsBlurred(name, step.file, frame, Buffer.from(await image.arrayBuffer()));
     }
   }
 

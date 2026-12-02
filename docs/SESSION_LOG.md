@@ -328,3 +328,12 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Clean-clone rehearsal (P10-T07): fresh clone in a scratch folder, `make up` healthy in 24 s (warm caches; `name: blindassist` reuses the model volume, so this proves the repo is complete, not a cold download), preflight caught the empty `LAN_IP` with the exact fix, slideshow + demo questions on the mock, closed-door warning heard in the API, Delete all, `make down`. Found: the slideshow needs `npm ci` (added to README, DEMO, preflight WARN); « écrit **sur** la porte » tripped the mock's deliberate "safe" trap (DEMO step 8 now « À quelle heure était la réunion ? »).
 - Tagged `phase-10`, pushed. Environment left: `.env` on `VLM_PROVIDER=claude`, API back on Claude, containers running; iPhone profile valid until 2026-12-07 21:00 UTC.
 - Needs the user: French + VoiceOver pass on the phone, slides PDF into `docs/presentation/`, share the slides link if needed.
+
+## 2026-12-02 — Session 32: head blur for detected people (PP-T01, D-094)
+
+- The user asked whether people's images are saved: yes, whole frames, for up to ~61 min, and matching frames go to the AI provider. They chose to blur the top of each YOLO "person" box (option 2) over blurring the whole box or adding a face detector.
+- Built `apps/api/src/storage/blurHeads.js` (a square at the top of the box, as tall as the box is wide; EXIF upright first; no person → same bytes), called by `ingestFrame()` before `writeFrame()`. Docs: D-094, database.md (diagram, walkthrough, algorithm, limit), DEFENSE (3 answers + "Explain this file"), assistant.md, README, PLAN, CLAUDE.md, consent EN/FR; site rebuilt.
+- Checked: `node scripts/smoke/phase2.js ingest` PASS (bus.jpg: 3 heads, mean grey change 37.7 ≥ 15, rest 0.5 ≤ 2; frames without people unchanged); planted "no blur" and "whole picture blurred" each FAIL; saved bus.jpg looked at by eye (3 heads blurred; a 4th person at the edge, not detected by YOLO, not blurred). `npm run lint` clean.
+- Full `make verify PHASE=10` started on commit e45f4f9 and **stopped at the user's request** during Phase 2 (0 FAIL so far); the user tests in the app. PP-T01 stays 🟨.
+- Environment left: API recreated from `.env` (Claude Haiku 5.5), leftover smoke session deleted, containers running.
+- (continued) The user tested the head blur in the app: works. A question about the phone not listening turned out fine (no server fault found). Pushed `feature/face-blur` and opened a PR to `main`; PP-T01 stays 🟨 until `make verify PHASE=10` passes.

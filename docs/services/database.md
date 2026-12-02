@@ -134,6 +134,7 @@ sequenceDiagram
     alt keep = false
       API-->>C: 200 {status: dropped, drop_reason}  (nothing stored)
     else keep = true
+      API->>API: blur the head area of each "person" box (D-094)
       API->>FS: write image + thumbnail (tmp + rename)
       API->>PG: INSERT ... ON CONFLICT (content_sha256) DO NOTHING
       API-->>C: 201 {status: stored, frame_id, timings_ms}
@@ -158,6 +159,7 @@ sequenceDiagram
 | `apps/api/src/index.js`                            | Starts the API                                              | Runs migrations **before** listening, so requests always see the schema.                                                                                |
 | `apps/api/src/storage/thumbnail.js`                | Image size/format + 320 px JPEG thumbnail (`sharp`)         | Reads only the header for the size; thumbnails keep the aspect ratio.                                                                                   |
 | `apps/api/src/storage/frameFiles.js`               | Write / read / delete frame files                           | Paths come only from the session id + sha256; tmp file + rename = atomic.                                                                               |
+| `apps/api/src/storage/blurHeads.js`                | Blurs the head area of every detected person (D-094)        | A square at the top of each YOLO "person" box, as tall as the box is wide; no person → the same bytes are saved.                                        |
 | `apps/api/scripts/check-storage.js`                | Storage smoke check (runs in the api container)             | Write → read back → thumbnail size → path escape refused → delete.                                                                                      |
 | `packages/shared/src/vision.js`                    | Zod copy of the vision `/analyze` and `/embed-text` replies | A shape change on the Python side fails loudly at the API boundary.                                                                                     |
 | `packages/shared/src/frames.js`                    | Zod: upload fields, ingest result, public frame             | Ingest result = one of `stored` / `already_stored` / `dropped`.                                                                                         |
@@ -217,6 +219,16 @@ Four ways to find a frame again. Each one uses its own index on the same `frames
 - **Why the sha256 as file name:** the same bytes always get the same name, so a repeated upload can never create a second copy, and the name contains only `0-9a-f` (no user text in paths). `frameFiles.js` also checks every resolved path stays inside `FRAMES_DIR`, so `../../etc/passwd` is refused.
 - **Atomic write:** the file is written to `name.tmp-xxxx` and then renamed. Inside one folder a rename is atomic: anyone reading sees no file or the full file, never half an image, even if the API crashes mid-write.
 - **Thumbnail:** `sharp` (libvips) shrinks to 320 px wide, JPEG quality 70 (~10 KB instead of ~50 KB). It is made once at ingest, not on every dashboard request.
+
+### Blurring people's heads before saving (D-094)
+
+- **Problem:** the camera films bystanders. Their faces should not be kept on disk, shown on the dashboard or sent to the AI provider in a recognisable form.
+- **How:** vision already returns a box for every object, as fractions of the image, and some boxes are labelled `person`. Before `writeFrame()`, `blurHeads.js` takes, for each person box, a **square at the top of the box, as tall as the box is wide** (never taller than the box), cuts it out, applies a Gaussian blur (sigma = side ÷ 6, at least 3) and pastes it back. The image is first turned upright from its EXIF orientation, because OpenCV does the same when it reads the image for YOLO, so the boxes line up with the pixels.
+- **Why a square as wide as the box:** a standing person's box is about 2.5× taller than wide, so the square covers the head and shoulders. For a close-up the box is nearly square and all of it is blurred. A fixed "top quarter" would cover only the forehead of a close-up face.
+- **What does not change:** OCR, YOLO, CLIP, the hazard scores and the pHash all run on the original image in memory before this step. The sha256 is still the hash of the **uploaded** bytes, so a re-sent upload is still `already_stored`. A frame without a person is saved byte for byte as before.
+- **What changes:** the saved image and its thumbnail are the blurred version (JPEG quality 90, or PNG for PNG uploads), so the dashboard and the AI answer only ever see blurred heads.
+- **No face model:** nothing looks for faces or tells people apart. The area is guessed from the box YOLO already gives.
+- **Checked by** `scripts/smoke/phase2.js ingest`: on `bus.jpg` (3 people found) the head squares change by a mean of 37.7 grey levels (threshold ≥ 15) and the rest of the picture by 0.5 (threshold ≤ 2, JPEG re-encoding only); the other fixtures, without people, are saved unchanged. Planted faults "no blur" and "whole picture blurred" each fail the check.
 
 ### Idempotent ingest and per-session dedupe (P2-T03, D-026)
 
@@ -418,6 +430,7 @@ Collected from the sections above, with what deals with each one:
 - **HNSW returns about 40 candidates per query** (`hnsw.ef_search` = 40). Enough for "the best few"; raise `ef_search` if a page of 100 is ever needed.
 - **Two uploads to the same session at the same moment** cannot see each other's hash, so both could be kept. The Phase 3 sampler sends one frame at a time.
 - **No paging.** `limit` is at most 100. A long timeline would page by time ("frames before X", keyset), not with `OFFSET`.
+- **A person YOLO misses is not blurred** (D-094): below 0.35 confidence, a person seen only from behind at the edge, or very small. The head area is a guess from the box, so a person bending or lying down may be blurred in the wrong place. Retention (60 min) still bounds how long any picture is kept.
 - **One Postgres, one disk.** Fine for one user and an hour of frames (~3,600 rows at 1 fps at most, far fewer after dedupe). Many users would need more storage and possibly IVFFlat or partitioning; not needed here.
 
 ## Inputs, outputs, config

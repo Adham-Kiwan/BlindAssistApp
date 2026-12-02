@@ -3,6 +3,7 @@ import { ingestResultSchema } from '@blindassist/shared';
 import { noteKeptFrame, noteRepeatedFrame } from '../alerts/hazardAlerts.js';
 import { findIdBySha, insertFrame, recentHashes } from '../db/framesRepo.js';
 import { events } from '../events/bus.js';
+import { blurHeads } from '../storage/blurHeads.js';
 import { deleteFiles, writeFrame } from '../storage/frameFiles.js';
 import { analyzeFrame } from '../vision/visionClient.js';
 
@@ -60,8 +61,10 @@ export async function ingestFrame({
     });
   }
 
-  // 4. Files first, then the row: a row must never point at a file that does not exist.
-  const files = await writeFrame(sessionId, sha256, image);
+  // 4. Privacy (D-094): blur the head of every detected person; only that version is saved.
+  //    Files first, then the row: a row must never point at a file that does not exist.
+  const toSave = await blurHeads(image, analysis.objects);
+  const files = await writeFrame(sessionId, sha256, toSave);
   let frameId;
   try {
     frameId = await insertFrame({

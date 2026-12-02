@@ -24,7 +24,7 @@ Read this to every tester (or let them read it) **before** the camera starts. As
 
 **Who sees the pictures.** To answer a question, the app sends up to three recent pictures and the question text to **Anthropic's Claude service** (a paid account). Anthropic does not use data sent through its paid service to train its models; it may keep it for a limited time for safety checks. Please avoid pointing the camera at other people's faces, screens with private information, or documents.
 
-**No face recognition.** The app can notice that "a person" is in the picture. It never tries to find out who the person is.
+**No face recognition.** The app can notice that "a person" is in the picture. It never tries to find out who the person is, and it blurs the head of every person it notices before the picture is stored.
 
 **You can stop at any time**, without giving a reason. Say "stop" and the developer ends the session. If you ask, everything from your session (pictures, questions, answers, form) is deleted at once.
 
@@ -52,7 +52,7 @@ Read this to every tester (or let them read it) **before** the camera starts. As
 
 **Qui voit les images ?** Pour répondre, l'application envoie jusqu'à trois images récentes et le texte de la question au **service Claude d'Anthropic** (compte payant). Anthropic n'utilise pas les données envoyées par son service payant pour entraîner ses modèles ; il peut les garder un temps limité pour des contrôles de sécurité. Évitez de filmer le visage d'autres personnes, des écrans avec des informations privées ou des documents.
 
-**Pas de reconnaissance faciale.** L'application peut remarquer qu'« une personne » est sur l'image. Elle n'essaie jamais de savoir qui elle est.
+**Pas de reconnaissance faciale.** L'application peut remarquer qu'« une personne » est sur l'image. Elle n'essaie jamais de savoir qui elle est, et elle floute la tête de chaque personne remarquée avant d'enregistrer l'image.
 
 **Vous pouvez arrêter à tout moment**, sans donner de raison. Dites « stop » et le développeur termine la séance. Sur simple demande, tout ce qui vient de votre séance (images, questions, réponses, questionnaire) est effacé immédiatement.
 

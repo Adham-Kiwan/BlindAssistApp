@@ -4,7 +4,7 @@ An AI voice assistant "with eyes" for blind and visually impaired people. The ph
 
 University project, _Multimedia Database and Image Processing_, Fall 2026/27. Solo developer: see [`docs/TEAM.md`](docs/TEAM.md).
 
-> **The assistant is a helper, not a replacement for a white cane or guide dog.** It never says something is "safe" (enforced in code, in English and French), says "I'm not sure" when the evidence is weak, has no face recognition, stores no audio and deletes old frames.
+> **The assistant is a helper, not a replacement for a white cane or guide dog.** It never says something is "safe" (enforced in code, in English and French), says "I'm not sure" when the evidence is weak, has no face recognition, blurs the heads of detected people before saving a frame, stores no audio and deletes old frames.
 
 ## What is in the box
 

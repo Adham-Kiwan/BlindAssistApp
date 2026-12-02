@@ -14,7 +14,7 @@ University project: an AI voice assistant "with eyes" for blind users (phone cam
 ## Non-negotiable product rules (from the brief)
 
 - The assistant **never says something is "safe"** (any language) and says "I'm not sure" when evidence is weak. Enforced in code (guardrails), not only in the prompt.
-- **No face recognition**, ever. Detecting a "person" object class is fine.
+- **No face recognition**, ever. Detecting a "person" object class is fine. The head area of every detected person is blurred before a frame is saved (D-094, `apps/api/src/storage/blurHeads.js`); keep it.
 - Keep only what is needed; old frames are deleted by the retention job. Do not store audio. Test only with people who agree.
 - Languages: **English and French only.**
 

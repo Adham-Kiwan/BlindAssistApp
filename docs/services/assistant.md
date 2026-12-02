@@ -159,6 +159,7 @@ flowchart TD
 - **Q&A text outlives frame retention.** `qa_log` rows stay when retention deletes their frames (`evidence_frame_ids` has no foreign key on purpose, D-034), so the history can show a question whose pictures are gone. "Delete all" removes them.
 - **Free AI tiers may use what they receive** to improve the provider's products (Gemini free tier). Only frames that match the question are sent, never the whole stream, and testers must agree beforehand. With `VLM_PROVIDER=mock` nothing leaves the Mac.
 - **No face recognition.** The prompt forbids identifying people; the object detector only says "person".
+- **Only blurred heads reach the AI.** Frames are saved with the head area of every detected person blurred (D-094, `docs/services/database.md`), and the assistant sends the saved files, so the provider never receives a recognisable bystander (unless YOLO missed them).
 
 ## How to run and check it
 

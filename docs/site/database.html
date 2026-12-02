@@ -241,6 +241,7 @@
     alt keep = false
       API--&gt;&gt;C: 200 {status: dropped, drop_reason}  (nothing stored)
     else keep = true
+      API-&gt;&gt;API: blur the head area of each &quot;person&quot; box (D-094)
       API-&gt;&gt;FS: write image + thumbnail (tmp + rename)
       API-&gt;&gt;PG: INSERT ... ON CONFLICT (content_sha256) DO NOTHING
       API--&gt;&gt;C: 201 {status: stored, frame_id, timings_ms}
@@ -319,6 +320,11 @@
 <td><code>apps/api/src/storage/frameFiles.js</code></td>
 <td>Write / read / delete frame files</td>
 <td>Paths come only from the session id + sha256; tmp file + rename = atomic.</td>
+</tr>
+<tr>
+<td><code>apps/api/src/storage/blurHeads.js</code></td>
+<td>Blurs the head area of every detected person (D-094)</td>
+<td>A square at the top of each YOLO &quot;person&quot; box, as tall as the box is wide; no person → the same bytes are saved.</td>
 </tr>
 <tr>
 <td><code>apps/api/scripts/check-storage.js</code></td>
@@ -498,6 +504,16 @@
 <li><strong>Why the sha256 as file name:</strong> the same bytes always get the same name, so a repeated upload can never create a second copy, and the name contains only <code>0-9a-f</code> (no user text in paths). <code>frameFiles.js</code> also checks every resolved path stays inside <code>FRAMES_DIR</code>, so <code>../../etc/passwd</code> is refused.</li>
 <li><strong>Atomic write:</strong> the file is written to <code>name.tmp-xxxx</code> and then renamed. Inside one folder a rename is atomic: anyone reading sees no file or the full file, never half an image, even if the API crashes mid-write.</li>
 <li><strong>Thumbnail:</strong> <code>sharp</code> (libvips) shrinks to 320 px wide, JPEG quality 70 (~10 KB instead of ~50 KB). It is made once at ingest, not on every dashboard request.</li>
+</ul>
+<h3 id="blurring-peoples-heads-before-saving-d-094"><a class="anchor" href="#blurring-peoples-heads-before-saving-d-094" aria-hidden="true">#</a>Blurring people&#39;s heads before saving (D-094)</h3>
+<ul>
+<li><strong>Problem:</strong> the camera films bystanders. Their faces should not be kept on disk, shown on the dashboard or sent to the AI provider in a recognisable form.</li>
+<li><strong>How:</strong> vision already returns a box for every object, as fractions of the image, and some boxes are labelled <code>person</code>. Before <code>writeFrame()</code>, <code>blurHeads.js</code> takes, for each person box, a <strong>square at the top of the box, as tall as the box is wide</strong> (never taller than the box), cuts it out, applies a Gaussian blur (sigma = side ÷ 6, at least 3) and pastes it back. The image is first turned upright from its EXIF orientation, because OpenCV does the same when it reads the image for YOLO, so the boxes line up with the pixels.</li>
+<li><strong>Why a square as wide as the box:</strong> a standing person&#39;s box is about 2.5× taller than wide, so the square covers the head and shoulders. For a close-up the box is nearly square and all of it is blurred. A fixed &quot;top quarter&quot; would cover only the forehead of a close-up face.</li>
+<li><strong>What does not change:</strong> OCR, YOLO, CLIP, the hazard scores and the pHash all run on the original image in memory before this step. The sha256 is still the hash of the <strong>uploaded</strong> bytes, so a re-sent upload is still <code>already_stored</code>. A frame without a person is saved byte for byte as before.</li>
+<li><strong>What changes:</strong> the saved image and its thumbnail are the blurred version (JPEG quality 90, or PNG for PNG uploads), so the dashboard and the AI answer only ever see blurred heads.</li>
+<li><strong>No face model:</strong> nothing looks for faces or tells people apart. The area is guessed from the box YOLO already gives.</li>
+<li><strong>Checked by</strong> <code>scripts/smoke/phase2.js ingest</code>: on <code>bus.jpg</code> (3 people found) the head squares change by a mean of 37.7 grey levels (threshold ≥ 15) and the rest of the picture by 0.5 (threshold ≤ 2, JPEG re-encoding only); the other fixtures, without people, are saved unchanged. Planted faults &quot;no blur&quot; and &quot;whole picture blurred&quot; each fail the check.</li>
 </ul>
 <h3 id="idempotent-ingest-and-per-session-dedupe-p2-t03-d-026"><a class="anchor" href="#idempotent-ingest-and-per-session-dedupe-p2-t03-d-026" aria-hidden="true">#</a>Idempotent ingest and per-session dedupe (P2-T03, D-026)</h3>
 <ul>
@@ -729,6 +745,7 @@ LIMIT $4
 <li><strong>HNSW returns about 40 candidates per query</strong> (<code>hnsw.ef_search</code> = 40). Enough for &quot;the best few&quot;; raise <code>ef_search</code> if a page of 100 is ever needed.</li>
 <li><strong>Two uploads to the same session at the same moment</strong> cannot see each other&#39;s hash, so both could be kept. The Phase 3 sampler sends one frame at a time.</li>
 <li><strong>No paging.</strong> <code>limit</code> is at most 100. A long timeline would page by time (&quot;frames before X&quot;, keyset), not with <code>OFFSET</code>.</li>
+<li><strong>A person YOLO misses is not blurred</strong> (D-094): below 0.35 confidence, a person seen only from behind at the edge, or very small. The head area is a guess from the box, so a person bending or lying down may be blurred in the wrong place. Retention (60 min) still bounds how long any picture is kept.</li>
 <li><strong>One Postgres, one disk.</strong> Fine for one user and an hour of frames (~3,600 rows at 1 fps at most, far fewer after dedupe). Many users would need more storage and possibly IVFFlat or partitioning; not needed here.</li>
 </ul>
 <h2 id="inputs-outputs-config"><a class="anchor" href="#inputs-outputs-config" aria-hidden="true">#</a>Inputs, outputs, config</h2>
