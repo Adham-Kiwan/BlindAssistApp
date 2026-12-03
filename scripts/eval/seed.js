@@ -7,9 +7,9 @@
 // a later fix (for example the OCR gate, D-084) show up in the numbers without filming again.
 import { readFile } from 'node:fs/promises';
 import { ingestResultSchema, sessionSchema } from '@blindassist/shared';
+import { FRAMES_DIR } from './framesDir.js';
 import { labelsSchema } from './labelsSchema.js';
 
-const FRAMES_DIR = new URL('../../docs/eval/dataset/frames/', import.meta.url);
 /** The replayed session ends this many seconds before "now", so every `at` is in the past. */
 const END_MARGIN_S = 10;
 

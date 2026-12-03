@@ -24,6 +24,7 @@
     "ios": "expo run:ios"
   },
   "private": true,
+  "license": "AGPL-3.0-only",
   "devDependencies": {
     "expo-doctor": "1.21.6"
   },

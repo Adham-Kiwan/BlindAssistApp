@@ -63,9 +63,7 @@ Expected: every line says PASS, and the last line is `iOS setup: all checks pass
 xcrun devicectl list devices
 ```
 
-For the iPhone this project was built on, `<UDID>` is `00008030-0005348102DB402E` and the Team ID is `SGV4T3XA5A`.
-
-**Using a different Apple account?** Put your Team ID in `apps/mobile/app.json` as `ios.appleTeamId`. If Apple refuses the bundle ID because another account owns it, also change `ios.bundleIdentifier`. Both are read when the project is generated in section 4, so edit them before that step.
+**Save your Team ID:** `cp apps/mobile/.env.example apps/mobile/.env`, then put it there as `APPLE_TEAM_ID`. The file is private (not in git). If Apple refuses the bundle ID because another account owns it, also change `ios.bundleIdentifier`. Both are read when the project is generated in section 4, so edit them before that step.
 
 ## 3. Start the server
 

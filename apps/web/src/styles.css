@@ -52,6 +52,15 @@ body {
   padding: 16px;
 }
 
+.app-footer {
+  margin-top: 16px;
+  font-size: 0.875rem;
+}
+
+.app-footer a {
+  color: inherit;
+}
+
 .app-header {
   display: flex;
   flex-wrap: wrap;

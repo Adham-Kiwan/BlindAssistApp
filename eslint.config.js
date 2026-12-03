@@ -30,6 +30,7 @@ export default [
     files: [
       'apps/api/**/*.js',
       'apps/web/vite.config.js',
+      'apps/mobile/app.config.js',
       'packages/shared/**/*.js',
       'scripts/**/*.js',
       '*.js',

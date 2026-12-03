@@ -9,7 +9,6 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.adhamkiwan.blindassist",
-      "appleTeamId": "SGV4T3XA5A",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "BlindAssist sends your camera video to your own computer on this Wi-Fi network.",
         "NSAppTransportSecurity": {

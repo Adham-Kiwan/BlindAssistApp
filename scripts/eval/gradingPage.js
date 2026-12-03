@@ -9,6 +9,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { answerRunSchema, gradesSchema } from './schemas.js';
+import { FRAMES_DIR } from './framesDir.js';
 import { loadDataset } from './seed.js';
 
 const EVAL_DIR = new URL('../../docs/eval/', import.meta.url);
@@ -60,7 +61,7 @@ function card(answer, question, saved) {
     .filter((f) => f !== '?')
     .map((f) => {
       const tag = question.relevant_frames.includes(f) ? 'right frame' : 'used by the model';
-      return `<figure><img src="dataset/frames/${f}"><figcaption>${f} · ${tag}</figcaption></figure>`;
+      return `<figure><img src="${FRAMES_DIR.href}${f}"><figcaption>${f} · ${tag}</figcaption></figure>`;
     })
     .join('');
   const buttons = GRADES.map(

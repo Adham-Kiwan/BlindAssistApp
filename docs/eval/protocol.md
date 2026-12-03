@@ -74,7 +74,7 @@ Film one session. Tap **Start**, then go through the scenes in this order, holdi
 
 The whole session takes about 3–4 minutes. Then:
 
-1. **Within 60 minutes** (the retention job deletes older frames; to be safe, set retention to 240 min in Dashboard → Settings before filming), export the kept frames with their capture times into `docs/eval/dataset/frames/` (script added in P9-T02, written before filming). Before committing, look through every frame and delete any that shows something private.
+1. **Within 60 minutes** (the retention job deletes older frames; to be safe, set retention to 240 min in Dashboard → Settings before filming), export the kept frames with their capture times into `data/eval-frames/` with `scripts/eval/exportFrames.js`. That folder is private (not in git, D-095). Look through every frame and delete any that shows something private. After labelling, `node scripts/eval/makePlaceholders.js` draws the public copies.
 2. **Label** in `docs/eval/dataset/labels.json` (schema in `scripts/eval/labelsSchema.js`):
    - per frame: the exact sign text (`ocr_reference`), the objects really visible, and the hazard really present (`closed_door` / `obstacle` / none);
    - per question: text, language, `live` or `memory`, the time it is "asked" (seconds after the first frame), the frames that answer it (`relevant_frames`), a short search phrase, a reference answer, and the kind. Aim for 40 questions (20 EN / 20 FR), written from the real frames:

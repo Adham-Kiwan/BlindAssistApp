@@ -618,6 +618,18 @@
 <td><strong>The head area of every detected person is blurred before a frame is saved</strong> (user decision, 2026-12-02: option &quot;blur the top of the person box&quot;, chosen over blurring the whole box or adding a face detector). New <code>apps/api/src/storage/blurHeads.js</code>, called by <code>ingestFrame()</code> just before <code>writeFrame()</code>. For each YOLO object labelled <code>person</code> (confidence ≥ 0.35, as before) it blurs a <strong>square at the top of the box, as tall as the box is wide</strong> (capped at the box height), with a Gaussian blur of sigma = side ÷ 6 (at least 3). The picture is first turned upright from its EXIF orientation, as OpenCV does when YOLO reads it, so the boxes line up. The saved image and its thumbnail are the blurred version, re-encoded in the same format (JPEG quality 90); a frame without a person is saved byte for byte as before. OCR, YOLO, CLIP, the hazards and the pHash still run on the original in memory (nothing about them changes); the sha256 (idempotency, file name) is still the hash of the uploaded bytes. Because only blurred images are on disk, only blurred images reach the dashboard and the AI provider. Still <strong>no face model</strong>: the area comes from the box YOLO already gives. Checked by <code>scripts/smoke/phase2.js ingest</code>: on <code>bus.jpg</code> the head squares change a lot and the rest of the picture almost not; frames without people are stored unchanged.</td>
 <td>Bystanders should not be stored or sent to the AI provider recognisably. A square as wide as the box covers the head of a standing person (box about 2.5× taller than wide) and the whole box of a close-up, where a fixed &quot;top 25 %&quot; would cover only the forehead. Reusing YOLO&#39;s boxes adds no model, no library and nothing that could identify anyone. Limit: a person YOLO misses (under 0.35) is not blurred.</td>
 </tr>
+<tr>
+<td>D-095</td>
+<td>2026-12-04</td>
+<td><strong>No personal photos or phone identifiers in the public repository</strong> (user request). The 83 evaluation photos moved to <code>data/eval-frames/</code> (ignored by git); the repository has drawn placeholders with the same names and sign text (<code>scripts/eval/makePlaceholders.js</code>). <code>framesDir.js</code> picks the real photos when they exist, and <code>make eval</code> refuses to run on placeholders except with <code>MOCK=1</code>. The slides use the drawings, the README screenshot uses the CC0 fixtures. The Apple Team ID moved from <code>app.json</code> to <code>apps/mobile/.env</code> (amends D-045); the UDID and Team ID in the docs are placeholders.</td>
+<td></td>
+</tr>
+<tr>
+<td>D-096</td>
+<td>2026-12-04</td>
+<td><strong>The project is licensed AGPL-3.0</strong> (user request to add a license). Ultralytics YOLO is AGPL-3.0 and is part of the vision service, so a permissive license such as MIT would not fit the whole project. <code>THIRD_PARTY.md</code> credits the bundled files, and the dashboard links to the source code (AGPL section 13).</td>
+<td></td>
+</tr>
 </tbody></table>
 </div>
 </article>

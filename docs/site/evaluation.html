@@ -61,7 +61,7 @@
 <pre class="mermaid">flowchart LR
   subgraph once[&quot;Done once&quot;]
     P[iPhone in the room] --&gt;|WebRTC| APP1[App: 83 frames kept]
-    APP1 --&gt;|exportFrames.js| DS[(docs/eval/dataset&lt;br/&gt;frames + labels.json)]
+    APP1 --&gt;|exportFrames.js| DS[(data/eval-frames (private)&lt;br/&gt;+ docs/eval/dataset/labels.json)]
   end
   subgraph every[&quot;Every make eval&quot;]
     DS --&gt;|seed.js: upload with the filmed time gaps| API[API + vision + Postgres]
@@ -111,8 +111,18 @@
 </tr>
 <tr>
 <td><code>docs/eval/dataset/frames/*.jpg</code></td>
-<td>The 83 filmed frames</td>
-<td>Reviewed by the developer: no faces, nothing private.</td>
+<td>Drawn placeholders</td>
+<td>One per filmed frame, same name and same sign text. The real photos show a private home and stay in <code>data/eval-frames/</code> on the developer&#39;s Mac (D-095).</td>
+</tr>
+<tr>
+<td><code>scripts/eval/framesDir.js</code></td>
+<td>Which pictures to use</td>
+<td>The real photos when they are on this Mac, otherwise the placeholders. <code>make eval</code> refuses to publish numbers measured on placeholders.</td>
+</tr>
+<tr>
+<td><code>scripts/eval/makePlaceholders.js</code></td>
+<td>Draws the placeholders</td>
+<td>Reads <code>labels.json</code> and draws the signs, door, backpack, chair or bed of each frame with <code>sharp</code>.</td>
 </tr>
 <tr>
 <td><code>docs/eval/dataset/labels.json</code></td>

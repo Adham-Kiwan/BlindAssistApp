@@ -2,8 +2,9 @@
 // Writes docs/eval/dataset/review.html (not committed) and prints how to open it.
 //   Part 1: every question with its reference answer and the frames that should answer it.
 //   Part 2: every frame with its labels (readable text, objects, hazard).
-// The page only links to the images in frames/, so nothing leaves the Mac.
+// The page only links to the images on this Mac (framesDir.js), so nothing leaves the Mac.
 import { readFile, writeFile } from 'node:fs/promises';
+import { FRAMES_DIR } from './framesDir.js';
 import { labelsSchema } from './labelsSchema.js';
 
 const DATASET = new URL('../../docs/eval/dataset/', import.meta.url);
@@ -24,7 +25,9 @@ const KIND = {
 function questionCard(q) {
   const pictures = q.relevant_frames.length
     ? q.relevant_frames
-        .map((f) => `<figure><img src="frames/${f}"><figcaption>${f}</figcaption></figure>`)
+        .map(
+          (f) => `<figure><img src="${FRAMES_DIR.href}${f}"><figcaption>${f}</figcaption></figure>`,
+        )
         .join('')
     : '<p class="none">No frame should answer this.</p>';
   return `<section class="q">
@@ -41,7 +44,7 @@ function frameCard(frame) {
     frame.ocr_reference === null
       ? '<i>not scored (unreadable)</i>'
       : esc(frame.ocr_reference) || '—';
-  return `<figure class="frame"><img src="frames/${frame.file}">
+  return `<figure class="frame"><img src="${FRAMES_DIR.href}${frame.file}">
   <figcaption><b>${frame.file}</b><br>text: ${text}<br>objects: ${esc(frame.objects.join(', ')) || '—'}
   <br>hazard: <span class="h-${frame.hazard}">${frame.hazard}</span>${frame.note ? `<br><small>${esc(frame.note)}</small>` : ''}</figcaption></figure>`;
 }

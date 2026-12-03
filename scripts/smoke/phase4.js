@@ -7,11 +7,15 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 
 const MOBILE_DIR = path.resolve('apps/mobile');
 const IOS_DIR = path.join(MOBILE_DIR, 'ios');
 const BUNDLE_ID = 'com.adhamkiwan.blindassist';
-const TEAM_ID = 'SGV4T3XA5A';
+const TEAM_ENV = path.join(MOBILE_DIR, '.env'); // the personal Team ID, not in git (D-095)
+const TEAM_ID = existsSync(TEAM_ENV)
+  ? parseEnv(readFileSync(TEAM_ENV, 'utf8')).APPLE_TEAM_ID
+  : undefined;
 const WEBRTC_VERSION = '124.0.8';
 // What the WebRTC plugin writes when we give it no text of our own.
 const PLUGIN_DEFAULT_TEXT = /^Allow \$\(PRODUCT_NAME\)/;
@@ -53,7 +57,8 @@ function checkPredictedConfig() {
   const config = JSON.parse(result.stdout);
   check(config.name === 'BlindAssist', 'app name is BlindAssist');
   check(config.ios?.bundleIdentifier === BUNDLE_ID, `bundle ID is ${BUNDLE_ID}`);
-  check(config.ios?.appleTeamId === TEAM_ID, `Apple Team ID is ${TEAM_ID}`);
+  check(Boolean(TEAM_ID), 'APPLE_TEAM_ID is set in apps/mobile/.env (copy .env.example)');
+  check(config.ios?.appleTeamId === TEAM_ID, 'Expo uses the Apple Team ID of apps/mobile/.env');
 
   // A plugin entry is either "name" or ["name", options].
   const plugins = (config.plugins ?? []).map((entry) => (Array.isArray(entry) ? entry[0] : entry));

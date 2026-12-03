@@ -25,6 +25,7 @@
 <li><a href="#testing">Testing</a></li>
 <li><a href="#documentation">Documentation</a></li>
 <li><a href="#troubleshooting">Troubleshooting</a></li>
+<li><a href="#license">License</a></li>
 <li><a href="#about">About</a></li>
 </ul>
 </li>
@@ -74,8 +75,8 @@
 <article>
 <h1 id="blindassist"><a class="anchor" href="#blindassist" aria-hidden="true">#</a>BlindAssist</h1>
 <p><strong>A voice assistant &quot;with eyes&quot; for blind and visually impaired people.</strong> Point an iPhone at the world and ask a question out loud. BlindAssist looks through the camera, remembers what it saw in the last hour, and answers by voice in English or French.</p>
-<p><img src="../img/dashboard-search.jpg" alt="The BlindAssist dashboard: live phone video on the left; on the right, a search for &quot;une porte fermée&quot; (a closed door) returns photos of a door first"></p>
-<p><em>The web dashboard during a replay of real iPhone frames. Searching in French for &quot;a closed door&quot; finds the door by its picture, not by any text.</em></p>
+<p><img src="../img/dashboard-search.jpg" alt="The BlindAssist dashboard: live phone video on the left; on the right, a search for &quot;une porte fermée&quot; (a closed door) returns photos of three doors"></p>
+<p><em>The web dashboard with public-domain test photos. Searching in French for &quot;a closed door&quot; finds the doors by their picture, not by any text.</em></p>
 <h2 id="what-it-can-do"><a class="anchor" href="#what-it-can-do" aria-hidden="true">#</a>What it can do</h2>
 <p>Real questions and answers from the evaluation:</p>
 <div class="table-wrap"><table>
@@ -229,6 +230,7 @@
 </tbody></table>
 </div>
 <p><strong>Known limits:</strong> this is one room, one recording and one grader, with no outside testers yet. Reading signs and searching memory are the weakest parts. Closed wardrobe doors can trigger the door warning, and a person the detector misses is not blurred. The <a href="results.html">full report</a> has the charts, the failures and the before/after of each fix.</p>
+<p>The filmed photos show a private home, so they are not published. The repository has drawn placeholders with the same sign text, and <code>make eval MOCK=1</code> runs the whole evaluation on them.</p>
 <h2 id="quickstart"><a class="anchor" href="#quickstart" aria-hidden="true">#</a>Quickstart</h2>
 <p>You need Docker Desktop, <code>make</code> and about 6 GB of disk. Built and tested on an Apple Silicon Mac.</p>
 <pre><code class="language-bash">git clone https://github.com/Adham-Kiwan/BlindAssistApp.git
@@ -331,6 +333,8 @@ scripts/         checks, evaluation, demo and docs tools
 </tr>
 </tbody></table>
 </div>
+<h2 id="license"><a class="anchor" href="#license" aria-hidden="true">#</a>License</h2>
+<p><a href="../../LICENSE">GNU AGPL v3.0</a>. You can use, study, change and share this project, as long as you share your version under the same license, including when people use it over a network. The project uses Ultralytics YOLO, which has this license. Credits for libraries, models and photos: <a href="../../THIRD_PARTY.md"><code>THIRD_PARTY.md</code></a>.</p>
 <h2 id="about"><a class="anchor" href="#about" aria-hidden="true">#</a>About</h2>
 <p>Designed and built by <strong><a href="https://github.com/Adham-Kiwan">Adham Kiwan</a></strong> as a solo university project for the course <em>Multimedia Database and Image Processing</em> (Fall 2026/27). The code was written with Claude Code; <a href="team.html"><code>docs/TEAM.md</code></a> explains how the work was done.</p>
 </article>

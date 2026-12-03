@@ -88,7 +88,7 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Found: plain `testsrc` at 5 fps does not overload vision (near-duplicates rejected fast) → the smoke uses a rotating sign so OCR runs on every frame. First backoff formula gave 2, 2, 4 s after a drop → fixed to `2 s × 2^failedRuns`.
 - New smoke section `resilience` (28/28, ~100 s, restarts the mediamtx container once); added to `verify_phase_3`.
 - Regression caught by verify: the `sampler` smoke started its slideshow while the sampler was waiting its 10 s backoff and missed both signs → added 12 s of grey lead-in (vision rejects it). Also: leftover frames from manual experiments made the phase-2 semantic/hybrid checks fail until the DB was empty again — always delete test sessions after manual stream tests.
-- Network changed: `LAN_IP` in `.env` updated to 192.168.10.179, mediamtx restarted.
+- Network changed: `LAN_IP` in `.env` updated to <LAN_IP>, mediamtx restarted.
 - Docs: streaming.md (sequence + state diagrams, slot/backoff/eco sections, settings endpoint, config, known limits), +4 Streaming DEFENSE answers (2 updated).
 - `make verify PHASE=3`: 333 PASS, 0 FAIL/SKIP.
 - Next: P3-T05 WebSocket events.
@@ -345,3 +345,11 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Checked: `make site` (no broken links), `npm run lint`, the README headings `verify.sh` looks for, the page and diagram by eye. Full `make verify PHASE=10` **not run** (it erases stored data and needs the iPhone); it is still due for PP-T01.
 - Git history scanned for API keys and private keys: none found. The iPhone's UDID and Apple Team ID are in the docs.
 - Environment left: containers stopped, as they were at the start. `mediamtx` was recreated with the Mac's current `LAN_IP`, `api` with the mock provider: the next `make up` applies `.env` again.
+
+## 2026-12-04 — Session 33 (continued): photos, phone identifiers, license
+
+- Photos: originals copied to `data/eval-frames/` (identical, 83 files), drawn placeholders committed instead (D-095). Slides 2, 5, 6 and the README screenshot replaced.
+- `make eval MOCK=1` passes with the real photos (hit@3 65 %, CER 0.488, same as published) and with the placeholders only; `make eval` without the real photos refuses to run.
+- Apple Team ID moved to `apps/mobile/.env`; `node scripts/smoke/phase4.js` passes. UDID, Team ID, phone name and LAN address replaced in the docs.
+- License: AGPL-3.0, `THIRD_PARTY.md`, source link in the dashboard (D-096).
+- Not run: full `make verify PHASE=10` (erases stored data). Containers stopped.

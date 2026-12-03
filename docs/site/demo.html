@@ -175,7 +175,7 @@ scripts/demo/preflight.sh             # must end with &quot;Preflight: ready&quo
 </tr>
 <tr>
 <td>No camera at all, or the room is too dark</td>
-<td><strong>Slideshow:</strong> <code>node scripts/demo/slideshow.js --loop</code> publishes real phone frames from the evaluation recording (bed → EXIT door → backpack → meeting sign → ROOM 12 → SORTIE), 5 s each. The door warning fires. Ask the memory questions (steps 5–8) any time; ask the live question (step 4) while the door is on screen, because a live answer describes the newest frame. On the mock the door frame gives “I&#39;m not sure” (OCR reads nothing on that blurry frame); the bed and the meeting sign are described. Ctrl+C stops it. Needs <code>npm ci</code> once.</td>
+<td><strong>Slideshow:</strong> <code>node scripts/demo/slideshow.js --loop</code> publishes the evaluation frames (the private photos if <code>data/eval-frames/</code> is on this Mac, otherwise drawings, D-095: bed → EXIT door → backpack → meeting sign → ROOM 12 → SORTIE), 5 s each. The door warning fires. Ask the memory questions (steps 5–8) any time; ask the live question (step 4) while the door is on screen, because a live answer describes the newest frame. On the mock the door frame gives “I&#39;m not sure” (OCR reads nothing on that blurry frame); the bed and the meeting sign are described. Ctrl+C stops it. Needs <code>npm ci</code> once.</td>
 </tr>
 <tr>
 <td>No internet, or the AI provider fails</td>
