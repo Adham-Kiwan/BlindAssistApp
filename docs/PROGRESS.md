@@ -29,7 +29,7 @@ Phase 9 (evaluation) started 2026-11-30, built first and tested once at the end 
 ## Next up (in order)
 
 0. **PP-T01:** tested by the user in the app (works); PR `feature/face-blur` → `main`. Still to do: run `VLM_PROVIDER=mock make verify PHASE=10` on a committed tree (its site check needs `docs/site` committed) and tick PP-T01.
-0b. **Public README (2026-12-03):** rewritten for visitors from LinkedIn on `feature/readme-polish`; waits for the user to push and merge.
+   **Public README (2026-12-03):** rewritten for visitors from LinkedIn on `feature/readme-polish`; waits for the user to push and merge.
 1. **Before the demo (user):** French session and VoiceOver pass on the iPhone (D-072, D-073); download the slides as PDF into `docs/presentation/`; run `scripts/demo/preflight.sh` and follow `docs/DEMO.md`.
 2. Optional, later (user decision): P7 leftovers — accept "sistant"/"system" as the wake word; strip a repeated "Assistant" after "Yes?"; keep the AI's own "I'm not sure" wording.
 3. Nothing else is planned: the project is feature-complete.
