@@ -3,18 +3,19 @@
 //
 // Run it right after filming: the retention job deletes frames older than RETENTION_MINUTES.
 // Writes:
-//   docs/eval/dataset/frames/NNN.jpg  the original images, oldest first (NNN = 001, 002, …; .png if
-//                                     the stored image is a PNG upload)
+//   data/eval-frames/NNN.jpg          the original images, oldest first (NNN = 001, 002, …; .png if
+//                                     the stored image is a PNG upload). Private: ignored by git (D-095).
+//                                     After labelling, run makePlaceholders.js for the public copies.
 //   docs/eval/dataset/frames.json     per frame: file, capture time, seconds after the first frame,
 //                                     and what the app saw (OCR text, objects). That part is only a
 //                                     hint for labelling; the true labels go in labels.json by hand.
-// It refuses to run if frames/ already holds images, so a second session never mixes in.
+// It refuses to run if that folder already holds images, so a second session never mixes in.
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { frameSchema, searchResultSchema, sessionSchema } from '@blindassist/shared';
+import { REAL_FRAMES_DIR } from './framesDir.js';
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
 const DATASET = new URL('../../docs/eval/dataset/', import.meta.url);
-const FRAMES_DIR = new URL('frames/', DATASET);
 const PAGE = 100; // the largest page GET /api/search/time accepts
 
 /** GET a JSON body or stop with the status and body text. */
@@ -51,12 +52,10 @@ async function main() {
   }
   const session = sessionSchema.parse(await getJson(`/api/sessions/${sessionId}`));
 
-  await mkdir(FRAMES_DIR, { recursive: true });
-  const existing = (await readdir(FRAMES_DIR)).filter((name) => /\.(jpg|png)$/.test(name));
+  await mkdir(REAL_FRAMES_DIR, { recursive: true });
+  const existing = (await readdir(REAL_FRAMES_DIR)).filter((name) => /\.(jpg|png)$/.test(name));
   if (existing.length > 0) {
-    throw new Error(
-      `docs/eval/dataset/frames/ already has ${existing.length} images; empty it first`,
-    );
+    throw new Error(`data/eval-frames/ already has ${existing.length} images; empty it first`);
   }
 
   const frames = await allFrames(sessionId);
@@ -70,7 +69,7 @@ async function main() {
     if (!res.ok) throw new Error(`image of frame ${frame.id} → ${res.status}`);
     const extension = res.headers.get('content-type')?.startsWith('image/png') ? 'png' : 'jpg';
     const file = `${String(index + 1).padStart(3, '0')}.${extension}`;
-    await writeFile(new URL(file, FRAMES_DIR), Buffer.from(await res.arrayBuffer()));
+    await writeFile(new URL(file, REAL_FRAMES_DIR), Buffer.from(await res.arrayBuffer()));
     manifest.push({
       file,
       captured_at: frame.captured_at,
@@ -83,7 +82,7 @@ async function main() {
   const out = { session_id: sessionId, started_at: session.started_at, frames: manifest };
   await writeFile(new URL('frames.json', DATASET), `${JSON.stringify(out, null, 2)}\n`);
   console.log(
-    `exported ${frames.length} frames of session ${sessionId} to docs/eval/dataset/frames/`,
+    `exported ${frames.length} frames of session ${sessionId} to data/eval-frames/ (private, D-095)`,
   );
 }
 

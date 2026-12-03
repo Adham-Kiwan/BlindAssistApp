@@ -88,6 +88,11 @@ export default function App() {
           )}
         </div>
       </main>
+
+      {/* AGPL-3.0, section 13: people who use the app over a network can get its source (D-096). */}
+      <footer className="app-footer">
+        <a href="https://github.com/Adham-Kiwan/BlindAssistApp">Source code (AGPL-3.0)</a>
+      </footer>
     </div>
   );
 }

@@ -396,7 +396,12 @@
 <tr>
 <td><code>apps/mobile/app.json</code></td>
 <td>Expo&#39;s description of the app</td>
-<td>Name, bundle ID, Apple Team ID, permission texts and the list of config plugins. <code>expo prebuild</code> turns this file into the Xcode project (see &quot;Native setup&quot;).</td>
+<td>Name, bundle ID, permission texts and the list of config plugins. <code>expo prebuild</code> turns this file into the Xcode project (see &quot;Native setup&quot;).</td>
+</tr>
+<tr>
+<td><code>apps/mobile/app.config.js</code></td>
+<td>Adds the private part to <code>app.json</code></td>
+<td>Reads <code>APPLE_TEAM_ID</code> from <code>apps/mobile/.env</code> (not in git, D-095). Expo runs it after <code>app.json</code>.</td>
 </tr>
 <tr>
 <td><code>apps/mobile/package.json</code></td>
@@ -569,7 +574,7 @@ npx expo-doctor              # expected: 21/21 checks passed
 <p><code>npx expo export --platform ios --output-dir &lt;a temp folder&gt;</code> confirms the JavaScript bundles, with no phone needed. <code>npx expo prebuild -p ios</code> generates the Xcode project; add <code>--clean</code> to rebuild it from nothing.</p>
 <p>From the repo root, <code>node scripts/smoke/phase4.js</code> checks the native settings: first what Expo predicts for <code>Info.plist</code>, then the real generated files if <code>ios/</code> exists. <code>make verify PHASE=4</code> runs that script, <code>expo-doctor</code>, the file checks, and <code>eslint .</code> (which covers <code>apps/mobile</code>).</p>
 <p>To build, install and open the app on the iPhone (plugged into the Mac, unlocked, same Wi-Fi):</p>
-<pre><code class="language-bash">npx expo run:ios --device 00008030-0005348102DB402E   # the iPhone&#39;s UDID; skips the device picker
+<pre><code class="language-bash">npx expo run:ios --device &lt;UDID&gt;   # the iPhone&#39;s UDID; skips the device picker
 </code></pre>
 <p>The first launch shows Settings; after saving, the expected screen is the camera status line, the huge Start button, and Language / Settings below it. The command stays running as the JavaScript server (Metro). When only JavaScript changed, <code>npx expo start --dev-client</code> is enough and no rebuild is needed.</p>
 <p>To check that the phone&#39;s video reaches the server, with Docker running, run this from the repo root and tap Start, then Stop, when it asks:</p>

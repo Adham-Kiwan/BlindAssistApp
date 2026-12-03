@@ -2,9 +2,9 @@
 
 **A voice assistant "with eyes" for blind and visually impaired people.** Point an iPhone at the world and ask a question out loud. BlindAssist looks through the camera, remembers what it saw in the last hour, and answers by voice in English or French.
 
-![The BlindAssist dashboard: live phone video on the left; on the right, a search for "une porte fermée" (a closed door) returns photos of a door first](docs/img/dashboard-search.jpg)
+![The BlindAssist dashboard: live phone video on the left; on the right, a search for "une porte fermée" (a closed door) returns photos of three doors](docs/img/dashboard-search.jpg)
 
-_The web dashboard during a replay of real iPhone frames. Searching in French for "a closed door" finds the door by its picture, not by any text._
+_The web dashboard with public-domain test photos. Searching in French for "a closed door" finds the doors by their picture, not by any text._
 
 ## What it can do
 
@@ -95,6 +95,8 @@ Measured on 83 frames filmed with an iPhone and 40 questions in English and Fren
 
 **Known limits:** this is one room, one recording and one grader, with no outside testers yet. Reading signs and searching memory are the weakest parts. Closed wardrobe doors can trigger the door warning, and a person the detector misses is not blurred. The [full report](docs/eval/results.md) has the charts, the failures and the before/after of each fix.
 
+The filmed photos show a private home, so they are not published. The repository has drawn placeholders with the same sign text, and `make eval MOCK=1` runs the whole evaluation on them.
+
 ## Quickstart
 
 You need Docker Desktop, `make` and about 6 GB of disk. Built and tested on an Apple Silicon Mac.
@@ -158,6 +160,10 @@ scripts/         checks, evaluation, demo and docs tools
 | "Today's limit of the free AI plan is used up" | Gemini's free tier allows 20 requests a day. Switch `VLM_PROVIDER` in `.env`.                                                                                  |
 | The iPhone app no longer opens                 | A free Apple ID signs apps for 7 days. Rebuild it: [`docs/MOBILE_SETUP.md`](docs/MOBILE_SETUP.md), section 7.                                                  |
 | The dashboard does not show a code change      | `docker compose build web && docker compose up -d --no-deps web`                                                                                               |
+
+## License
+
+[GNU AGPL v3.0](LICENSE). You can use, study, change and share this project, as long as you share your version under the same license, including when people use it over a network. The project uses Ultralytics YOLO, which has this license. Credits for libraries, models and photos: [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
 ## About
 

@@ -10,7 +10,7 @@ It measures how well BlindAssist works, with numbers that can be produced again 
 flowchart LR
   subgraph once["Done once"]
     P[iPhone in the room] -->|WebRTC| APP1[App: 83 frames kept]
-    APP1 -->|exportFrames.js| DS[(docs/eval/dataset<br/>frames + labels.json)]
+    APP1 -->|exportFrames.js| DS[(data/eval-frames (private)<br/>+ docs/eval/dataset/labels.json)]
   end
   subgraph every["Every make eval"]
     DS -->|seed.js: upload with the filmed time gaps| API[API + vision + Postgres]
@@ -51,7 +51,9 @@ sequenceDiagram
 | ------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `docs/eval/protocol.md`                                 | How the data was produced | Room preparation, scenes S1–S7, labelling, grading rules.                                                                                                                            |
 | `docs/eval/consent.md`, `feedback-form.md`              | Tester documents (EN/FR)  | Unused: no testers took part (D-085).                                                                                                                                                |
-| `docs/eval/dataset/frames/*.jpg`                        | The 83 filmed frames      | Reviewed by the developer: no faces, nothing private.                                                                                                                                |
+| `docs/eval/dataset/frames/*.jpg`                        | Drawn placeholders        | One per filmed frame, same name and same sign text. The real photos show a private home and stay in `data/eval-frames/` on the developer's Mac (D-095).                              |
+| `scripts/eval/framesDir.js`                             | Which pictures to use     | The real photos when they are on this Mac, otherwise the placeholders. `make eval` refuses to publish numbers measured on placeholders.                                              |
+| `scripts/eval/makePlaceholders.js`                      | Draws the placeholders    | Reads `labels.json` and draws the signs, door, backpack, chair or bed of each frame with `sharp`.                                                                                    |
 | `docs/eval/dataset/labels.json`                         | The truth                 | Per frame: readable text, objects, hazard. Per question: text, language, live/memory, when asked, the frames that answer it, the reference answer, kind (answer / abstain / moving). |
 | `docs/eval/dataset/frames.json`, `capture.json`         | Facts of the capture      | Capture times; sampler counts and the warnings heard while filming.                                                                                                                  |
 | `scripts/eval/exportFrames.js`                          | Save a session's frames   | Pages backwards through the time search (100 per call).                                                                                                                              |

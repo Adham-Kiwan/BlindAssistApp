@@ -12,9 +12,10 @@ import { execFile } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { checkProvider, runAnswers } from './answers.js';
+import { FRAMES_DIR, hasRealFrames } from './framesDir.js';
 import { buildGradingPage, latestRun } from './gradingPage.js';
 import { gradesFor, writeReport } from './report.js';
 import { measureRetrieval } from './retrieval.js';
@@ -41,6 +42,8 @@ async function inVision(module) {
       './services/vision/app:/srv/app:ro',
       '-v',
       './docs/eval/dataset:/eval:ro',
+      '-v',
+      `${fileURLToPath(FRAMES_DIR)}:/eval/frames:ro`, // the real photos when this Mac has them (D-095)
       'vision',
       'python',
       '-m',
@@ -70,6 +73,13 @@ async function main() {
   const ask = process.argv.includes('--ask');
   const mock = process.argv.includes('--mock');
   if (ask && mock) throw new Error('choose ASK=1 or MOCK=1, not both');
+
+  // Numbers measured on drawings must never replace the published ones.
+  if (!mock && !hasRealFrames) {
+    throw new Error(
+      'the real photos are private (D-095) and not in data/eval-frames/: use make eval MOCK=1',
+    );
+  }
 
   const health = await fetch(`${API}/health`).catch(() => null);
   if (!health?.ok) throw new Error(`the API does not answer at ${API}: run make up`);

@@ -96,8 +96,7 @@ nvm install 22
 <p><strong>Find your iPhone&#39;s UDID</strong>, which the commands below call <code>&lt;UDID&gt;</code>. It is the value in the &quot;Identifier&quot; column for your phone:</p>
 <pre><code class="language-bash">xcrun devicectl list devices
 </code></pre>
-<p>For the iPhone this project was built on, <code>&lt;UDID&gt;</code> is <code>00008030-0005348102DB402E</code> and the Team ID is <code>SGV4T3XA5A</code>.</p>
-<p><strong>Using a different Apple account?</strong> Put your Team ID in <code>apps/mobile/app.json</code> as <code>ios.appleTeamId</code>. If Apple refuses the bundle ID because another account owns it, also change <code>ios.bundleIdentifier</code>. Both are read when the project is generated in section 4, so edit them before that step.</p>
+<p><strong>Save your Team ID:</strong> <code>cp apps/mobile/.env.example apps/mobile/.env</code>, then put it there as <code>APPLE_TEAM_ID</code>. The file is private (not in git). If Apple refuses the bundle ID because another account owns it, also change <code>ios.bundleIdentifier</code>. Both are read when the project is generated in section 4, so edit them before that step.</p>
 <h2 id="3-start-the-server"><a class="anchor" href="#3-start-the-server" aria-hidden="true">#</a>3. Start the server</h2>
 <pre><code class="language-bash">make up
 </code></pre>
