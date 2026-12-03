@@ -337,3 +337,11 @@ Append a new entry at the bottom at the end of every session (newest last). Keep
 - Full `make verify PHASE=10` started on commit e45f4f9 and **stopped at the user's request** during Phase 2 (0 FAIL so far); the user tests in the app. PP-T01 stays 🟨.
 - Environment left: API recreated from `.env` (Claude Haiku 5.5), leftover smoke session deleted, containers running.
 - (continued) The user tested the head blur in the app: works. A question about the phone not listening turned out fine (no server fault found). Pushed `feature/face-blur` and opened a PR to `main`; PP-T01 stays 🟨 until `make verify PHASE=10` passes.
+
+## 2026-12-03 — Session 33: README for the public repository
+
+- The user made the repository public and wants to link it on LinkedIn. README rewritten for visitors: a dashboard screenshot (`docs/img/dashboard-search.jpg`), real questions and answers from the evaluation, a simpler diagram, results with their limits, a shorter quickstart with a webcam path. Headings that `make verify` checks are kept.
+- Screenshot made on the mock provider with evaluation frames streamed at the phone's 480×640; those test sessions were deleted afterwards.
+- Checked: `make site` (no broken links), `npm run lint`, the README headings `verify.sh` looks for, the page and diagram by eye. Full `make verify PHASE=10` **not run** (it erases stored data and needs the iPhone); it is still due for PP-T01.
+- Git history scanned for API keys and private keys: none found. The iPhone's UDID and Apple Team ID are in the docs.
+- Environment left: containers stopped, as they were at the start. `mediamtx` was recreated with the Mac's current `LAN_IP`, `api` with the mock provider: the next `make up` applies `.env` again.
